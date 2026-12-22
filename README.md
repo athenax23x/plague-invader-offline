@@ -83,7 +83,7 @@ Choose a targeted test using the code map. Run the wider suite when the [impact 
 test/run_all.sh "${PI_WORK:?Set PI_WORK to a dedicated test directory}" "$PWD/test"
 ```
 
-At the reviewed SHA, the runner schedules 57 executions across 41 scripts. Run hero_screen.lua and crawl_live.lua separately when applicable. **A successful shell exit alone is insufficient.** Check case completeness, rc, ready, nodiag, fail, err, module errors and the crawl report. Compare actual error signatures instead of relying on counts.
+At the reviewed SHA, the runner schedules 57 executions across 41 scripts. Run hero_screen.lua and crawl_live.lua separately when applicable. The runner exits 0 only when every case ran and passed. Otherwise it prints one `FAILED <case>: <reason>` line per case and exits 1. Errors listed in [test/known_errors.txt](test/known_errors.txt) are accepted only in the named case and with the exact text, and they still need classification (PI-04C). `test/runner_check.sh` checks the runner itself and needs no game files. Read the crawl report separately.
 
 ## Android and save data
 
