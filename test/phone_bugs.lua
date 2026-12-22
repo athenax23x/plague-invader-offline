@@ -7,7 +7,7 @@ local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. 
 local function leader(label)
     HandlerWorld.SendChallengeBoss()
     frames(40)
-    local unit = DataMgr.Get(BattleData):GetAttackerTeamEnetity(BattleType.EBoss, 1):LeaderAttrEntity(1)
+    local unit = DataMgr.Get(BattleData):GetAttackerTeamEnetity(fightId(BattleType.EBoss), 1):LeaderAttrEntity(1)
     local fights = unit:IsFighting()
     expect("battle window can open, " .. label, not fights or ConfigMgr.Get(ConfigData.BaseHero):GetById(unit:CfgID()) ~= nil,
         "leader " .. tostring(unit:CfgID()) .. ", fights " .. tostring(fights))

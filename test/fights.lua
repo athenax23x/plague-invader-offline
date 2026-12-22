@@ -1,0 +1,186 @@
+-- Real fights in every mode, from start to result: 2x, 3x and auto are pressed, skills are used, the game is paused,
+-- and the result screen goes on to the next fight. Optional arguments: mode, fights per mode, random seed, hero level
+-- (a low level loses fights: revives, lost results).
+dofile("crawl.lua")
+dofile("world.lua")
+arg = arg or {}
+local only, rounds, seed, heroLevel = arg[1] and arg[1]:gsub("_", " "), tonumber(arg[2]) or 3, tonumber(arg[3]) or 1, tonumber(arg[4]) or 300
+if only == "all" then only = nil end
+math.randomseed(seed)
+login(function(S)
+    S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 200
+    S.heroes, S.nextHeroId = {}, 100
+    local list = {}
+    for pos, baseId in ipairs({ 30014, 40002, 50004, 40003, 50006 }) do
+        S.heroes[100 + pos] = { id = 100 + pos, baseId = baseId, star = heroLevel < 200 and 6 or 13, lv = heroLevel, lock = 0 }
+        list[pos] = (100 + pos) .. "," .. pos .. ";"
+    end
+    S.nextHeroId = 110
+    S.formations[100].heroListStr = table.concat(list)
+    S.carrier = { level = 100, star = 3, evolveRank = math.random(1, 9), smallGrade = 0, transformRank = 1, gemLv = 0,
+        skinId = 0, carPoint = 0, taskGroup = 1, claimed = {}, skins = {} }
+end)
+local shown = live()
+open("WndMainUI")
+LOGS = {}
+local field, game = Battlefield:Instance(), GameMain:Instance()
+local function expect(what, good, value) if not good then print("FAIL " .. what .. " (" .. tostring(value) .. ")") end return good end
+
+local revives = 0
+-- what the player closes by hand
+local function popups()
+    local talk = shown.WndTalkMain
+    if talk then
+        if talk.data.finishFunc then step("talk", function() talk.data.finishFunc(0) end, 0) end
+        UIWindManage.HideWind("WndTalkMain")
+    end
+    if shown.WndBattleRelive and not shown.WndCommonTip then
+        revives = revives + 1
+        if math.random(3) == 1 then step("no revive", function() shown.WndBattleRelive:OnBtnReturnClick() end, 0)
+        else step("revive", function() shown.WndBattleRelive:OnBtnComfirmClick() end, 0) end
+        if shown.WndCommonTip then
+            step("pay the revive", function() shown.WndCommonTip.data.sureFun(true) end, 0)
+            UIWindManage.HideWind("WndCommonTip")
+        end
+    end
+    local cheers = shown.WndExpeditionCheers
+    if cheers then
+        if cheers.clickMask then
+            step("pick a buff", function() cheers:OnBuffClick({ sender = cheers.listBuff:GetChildAt(0) }) end, 0)
+        else UIWindManage.HideWind("WndExpeditionCheers") end
+    end
+    if shown.WndSystemOpen and field:GetCurBattlefiledID() < 1000 then UIWindManage.HideWind("WndSystemOpen") end
+end
+local pressed = {}
+local function press(what)
+    local wnd = shown.WndBattleFighting
+    if not wnd then return end
+    if shown.WndBattlePause then
+        step("resume", function() shown.WndBattlePause:OnBtnContinueClick() end, 0)
+        expect("resume works", not field:IsPause(), "")
+        return
+    end
+    pressed[what] = (pressed[what] or 0) + 1
+    if what == "speed" then
+        local before, state = field:GetTimeScale(), wnd.btnSpeed.sTag
+        step("speed", function() wnd:OnBtnSpeedClick({ sender = wnd.btnSpeed }) end, 0)
+        expect("the speed button changes the speed", state ~= "" or field:IsPause() or field:GetTimeScale() ~= before, before)
+    elseif what == "auto" then
+        local before, state = game:SkillTag(), wnd.btnAuto.sTag
+        step("auto", function() wnd:OnBtnAutoClick({ sender = wnd.btnAuto }) end, 0)
+        if not BattleTypeModel.PVP[wnd._battleType] then
+            expect("the auto button changes auto", state ~= "" or game:SkillTag() ~= before, before)
+        end
+    elseif what == "pause" then step("pause", function() wnd:OnBtnPauseClick() end, 0)
+    elseif what == "skip clip" then step("skip clip", function() wnd:OnSkillShowSkip() end, 0)
+    else for _, btn in pairs(wnd._btnUnits) do step("skill", function() wnd:OnBtnUnitSkillClick({ sender = btn }) end, 0) end end
+end
+
+local function running(kind)
+    local id = field:GetBattlefiledID(kind)
+    local zone = field:GetBFZone(id)
+    return zone and zone._bfZoneState == 5 and shown.WndBattleFighting and id
+end
+local function fight(name, kind, start)
+    if only and only ~= name then return end
+    local last
+    step(name .. ": start", start, 0)
+    for round = 1, rounds do
+        play(20, function() popups() local id = running(kind) return id and id ~= last end)
+        local id = running(kind)
+        if not expect(name .. ": fight " .. round .. " starts", id and id ~= last, id) then return worldErrors(5) end
+        last = id
+        local buttons, skills = { "speed", "auto", "pause", "skill" }, 0
+        local took = play(180, function()
+            popups()
+            if shown.WndBattlePause or math.random(40) == 1 then press(buttons[math.random(4)]) end
+            -- an expedition goes straight on to the next fight, without a result screen
+            return shown.WndBattleSettlement or field:GetBattlefiledID(kind) ~= id
+        end)
+        local result = shown.WndBattleSettlement
+        print(string.format("%s fight %d: %.0f s, result %s, x%s, auto %s", name, round, took,
+            tostring(result and result.type), field:GetTimeScale(), game:SkillTag()))
+        if not result and kind == BattleType.EExpedition and field:GetBattlefiledID(kind) ~= id then goto next end
+        if not expect(name .. ": result is shown", result, (field:GetBFZone(id) or {})._bfZoneState) then return worldErrors(5) end
+        -- the countdown on the result screen starts the next fight; otherwise the player goes back
+        play(6, function() popups() return not shown.WndBattleSettlement end)
+        if shown.WndBattleSettlement then step(name .. ": close", function() shown.WndBattleSettlement:OnCloseClick() end, 0) end
+        play(3, function() popups() return not shown.WndBattleSettlement end)
+        expect(name .. ": result is closed", not shown.WndBattleSettlement, "")
+        play(1, popups)
+        if round < rounds and field:GetBattlefiledID(kind) < 0 then step(name .. ": start again", start, 0) end
+        ::next::
+    end
+    -- leave with each button of the pause menu
+    for _, way in ipairs({ "OnBtnCloseClick", "OnBtnCutoutClick", "OnBtnRestartClick" }) do
+        play(20, function() popups() return running(kind) or field:GetBattlefiledID(kind) < 0 end)
+        if field:GetBattlefiledID(kind) < 0 then
+            step(name .. ": start for " .. way, start, 0)
+            play(20, function() popups() return running(kind) end)
+        end
+        local id = running(kind)
+        if not expect(name .. ": fight for " .. way, id, id) then return worldErrors(5) end
+        press("pause")
+        if shown.WndBattlePause then
+            step(name .. ": " .. way, function() shown.WndBattlePause[way](shown.WndBattlePause) end, 0)
+            play(4, function()
+                popups()
+                if shown.WndCommonTip then shown.WndCommonTip.data.sureFun(false) UIWindManage.HideWind("WndCommonTip") end
+            end)
+            if shown.WndBattleSettlement then
+                step(name .. ": close", function() shown.WndBattleSettlement:OnCloseClick() end, 0)
+                play(3, popups)
+            end
+            expect(name .. ": " .. way .. " ends the fight", field:GetBattlefiledID(kind) < 0, field:GetBattlefiledID(kind))
+            expect(name .. ": " .. way .. " closes the windows", not shown.WndBattleFighting and not shown.WndBattlePause
+                and not shown.WndBattleSettlement, "")
+        end
+    end
+    expect(name .. ": nothing is waiting", next(ServerModel.CacheCountMap) == nil, next(ServerModel.CacheCountMap))
+    worldErrors(5)
+end
+
+fight("campaign", BattleType.EBoss, function() HandlerWorld.SendChallengeBoss() end)
+fight("tower", BattleType.EMainTower, function()
+    CampTowerModel.SetCampType(99)
+    HandlerCampTower.SendCampTowerChallenge(99, (package.loaded["Offline/Server"].Data().tower.camp99 or 0) + 1)
+end)
+fight("hero campaign", BattleType.EHeroBattle, function()
+    DataMgr.Get(HeroBattleData):SetChapterBattleId(1, 1)
+    HandlerHeroBattle.SendAttack(101)
+end)
+fight("story", BattleType.HeroMemory, function()
+    HandlerHeroMemory.SendUnlockGroup(1)
+    local order = HeroMemoryModel.GetHeroMemory_Order() + 1
+    DataMgr.Get(HeroMemoryData):SetNextParam(3, order)
+    HandlerHeroMemory.SendFightHeroMemoryPoint(300 + order)
+end)
+fight("arena", BattleType.ENArena, function()
+    HandlerArena.SendGetArenaAttack()
+    play(1)
+    local target = DataMgr.Get(ArenaData):GetTargetList()[1]
+    HandlerArena.SendArenaAttack(target:RoleId(), target:Rank(), DataMgr.Get(ArenaData):GetSelfData():Rank())
+end)
+fight("expedition", BattleType.EExpedition, function()
+    local wave = DataMgr.Get(ExpeditionData):GetRoleExpedition().wave + 1
+    local row = ConfigMgr.Get(ConfigData.BaseExpedition):GetById(1000 + wave)
+    HandlerExpedition.SendExpeditionBattleBegin(1, row.wave, wave)
+end)
+fight("march", BattleType.ECampaian, function()
+    local data = DataMgr.Get(ChampionData)
+    local node = data:GetRoleChampion().nodeId + 1
+    local done, target, team = package.loaded["Offline/Server"].Data().march.stages[node].done, nil, nil
+    for slot = 3, 1, -1 do
+        if done[slot] == 0 then target = slot end
+        if not data:CheckFormationIsUse(139 + slot) then team = 139 + slot end
+    end
+    HandlerChampion.SendChampionChallenge(node, target, team)
+end)
+print(string.format("pressed: speed %d, auto %d, pause %d, skill %d; mecha clips %d, revives %d", pressed.speed or 0, pressed.auto or 0,
+    pressed.pause or 0, pressed.skill or 0, WORLD.clips or 0, revives))
+local seen = {}
+for _, line in ipairs(LOGS) do
+    local text = tostring(line):sub(1, 250)
+    if text:sub(1, 1) == "E" and not seen[text] then seen[text] = true print("LOG " .. text) end
+end
+report("fights")

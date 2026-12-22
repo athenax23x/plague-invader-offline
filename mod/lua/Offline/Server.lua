@@ -76,7 +76,6 @@ end
 -- modes this server does not play yet: closed with their own message instead of breaking
 local PENDING = {}
 for _, t in ipairs({
-    30,                                 -- city events
     105, 107, 108, 178, 180, 185,       -- artifacts, pets, wish recruit, hero return, titan core
     86, 87, 99, 78, 118, 119, 124, 130, 131, 138, 151, 153, 155 }) do   -- wheels and mini games
     LOCKED[t * 100], PENDING[t * 100] = true, true
@@ -385,21 +384,45 @@ local function pay(idText, countText)
     return true
 end
 
+-- isSingle: 0 = every entry has its own chance, 1 = one entry of the whole chain, 3 = one entry of each group
 local function giftRewards(giftId)
-    local rewards, guard = {}, 0
+    local rewards, seen, groups, order = {}, {}, {}, {}
     giftId = tonumber(giftId) or 0
-    while giftId > 0 and guard < 20 do
-        guard = guard + 1
+    while giftId > 0 and not seen[giftId] do
+        seen[giftId] = true
         local g = cfg("BaseGift", giftId)
         if not g then break end
         for i = 1, 5 do
-            local item, num, ratio = tonumber(g["item" .. i]) or 0, tonumber(g["minNum" .. i]) or 0,
-                tonumber(g["ratio" .. i]) or 0
-            if item > 0 and num > 0 and ratio > 0 and math.random(10000) <= ratio then
-                rewards[#rewards + 1] = { a = item, b = num }
+            local item, ratio = tonumber(g["item" .. i]) or 0, tonumber(g["ratio" .. i]) or 0
+            local low, high = tonumber(g["minNum" .. i]) or 0, tonumber(g["maxNum" .. i]) or 0
+            if item > 0 and ratio > 0 and math.max(low, high) > 0 then
+                local entry = { a = item, b = high > low and math.random(low, high) or low }
+                if g.isSingle == 1 or g.isSingle == 3 then
+                    local key = g.isSingle == 3 and tonumber(g["group" .. i]) or 0
+                    if not groups[key] then
+                        -- a single pick always pays; a group with less than 100% may stay empty
+                        groups[key] = { total = 0, least = g.isSingle == 3 and 10000 or 0 }
+                        order[#order + 1] = key
+                    end
+                    local group = groups[key]
+                    group.total = group.total + ratio
+                    group[#group + 1] = { entry = entry, upTo = group.total }
+                elseif math.random(10000) <= ratio then
+                    rewards[#rewards + 1] = entry
+                end
             end
         end
         giftId = tonumber(g.exId) or 0
+    end
+    for _, key in ipairs(order) do
+        local group = groups[key]
+        local roll = math.random(math.max(group.total, group.least))
+        for _, choice in ipairs(group) do
+            if roll <= choice.upTo then
+                rewards[#rewards + 1] = choice.entry
+                break
+            end
+        end
     end
     return rewards
 end
@@ -622,7 +645,7 @@ function H.ProtoID_EnterGame()
     ok("ProtoID_PushChapterInfo", { roleCheckPoint = chapterRecord() })
     ok("ProtoID_RoleFormation", { roleFormationList = formationList() })
     ok("ProtoID_BaseVersionDifference", { dataList = versionList() })
-    ok("ProtoID_PushShopAllInfo", { roleShopInfoList = {} })
+    ok("ProtoID_PushShopAllInfo", { roleShopInfoList = Server.Api.allShops() })
     ok("ProtoID_PushRoleDrawCardInfo", { roleRecruit = drawInfo(), roleRecruitFunc = drawCounters() })
     ok("ProtoID_PushHangUpInfo", { roleHang = hangRecord() })
     -- what an existing save already unlocked does not pop up again
@@ -891,7 +914,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end

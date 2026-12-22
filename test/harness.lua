@@ -83,7 +83,7 @@ function reimport(name)
 end
 
 ---------------------------------------------------------------- engine stubs
-tolua = setmetatable({ isnull = function(o) return o == nil end, tolstring = tostring,
+tolua = setmetatable({ traceback = debug.traceback, isnull = function(o) return o == nil end, tolstring = tostring,
     setpeer = function() end, getpeer = function() return {} end }, { __index = function(t, k)
     local v = mock("tolua." .. k)
     rawset(t, k, v)
@@ -151,11 +151,15 @@ require("main")
 -- timers: collected here and fired by frames()
 TIMERS = {}
 fgui.add_timer = function(interval, rep, func, obj)
-    TIMERS[#TIMERS + 1] = { rep = rep, func = func, obj = obj }
+    fgui.remove_timer(func, obj)    -- the same callback runs only once at a time, as in FairyGUI
+    TIMERS[#TIMERS + 1] = { rep = tonumber(rep) or 0, interval = interval, func = func, obj = obj }
 end
 fgui.remove_timer = function(func, obj)
     for i = #TIMERS, 1, -1 do
-        if TIMERS[i].func == func and TIMERS[i].obj == obj then table.remove(TIMERS, i) end
+        if TIMERS[i].func == func and TIMERS[i].obj == obj then
+            TIMERS[i].removed = true
+            table.remove(TIMERS, i)
+        end
     end
 end
 
@@ -185,14 +189,17 @@ function frames(n)
     local Server = package.loaded["Offline/Server"]
     for _ = 1, n or 1 do
         Server.Pump()
-        local due = TIMERS
-        TIMERS = {}
+        local due = {}
+        for i, t in ipairs(TIMERS) do due[i] = t end
         for _, t in ipairs(due) do
-            if t.rep == 1 then
-                local good, err = pcall(t.func, t.obj)
-                if not good then LOGS[#LOGS + 1] = "E timer: " .. tostring(err) end
-            else
-                TIMERS[#TIMERS + 1] = t
+            -- endless timers (rep 0) only run when a test asks for them
+            if t.rep > 0 or ENDLESS_TIMERS then
+                if not t.removed then
+                    if t.rep == 1 then fgui.remove_timer(t.func, t.obj) end
+                    if t.rep > 1 then t.rep = t.rep - 1 end
+                    local good, err = pcall(t.func, t.obj)
+                    if not good then LOGS[#LOGS + 1] = "E timer: " .. tostring(err) end
+                end
             end
         end
     end

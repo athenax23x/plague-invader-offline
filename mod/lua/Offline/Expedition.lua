@@ -115,11 +115,22 @@ return function(api)
         return choices
     end
 
+    -- run.at remembers after how many won waves each buff was picked: some grow with every win after that
+    local function take(run, id)
+        run.at = run.at or {}
+        run.buffs[#run.buffs + 1], run.choices = id, {}
+        run.at[#run.buffs] = run.wave
+        api.markDirty()
+    end
+
     local function battleBuffs(run)
         local list = {}
-        for _, id in ipairs(run.buffs) do
+        for i, id in ipairs(run.buffs) do
             local row = cfg("BaseExpeditionBuff", id)
-            if row then list[#list + 1] = row.buffId end
+            if row then
+                list[#list + 1] = { id = row.buffId, wins = run.wave - (run.at and run.at[i] or run.wave),
+                    later = #run.buffs - i }
+            end
         end
         return list
     end
@@ -132,13 +143,13 @@ return function(api)
                 send("ProtoID_ExpeditionBattleBegin", 2, { msg = "tingkat belum terbuka" })
                 return
             end
-            d.run = { level = level, wave = 0, rank = 0, exp = 0, buffs = {}, choices = {}, life = {}, mp = {},
+            d.run = { level = level, wave = 0, rank = 0, exp = 0, buffs = {}, at = {}, choices = {}, life = {}, mp = {},
                 revives = cfg("BaseGameConfig", 118).param3, rewards = {} }
             d.fights = d.fights + 1
         end
         local run = d.run
         -- the game was closed before a buff was picked: take the first one
-        if run.choices[1] then run.buffs[#run.buffs + 1], run.choices = run.choices[1], {} end
+        if run.choices[1] then take(run, run.choices[1]) end
         local row = rowOf(run.level, run.wave)
         if run.level ~= level or not row then
             send("ProtoID_ExpeditionBattleBegin", 2, { msg = "selesaikan ekspedisi yang sedang berjalan" })
@@ -284,8 +295,7 @@ return function(api)
         local run, id = data().run, tonumber(p.buffId)
         for _, choice in ipairs(run and run.choices or {}) do
             if choice == id then
-                run.buffs[#run.buffs + 1], run.choices = id, {}
-                api.markDirty()
+                take(run, id)
                 break
             end
         end

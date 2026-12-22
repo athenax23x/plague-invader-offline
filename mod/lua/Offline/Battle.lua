@@ -102,7 +102,78 @@ return function(api)
         return math.sqrt(hp) * math.sqrt(atk)
     end
 
+    -- where the battle engine reads a stat bonus (1/10000); attack, defence and life are multiplied instead
+    local STAT = { [1005] = "atkSpeedpct", [2001] = "critOffset", [2004] = "critDamageOffset", [2005] = "finalDamage",
+        [2006] = "finalImmuneDamage", [2008] = "recoveryRate", [2011] = "recoveryCutRate", [2012] = "suckBloodValue" }
+    local TIMES = { [1001] = { "atk" }, [1002] = { "def" }, [1003] = { "hp", "maxHp" } }
+    local ULTIMATE = 105
+
+    local function strengthen(info, row, times)
+        local percent, stat = (row.percent or 0) * times, tonumber(row.tParam2)
+        if (row.percentMax or 0) > 0 then percent = math.min(percent, row.percentMax) end
+        -- a bonus for ultimates only is worth about half as much on all damage
+        if row.buffType == ULTIMATE then percent = math.floor(percent / 2) end
+        for _, name in ipairs(TIMES[stat] or {}) do
+            info[name] = math.floor((info[name] or 0) * (1 + percent / 10000))
+        end
+        if STAT[stat] then info[STAT[stat]] = (info[STAT[stat]] or 0) + percent end
+    end
+
+    -- What picked buffs do in a fight. owned: { id = BaseBuff id, wins = fights won since, later = buffs taken after it }.
+    -- Returns the battle-wide skills, and a function that adds the stat bonuses to the player's heroes.
+    function api.fightBuffs(owned)
+        local skills, bonuses, shards, double = {}, {}, {}, nil
+        for _, have in ipairs(owned) do
+            local buff = cfg("BaseBuff", have.id)
+            for partId in string.gmatch(tostring(buff and buff.itemList or ""), "%d+") do
+                local part = cfg("BaseBuffPart", tonumber(partId))
+                local skill = part and cfg("BaseSkills", part.param1)
+                if not skill then api.olog("buff without a skill: " .. tostring(have.id))
+                elseif part.type == 1003 then double = skill.id
+                elseif part.type == 1100 and part.param2 == 3 then shards[#shards + 1] = skill.id
+                elseif skill.skillType == 101 or skill.skillType == 102 then skills[#skills + 1] = skill.id
+                else
+                    local times = part.param2 == 1 and (have.wins or 0) or part.param2 == 2 and (have.later or 0) or 1
+                    bonuses[#bonuses + 1] = { part = part, skill = skill, times = times }
+                end
+            end
+        end
+        -- gene fragments work by how many there are; the doubling buff has its own scale and counts as one more
+        for i = 1, #shards + (double and 1 or 0) do skills[#skills + 1] = double or shards[i] end
+
+        return skills, function(list)
+            local heroes = {}
+            for _, u in ipairs(list) do
+                if u.side == 1 and u.objType == DefineEnum.EUnitType.Hero then heroes[#heroes + 1] = u end
+            end
+            for _, bonus in ipairs(bonuses) do
+                local part, times, everyone = bonus.part, bonus.times, bonus.part.type == 1002
+                if everyone then
+                    times = 0
+                    for _, u in ipairs(heroes) do if u.camp == part.camp then times = times + 1 end end
+                end
+                for buffId in string.gmatch(times > 0 and tostring(bonus.skill.buffs) or "", "%d+") do
+                    local row = cfg("BaseSkillBuff", tonumber(buffId))
+                    for _, u in ipairs(row and heroes or {}) do
+                        if everyone or ((part.camp == 0 or part.camp == u.camp)
+                            and (part.profession == 0 or part.profession == u.profession)) then
+                            strengthen(u.attrInfo, row, times)
+                        end
+                    end
+                end
+            end
+        end
+    end
+
     local lastFight
+
+    -- Every fight gets its own number: closing the result screen throws away all data of the old number,
+    -- and by then the next fight has already been sent. Small numbers are taken by the game itself.
+    local lastId = 100000
+
+    function api.fightId(fightType)
+        return lastFight and lastFight.fightType == fightType and lastFight.id or nil
+    end
 
     function api.skipResult(fightType)
         local fight = lastFight
@@ -113,7 +184,7 @@ return function(api)
     -- the skip button: the stronger team wins at once
     function api.H.ProtoID_SkipBattle(p)
         local fight = lastFight
-        if not fight or tonumber(p.bfId) ~= fight.fightType or not api.battles[fight.fightType] then
+        if not fight or tonumber(p.bfId) ~= fight.id or not api.battles[fight.fightType] then
             api.send("ProtoID_SkipBattle", 0, { msg = "" })
             return
         end
@@ -123,7 +194,7 @@ return function(api)
 
     -- one battle request per round; the game starts fighting when the last round arrives
     -- zoneId and teamType may be lists, one entry per round
-    -- opts: buffs = battle-wide skill ids, state = left life of each hero, enemyFormation = other enemies on this map,
+    -- opts: buffs = picked buffs as api.fightBuffs takes them, state = left life of each hero, enemyFormation = other enemies on this map,
     -- enemyLife = life the enemies start with (0-10000)
     function api.startBattle(fightType, zoneId, teamType, opts)
         opts = opts or {}
@@ -137,12 +208,15 @@ return function(api)
                 return false
             end
         end
+        lastId = lastId + 1
         local mine, theirs = 0, 0
         for i, zone in ipairs(zones) do
             local list = {}
             teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
             leaderUnit(zone.type, list)
             monsters(zone, list, opts.enemyFormation)
+            local skills, addBonuses = api.fightBuffs(opts.buffs or {})
+            addBonuses(list)
             for _, u in ipairs(list) do
                 if opts.enemyLife and u.side == 2 and u.attrInfo.hp then
                     u.attrInfo.hp = math.max(math.floor(u.attrInfo.maxHp * opts.enemyLife / 10000), 1)
@@ -150,10 +224,10 @@ return function(api)
             end
             mine, theirs = mine + strength(list, 1), theirs + strength(list, 2)
             ok("ProtoID_GoToBattle", { battleHeros = list, formationId = zoneIds[i], fightType = fightType,
-                index = i, maxIndex = #zones, bfId = fightType, isBack = 0, battleVerify = 0, battleVerifyLog = 0,
-                formationBuffList = opts.buffs or {} })
+                index = i, maxIndex = #zones, bfId = lastId, isBack = 0, battleVerify = 0, battleVerifyLog = 0,
+                formationBuffList = skills })
         end
-        lastFight = { fightType = fightType, stronger = mine >= theirs }
+        lastFight = { id = lastId, fightType = fightType, stronger = mine >= theirs }
         return true
     end
 end

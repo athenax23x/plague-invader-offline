@@ -1,5 +1,6 @@
-dofile("lib.lua")
+dofile("crawl.lua")
 login(function(S) S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 150 end)
+live()
 local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
 local M = HeroMemoryModel
 M.Get_BaseHeroMemory()
@@ -7,7 +8,7 @@ local function at() return M.GetHeroMemory_MemoryGroup() .. ":" .. M.GetHeroMemo
 local function play(id, win)
     HandlerHeroMemory.SendFightHeroMemoryPoint(id)
     frames(40)
-    HandlerBattle.SendBattleEndResult(win or 1, BattleType.HeroMemory, 1)
+    HandlerBattle.SendBattleEndResult(win or 1, BattleType.HeroMemory, fightId(BattleType.HeroMemory))
     frames(10)
 end
 expect("feature is open", RoleSystemOpenModel.CheckSystemOpenByType(89, false, false), true)

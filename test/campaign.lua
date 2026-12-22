@@ -1,5 +1,6 @@
-dofile("lib.lua")
+dofile("crawl.lua")
 login(function(S) S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 150 end)
+live()
 local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
 local data = DataMgr.Get(HeroBattleData)
 local function at() local c, p = data:GetCurChapterAndCheck() return c .. "-" .. p end
@@ -7,7 +8,7 @@ local function play(id)
     DataMgr.Get(HeroBattleData):SetChapterBattleId(math.floor(id / 100), id % 100)
     HandlerHeroBattle.SendAttack(id)
     frames(40)
-    HandlerBattle.SendBattleEndResult(1, BattleType.EHeroBattle, 1)
+    HandlerBattle.SendBattleEndResult(1, BattleType.EHeroBattle, fightId(BattleType.EHeroBattle))
     frames(10)
 end
 
@@ -27,9 +28,13 @@ expect("two teams are saved and the fight button answers", fired and second and 
     second and next(second:GetHeroList()))
 step("win 1-1", function() play(101) end)
 expect("first stage recorded", at() == "1-1", at())
-local rounds = DataMgr.Get(BattleData):GetZoneIndex(BattleType.EHeroBattle)
+local rounds = DataMgr.Get(BattleData):GetZoneIndex(fightId(BattleType.EHeroBattle))
 expect("the fight has two rounds", rounds == 2, rounds)
-step("skip ahead", function() play(105) end)
+step("skip ahead", function()
+    DataMgr.Get(HeroBattleData):SetChapterBattleId(1, 5)
+    HandlerHeroBattle.SendAttack(105)
+    frames(10)
+end)
 expect("cannot skip stages", at() == "1-1", at())
 step("win 1-2 and 1-3", function() play(102) play(103) end)
 expect("crux stage gives 3 stars", data:GetEntity(1):GetHaveStar() == 3, data:GetEntity(1):GetHaveStar())

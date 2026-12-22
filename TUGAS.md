@@ -6,12 +6,12 @@ Dua agen mengerjakan repo ini bergantian: **Claude** dan **Antigravity**. Dibagi
 
 File: `Server.lua`, `Boot.lua`, `Save.lua`, `Diag.lua`, `Battle.lua`, `Tower.lua`, `android/`, `tools/`, `test/harness.lua`, `test/crawl.lua`
 
-- [ ] Bug dari log HP (battle, menu, layar hitam)
-- [ ] Event kota (30)
-- [ ] Ekspedisi dan tokonya (122, 160)
-- [ ] Hero campaign dan cerita hero (89, 90)
-- [ ] Polar march (24)
-- [ ] Arena lawan bot (26)
+- [x] Bug dari log HP (battle, menu, layar hitam)
+- [x] Event kota (30)
+- [x] Ekspedisi dan tokonya (122, 160)
+- [x] Hero campaign dan cerita hero (89, 90)
+- [x] Polar march (24)
+- [x] Arena lawan bot (26)
 - [ ] Bangun APK untuk dites di HP
 
 ## Antigravity: koleksi, gacha tambahan, mini game
@@ -39,3 +39,10 @@ File mentah yang dibutuhkan untuk tes dan build ada di daftar README, bagian "Fi
 ## Catatan
 
 - Build 4 (`ab59f7d`): layar hitam setelah battle stage dan kartu faksi kosong diperbaiki, belum dites di HP.
+- `Shop.lua` (file Antigravity) disentuh Claude: tiap toko sekarang punya `sort`, dan ada `api.allShops()`. Tanpa itu
+  tombol Shop membuka halaman yang salah dan toko event crash.
+- Kemampuan mecha, mode 2x/3x dan auto dites dengan fight sungguhan di simulator: `test/fights.lua` (semua mode) dan
+  `test/mecha.lua`. Fight baru harus lewat `api.startBattle` supaya nomor fight-nya selalu baru; nomor yang sama
+  membuat fight berikutnya layar hitam.
+- `test/run_all.sh`: `err=1` di `arena`, `fights_expedition` dan `weak_expedition` adalah kelakuan asli game, tidak
+  berpengaruh ke pemain (`chatplayerinfo:204`, `wndbattlefighting:1077`).

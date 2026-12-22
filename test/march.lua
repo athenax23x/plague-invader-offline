@@ -1,5 +1,6 @@
-dofile("lib.lua")
+dofile("crawl.lua")
 login(function(S) S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 150 S.items[311], S.items[313] = 5, 50 end)
+live()
 local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
 local api = package.loaded["Offline/Server"].Api
 local data = DataMgr.Get(ChampionData)
@@ -26,16 +27,16 @@ end)
 local function fight(slot, team, win)
     HandlerChampion.SendChampionChallenge(data:GetRoleChampion().nodeId + 1, slot, team)
     frames(40)
-    HandlerBattle.SendBattleEndResult(win, BattleType.ECampaian, BattleType.ECampaian)
+    HandlerBattle.SendBattleEndResult(win, BattleType.ECampaian, fightId(BattleType.ECampaian))
     frames(5)
 end
 step("weakened fight", function() HandlerChampion.SendChampionChallenge(1, 1, 140) frames(40) end)
-for _, e in pairs(DataMgr.Get(BattleData):GetDefenderTeamEnetity(BattleType.ECampaian, 1):Formation(1)) do
+for _, e in pairs(DataMgr.Get(BattleData):GetDefenderTeamEnetity(fightId(BattleType.ECampaian), 1):Formation(1)) do
     local hp, max = e:GetHpAndMaxHp()
     expect("enemy starts hurt", hp < max * 0.61 and hp > max * 0.49, hp / max)
     break
 end
-step("loss", function() HandlerBattle.SendBattleEndResult(0, BattleType.ECampaian, BattleType.ECampaian) frames(5) end)
+step("loss", function() HandlerBattle.SendBattleEndResult(0, BattleType.ECampaian, fightId(BattleType.ECampaian)) frames(5) end)
 expect("loss window", shown and shown.winType == 0, shown and shown.winType)
 expect("loss changes nothing", data:GetRoleChampion().starNum == 0 and not data:CheckFormationIsUse(140), data:GetRoleChampion().starNum)
 shown = nil

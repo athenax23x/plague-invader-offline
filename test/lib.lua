@@ -1,9 +1,11 @@
 dofile("harness.lua")
-function step(name, fn)
+function step(name, fn, wait)
   local ok, err = xpcall(fn, debug.traceback)
   if not ok then print("FAIL " .. name .. "\n" .. tostring(err)) end
-  frames(40)
+  frames(wait or 40)
 end
+-- number of the running fight of this kind
+function fightId(kind) return Battlefield:Instance():GetBattlefiledID(kind) end
 function login(prep)
   if prep then prep(package.loaded["Offline/Server"].Data()) end
   step("server list", function() HandlerLogin.RequestGetServerList() end)

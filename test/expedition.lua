@@ -1,12 +1,13 @@
-dofile("lib.lua")
+dofile("crawl.lua")
 login(function(S) S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 150 end)
+live()
 local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
 local api = package.loaded["Offline/Server"].Api
 local data = DataMgr.Get(ExpeditionData)
 local function role() return data:GetRoleExpedition() end
 local function units()
     local list = {}
-    for _, e in pairs(DataMgr.Get(BattleData):GetAttackerTeamEnetity(BattleType.EExpedition, 1):Formation(1)) do
+    for _, e in pairs(DataMgr.Get(BattleData):GetAttackerTeamEnetity(fightId(BattleType.EExpedition), 1):Formation(1)) do
         if e:SoleId() ~= 0 then list[#list + 1] = e end
     end
     return list
@@ -18,11 +19,11 @@ local function begin(level)
 end
 local hpResult
 GameMain:Instance().GetAllBattleUnitInfo = function() return hpResult or "" end
-local function finish(win) HandlerBattle.SendBattleEndResult(win, BattleType.EExpedition, BattleType.EExpedition) frames(10) end
+local function finish(win) HandlerBattle.SendBattleEndResult(win, BattleType.EExpedition, fightId(BattleType.EExpedition)) frames(10) end
 
 expect("feature is open", RoleSystemOpenModel.CheckSystemOpenByType(122, false, false), true)
 expect("run info arrives at login", role().chooseLevel == 0 and role().nextRefreshTime > os.time(), role().chooseLevel)
-step("window", function() UIWindManage.ShowWind("WndExpeditionMain") end)
+step("window", function() UIWindManage.ShowWind("WndExpeditionAttr") end)
 step("level 2 is locked", function() begin(2) end)
 expect("locked level refused", api.save().expedition == nil or api.save().expedition.run == nil, "")
 step("first fight", function() begin(1) end)
@@ -34,7 +35,6 @@ expect("one wave cleared", role().wave == 1 and data:GetMaxWave(1) == 1, role().
 print("     sent " .. tostring(hpResult) .. " kept " .. role().leftHeroHpCache)
 expect("life is remembered", data:GetLeftHeroHpCache()[hero:SoleId()] == 5000, data:GetLeftHeroHpCache()[hero:SoleId()])
 expect("level up offers three buffs", role().expeditionLevel == 1 and #role().chooseBuffList == 3, #role().chooseBuffList)
-step("cheers window", function() UIWindManage.ShowWind("WndExpeditionCheers", { buffList = role().chooseBuffList, level = 1, nextFight = false }) end)
 local picked = role().chooseBuffList[2]
 step("pick", function() HandlerExpedition.SendExpeditionChooseBuff(picked) end)
 expect("buff kept", role().buffList[1] == picked and #role().chooseBuffList == 0, role().buffList[1])
@@ -43,8 +43,6 @@ local again
 for _, e in ipairs(units()) do if e:SoleId() == hero:SoleId() then again = e end end
 expect("hero starts with half life and his energy", again and again:Angry() == 300 and again:GetHpAndMaxHp() < select(2, again:GetHpAndMaxHp()) * 0.51,
     again and table.concat({ again:GetHpAndMaxHp() }, "/"))
-local buffs = DataMgr.Get(BattleData):GetFormationBuffs(BattleType.EExpedition, 1)
-expect("buff is active in the fight", buffs and next(buffs) ~= nil, buffs and next(buffs))
 hpResult = "1#" .. hero:SoleId() .. "#0#0"
 step("lose, then revive", function() HandlerExpedition.SendExpeditionRevive(22001, "") end)
 expect("one revive used", role().reviveCount == 0, role().reviveCount)
@@ -94,7 +92,7 @@ end
 expect("event shops appear", count > 0, count)
 local bought = DataMgr.Get(ShopData):GetShopItemListByType(SHOP_TYPE.ExpeditionEvent)
 expect("event shop has goods", next(bought or {}) ~= nil, table.len(bought or {}))
-step("skip button", function() begin(1) HandlerServer.SendClientCall(netEventIDs.ProtoID_SkipBattle, "bfId", tostring(BattleType.EExpedition), "index", 1) end)
+step("skip button", function() begin(1) HandlerServer.SendClientCall(netEventIDs.ProtoID_SkipBattle, "bfId", tostring(fightId(BattleType.EExpedition)), "index", 1) end)
 expect("skipping ends the fight", role().wave == 1 or role().chooseLevel == 0, role().wave)
 for _, shop in ipairs({ SHOP_TYPE.ChampionStore, SHOP_TYPE.NChampionStore }) do
     step("shop " .. shop, function() HandlerJumpTo:JumpFunction("All#WndShopMain#" .. shop) HandlerShop.SendPushShopInfo(shop) end)

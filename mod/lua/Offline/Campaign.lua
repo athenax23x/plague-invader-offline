@@ -41,6 +41,7 @@ return function(api)
 
     local function info()
         local list = {}
+        chapter(1)      -- the chapter list of the game needs the first chapter even before any fight
         for group = 1, 90 do
             local c = chapters()["c" .. group]
             if c then list[#list + 1] = record(group) end

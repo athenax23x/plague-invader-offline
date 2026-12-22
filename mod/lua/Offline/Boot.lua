@@ -165,7 +165,7 @@ for name in string.gmatch([[ChatMain WndChatOption WndChatFace WndVipMain WndVip
     WndChampionBattleMain WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do
     ONLINE_ONLY[name] = true
 end
-local PENDING_WINDOWS = { WndCityEventMain = true, WndCityWeeklyMain = true }
+local PENDING_WINDOWS = {}
 for name in pairs(PENDING_WINDOWS) do ONLINE_ONLY[name] = true end
 local function blocked(windName)
     if not ONLINE_ONLY[windName] then return false end

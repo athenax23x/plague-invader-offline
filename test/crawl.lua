@@ -71,8 +71,10 @@ mockMT.__call = function(t, a, b, c)
         end
     end
     if ZERO[method] then return 0 end
-    if method == "IsPlaying" then return false end
-    if method == "GetSelection" or method == "GetChildren" then return {} end
+    if method == "IsPlaying" or method == "Equals" then return false end
+    if method == "GetSelection" or method == "GetChildren" then
+        return setmetatable({}, { __index = { ToTable = function(list) return list end } })
+    end
     return oldCall(t)
 end
 
@@ -101,7 +103,7 @@ local function stateNamesOf(path, into)
             local src = f:read("*a")
             for name in src:gmatch("self%.([%a_][%w_]*)%s*=[^=]") do names[name] = true end
             -- "self.x = self.x:GetChild(..)" rebinds a child component, it is not a state field
-            for name, again in src:gmatch("self%.([%a_][%w_]*)%s*=%s*self%.([%a_][%w_]*)[:%.]") do
+            for name, again in src:gmatch("self%.([%a_][%w_]*)%s*=%s*self%.([%a_][%w_]*)[:%.%s]") do
                 if name == again then names[name] = nil end
             end
             f:close()
@@ -400,4 +402,154 @@ function crawlReport(maxTrace)
     end
     out:close()
     print("answered requests: " .. (function() local n = 0 for _ in pairs(requested) do n = n + 1 end return n end)())
+end
+
+---------------------------------------------------------------- live windows
+-- live() keeps windows open like the phone does (see uiwindmanage.lua and windowbase.lua): ShowWind runs the window at
+-- once, animations and tweens call back, and children whose name is a component class get that class.
+-- Opening a window that is already open only changes its data; the three windows hidden last are kept, older ones are
+-- thrown away and built again. Returns the table of shown windows.
+function live()
+    local shown = {}
+    ENDLESS_TIMERS = true
+    local function later(fn, ...)
+        local args, n = { ... }, select("#", ...)
+        fgui.add_timer(0, 1, function() fn(unpack(args, 1, n)) end, {})
+    end
+    local plainCall = mockMT.__call
+    mockMT.__call = function(t, a, b, c, d)
+        local name = rawget(t, "__name")
+        if name:match("([%w_]+)$") == "Play" then
+            local ani = rawget(t, "__parent")
+            if ani then rawset(ani, "playing", true) end
+            later(function() if ani then rawset(ani, "playing", false) end end)
+            for _, fn in ipairs({ b or false, c or false, d or false }) do
+                if type(fn) == "function" then later(fn) end
+            end
+        end
+        return plainCall(t, a, b, c)
+    end
+    TweenUtils = setmetatable({
+        OnComplete = function(_, fn, owner) if type(fn) == "function" then later(fn, owner) end end,
+        TweenFloat = function(_, to, _, onUpdate)
+            if type(onUpdate) == "function" then later(onUpdate, to) end
+            return Mock("tween")
+        end,
+    }, { __index = function() return function() return Mock("tween") end end })
+    DoTweenUtils.SeqInsertEvent = function(_, _, fn) later(fn) end
+
+    local plainIndex = mockMT.__index
+    mockMT.__index = function(t, k)
+        if k == "playing" then return false end
+        if type(k) == "string" and k:match("^iTag") then return 0 end
+        if type(plainIndex) == "function" then return plainIndex(t, k) end
+        return plainIndex[k]
+    end
+    typeof = function(kind) return kind or Mock("type") end
+    -- the scene the maps hang from
+    local plainFind = UnityEngine.GameObject.Find
+    UnityEngine.GameObject.Find = function(name) return name == "EnvironmentRoot" and Mock("EnvironmentRoot") or plainFind(name) end
+    -- models and maps finish loading
+    rawset(ResManager.ResourceMgrEx.Instance, "InstantiateAsync", function(_, _, done)
+        if type(done) == "function" then later(function() done(Mock("go")) end) end
+        return Mock("handle")
+    end)
+
+    -- components placed inside a window by the art package
+    local function childClass(name)
+        local cls = type(name) == "string" and rawget(_G, name)
+        if type(cls) == "table" and not isMock(cls) and rawget(cls, "Extend") then return cls end
+    end
+    local function newWindow(name, cls, info)
+        local inst = newInstance(cls, name, info.script)
+        local inherited = getmetatable(inst).__index
+        getmetatable(inst).__index = function(t, k)
+            local child = childClass(k)
+            if child and classLookup(cls, k) == nil then
+                local made = newComponent(child, k, uiTable[k] and uiTable[k].script or scriptFor(k))
+                rawset(t, k, made)
+                return made
+            end
+            return inherited(t, k)
+        end
+        rawset(inst, "Init", function(self) if self.OnInit then self:OnInit() end end)
+        rawset(inst, "Popup", function() end)
+        rawset(inst, "x", 0)
+        rawset(inst, "y", 0)
+        local ctor = classLookup(cls, "ctor")
+        if ctor then ctor(inst) end
+        return inst
+    end
+
+    local hidden, order = {}, {}
+    local function call(inst, method, ...)
+        local fn = inst[method]
+        if type(fn) == "function" then fn(inst, ...) end
+    end
+    local function guarded(what, fn)
+        local good, err = xpcall(fn, debug.traceback)
+        if not good then print("FAIL " .. what .. "\n" .. tostring(err)) end
+    end
+    local function unhide(name)
+        local inst = hidden[name]
+        hidden[name] = nil
+        for i = #order, 1, -1 do if order[i] == name then table.remove(order, i) end end
+        return inst
+    end
+    local function drop(name, inst)
+        guarded("close " .. name, function()
+            for _, method in ipairs({ "CloseHandleFun", "unBindEvent", "unRegisterEvent" }) do call(inst, method) end
+        end)
+    end
+    local function show(name, param, after)
+        if (OfflineBlockedWindows or {})[name] then print("FAIL " .. name .. " is blocked by the mod") return end
+        if SKIP[name] then return end
+        local cls, info = classFor(name)
+        if not cls then print("FAIL no window " .. tostring(name)) return end
+        guarded("open " .. name, function()
+            local inst = shown[name]
+            local again = inst ~= nil
+            inst = inst or unhide(name)
+            if not inst then
+                inst = newWindow(name, cls, info)
+                inst:InitWind(name, info.pkgName, info.pkgResName, info.itemId)
+            end
+            inst.data = param or {}
+            shown[name] = inst
+            if not again then
+                for _, method in ipairs({ "OnShown", "OnShownRegisterEvent", "AddRedPoint", "AddSystemOpen" }) do
+                    call(inst, method)
+                end
+            end
+            if type(after) == "function" then after(inst) end
+        end)
+    end
+    local function hide(name)
+        local inst = shown[name]
+        if not inst then return end
+        shown[name] = nil
+        guarded("hide " .. name, function() call(inst, "OnHide2") call(inst, "OnHide") end)
+        if UIWindManage.HideNeedBroadCast and UIWindManage.HideNeedBroadCast[name] then
+            WindEvent.Broadcast(UIWindManage.EVENT_WINDOW_HIDE_COMPLETE, name)
+        end
+        if shown[name] then return end
+        hidden[name] = inst
+        order[#order + 1] = name
+        while #order > 3 do local old = order[1] drop(old, unhide(old)) end
+    end
+    UIWindManage.ShowWind = function(name, param, _, after) show(name, param, after) end
+    UIWindManage.CreatWind = function(name, _, param, _, after) show(name, param, after) end
+    UIWindManage.PopupShowWind = function(name, _, _, param, after) show(name, param, after) end
+    UIWindManage.HideWind = hide
+    UIWindManage.CloseWind = function(name)
+        local inst = shown[name] or hidden[name]
+        hide(name)
+        if inst then
+            unhide(name)
+            drop(name, inst)
+        end
+    end
+    UIWindManage.IsShowWind = function(name) return shown[name] ~= nil end
+    UIWindManage.GetWind = function(name) return shown[name] or hidden[name] end
+    return shown
 end

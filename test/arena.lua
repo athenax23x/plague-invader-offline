@@ -1,5 +1,6 @@
-dofile("lib.lua")
+dofile("crawl.lua")
 login(function(S) S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 150 end)
+live()
 local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
 local api = package.loaded["Offline/Server"].Api
 local data = DataMgr.Get(ArenaData)
@@ -22,21 +23,21 @@ end
 local target
 step("attack", function() target = attack(1) end)
 local enemies = 0
-for _ in pairs(DataMgr.Get(BattleData):GetDefenderTeamEnetity(BattleType.ENArena, 1):Formation(1)) do enemies = enemies + 1 end
+for _ in pairs(DataMgr.Get(BattleData):GetDefenderTeamEnetity(fightId(BattleType.ENArena), 1):Formation(1)) do enemies = enemies + 1 end
 expect("the robot team is in the fight", enemies > 0, enemies)
-expect("map of player fights", DataMgr.Get(BattleData):GetZoneID(BattleType.ENArena) == 10, DataMgr.Get(BattleData):GetZoneID(BattleType.ENArena))
+expect("map of player fights", DataMgr.Get(BattleData):GetZoneID(fightId(BattleType.ENArena)) == 10, DataMgr.Get(BattleData):GetZoneID(fightId(BattleType.ENArena)))
 local over = false
 WindEvent.AddListener(HandlerBattle.WND_EVENT_BATTLEPLAYBACK_OVER, function() over = true end)
-step("win", function() HandlerBattle.SendBattleEndResult(1, BattleType.ENArena, BattleType.ENArena) end)
+step("win", function() HandlerBattle.SendBattleEndResult(1, BattleType.ENArena, fightId(BattleType.ENArena)) end)
 expect("rank taken", data:GetSelfData():Rank() == target:Rank(), data:GetSelfData():Rank())
 expect("old rank kept for the result window", data:GetOldSelfData():Rank() == 5000, data:GetOldSelfData():Rank())
 local r = data:GetAttackResult()
 expect("one reward card", r.isWin and #r.rewardList == 1 and r.rewardList[1].b > 0, #r.rewardList)
 expect("climb reward", data:GetRankUpData().upRank == 5000 - target:Rank(), data:GetRankUpData().upRank)
 expect("result window is asked for", over, over)
-step("loss", function() data:ClearAttackResult() attack(1) HandlerBattle.SendBattleEndResult(0, BattleType.ENArena, BattleType.ENArena) end)
+step("loss", function() data:ClearAttackResult() attack(1) HandlerBattle.SendBattleEndResult(0, BattleType.ENArena, fightId(BattleType.ENArena)) end)
 expect("loss keeps rank", data:GetSelfData():Rank() == target:Rank() and data:GetAttackResult().isWin == false, data:GetSelfData():Rank())
-step("skip", function() data:ClearAttackResult() attack(1) HandlerArena.SendArenaAttackResult(BattleType.ENArena) end)
+step("skip", function() data:ClearAttackResult() attack(1) HandlerArena.SendArenaAttackResult(fightId(BattleType.ENArena)) end)
 expect("skip gives a result", data:GetAttackResult().isWin ~= nil, data:GetAttackResult().isWin)
 step("quick fights", function() HandlerArena.SendArenaAttackTimes(4999, 5) end)
 expect("free fights are counted", data:GetRoleArena().timesRemain == 12, data:GetRoleArena().timesRemain)
@@ -58,7 +59,7 @@ step("to the top", function()
     api.save().arena.used = -500
     for _ = 1, 200 do
         if data:GetSelfData():Rank() == 1 then break end
-        attack(1) HandlerBattle.SendBattleEndResult(1, BattleType.ENArena, BattleType.ENArena) frames(3)
+        attack(1) HandlerBattle.SendBattleEndResult(1, BattleType.ENArena, fightId(BattleType.ENArena)) frames(3)
     end
 end)
 expect("first place reached", data:GetSelfData():Rank() == 1, data:GetSelfData():Rank())

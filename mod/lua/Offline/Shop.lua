@@ -77,9 +77,28 @@ return function(api)
         local s, now = shop(shopType), os.time()
         local t = os.date("*t", now)
         local midnight = now + 86400 - (t.hour * 3600 + t.min * 60 + t.sec)
-        return { id = shopType, shopType = shopType, roleId = api.ROLE_ID, shopItemList = api.copy(s.items),
+        local items = api.copy(s.items)
+        for i, item in ipairs(items) do item.sort = i end      -- the shop between expedition fights looks goods up by place
+        return { id = shopType, shopType = shopType, roleId = api.ROLE_ID, shopItemList = items,
             refreshTimes = s.refreshTimes, freeRefreshTimes = 5, freeRefreshMax = 5, addFreeTime = 0,
             lastAutoRefreshDate = now, forceRefreshDat = now, nextRefreshTime = midnight }
+    end
+
+    -- Sent at login. The shop window puts shops it has no goods for at the end of its tabs, and then opens the wrong one.
+    function api.allShops()
+        local list, seen, data = {}, {}, DataMgr.Get(ShopData)
+        local function put(shopType)
+            local system = data.shopTabOpenMap[shopType]
+            local id = system and RoleSystemOpenModel.GetBaseSystemOpenIdByType(system)
+            if seen[shopType] or (id and api.locked[id]) or #rowsFor(shopType) == 0 then return end
+            seen[shopType] = true
+            list[#list + 1] = shopInfo(shopType)
+        end
+        for _, style in ipairs({ SHOP_STYLE.City, SHOP_STYLE.Special, SHOP_STYLE.Friend }) do
+            for _, shopType in ipairs(data:GetShopMenuListByStyle(style)) do put(shopType) end
+        end
+        put(SHOP_TYPE.MonthCarShop)
+        return list
     end
 
     function H.ProtoID_PushShopInfo(p)
