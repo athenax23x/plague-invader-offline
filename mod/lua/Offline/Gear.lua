@@ -384,6 +384,22 @@ return function(api)
         remove(ch, g)
     end
 
+    -- gear of heroes that were dismissed or used up goes back to the bag; at login this also frees what older saves lost
+    local function freeLost()
+        for kind in pairs({ rune = 1, equip = 1, toy = 1 }) do
+            local ch, found = change(kind), false
+            for _, g in pairs(copyKeys(G()[kind])) do
+                if (g.heroId or 0) ~= 0 and not api.save().heroes[g.heroId] then
+                    loosen(ch, g)
+                    found = true
+                end
+            end
+            if found then commit(ch) end
+        end
+    end
+    api.onGone[#api.onGone + 1] = freeLost
+    api.onEnterGame[#api.onEnterGame + 1] = freeLost
+
     -- one piece of a stack leaves it for the hero
     local function putOn(ch, g, heroId)
         if g.heroId ~= 0 and g.heroId ~= heroId then ch.heroes[g.heroId] = true end
