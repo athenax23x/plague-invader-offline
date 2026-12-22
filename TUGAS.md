@@ -71,7 +71,7 @@ File mentah yang dibutuhkan untuk tes dan build ada di daftar README, bagian "Fi
   - `jump:WndCampTower` (`handlerjumpto.lua.txt:345`, error [1]): cek apakah `CampTowerModel.GetIsOpenByCamp(0)` perlu dukungan `openCamp` saat hari tertentu.
   - `BaseSystem` berstatus `OPEN` di luar `PENDING`/`LOCKED`/checklist: `52` (Gift/Integral Shop), `53` (Activity), `84` (Honor Trophy), `129` (Resonance Core), `132`, `143` (7-Day Login), `183`, `190` (Awakening), `191`, `192`. (`84`, `129`, `190` sudah ditangani `Progress.lua`; sisanya perlu diputuskan apakah masuk `PENDING` atau diimplementasikan.)
 - Event `titan` (`type = 238`, MainTask #30, DailyTask #10008) masih menunggu fitur `118` (`PENDING`); `community` (`type = 274`, Achievement #9002–9007) bersifat sosial/offline.
-- Temuan minor Antigravity berikutnya: di `test/task_events.lua` muncul log `pcall` `mecha stats: carriermodel.lua.txt:1178: attempt to index local 'heroEntity' (a nil value)` dari `Carrier.lua:34` saat `HeroData` belum siap.
+- [x] Fix warning `mecha stats: carriermodel.lua.txt:1178` di `Carrier.lua` (fallback `bNot_AddHero=true` saat `HeroData` belum siap) + `test/carrier.lua`
 - Kemampuan mecha, mode 2x/3x dan auto dites dengan fight sungguhan di simulator: `test/fights.lua` (semua mode) dan
   `test/mecha.lua`. Fight baru harus lewat `api.startBattle` supaya nomor fight-nya selalu baru; nomor yang sama
   membuat fight berikutnya layar hitam.

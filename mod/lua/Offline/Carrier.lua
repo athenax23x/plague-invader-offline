@@ -12,6 +12,20 @@ return function(api)
         return S.carrier
     end
 
+    local function formationReady()
+        local rd = DataMgr and DataMgr.Get(RoleData)
+        local hd = DataMgr and DataMgr.Get(HeroData)
+        local form = rd and rd:GetFormationEntityByType(FORMATION_LOG_TYPE.Attack)
+        if not form or not hd then return false end
+        local list = form:GetHeroList()
+        if list then
+            for heroId in pairs(list) do
+                if not hd:GetHeroEntityById(heroId) then return false end
+            end
+        end
+        return true
+    end
+
     local record
     function record()
         local c = carrier()
@@ -23,8 +37,15 @@ return function(api)
             carPoint = c.carPoint, taskGroup = c.taskGroup, masterStarId = 0,
             atk = 0, def = 0, hp = 0, power = 0 }
         if carrierId > 0 then
-            local good, values = pcall(CarrierModel.GetCarrierAttr_Value, carrierId, c.level, c.star, c.smallGrade,
-                c.evolveRank, c.transformRank)
+            local good, values = pcall(function()
+                if formationReady() then
+                    return CarrierModel.GetCarrierAttr_Value(carrierId, c.level, c.star, c.smallGrade,
+                        c.evolveRank, c.transformRank)
+                end
+                local attr = CarrierModel.GetCarrierAttr(carrierId, c.level, c.star, c.smallGrade,
+                    c.evolveRank, c.transformRank, true)
+                return AttrModel.ConverToValue(attr)
+            end)
             if good and values then
                 r.atk = math.floor(values:Find(ATTR_TYPE.Atk) or 0)
                 r.def = math.floor(values:Find(ATTR_TYPE.Def) or 0)
