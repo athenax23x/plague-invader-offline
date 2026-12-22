@@ -16,20 +16,23 @@ return function(api)
     function record()
         local c = carrier()
         local evolve = CarrierModel.GetCarrierCfgByEvolveRank(c.evolveRank)
+        local carrierId = evolve and evolve.id or 0
         local r = { id = api.ROLE_ID, roleId = api.ROLE_ID, key = api.ROLE_ID, arrayIndex = 0, type = 1,
-            carrierId = evolve.id, level = c.level, star = c.star, evolveRank = c.evolveRank,
+            carrierId = carrierId, level = c.level, star = c.star, evolveRank = c.evolveRank,
             smallGrade = c.smallGrade, transformRank = c.transformRank, gemLv = c.gemLv, skinId = c.skinId,
             carPoint = c.carPoint, taskGroup = c.taskGroup, masterStarId = 0,
             atk = 0, def = 0, hp = 0, power = 0 }
-        local good, values = pcall(CarrierModel.GetCarrierAttr_Value, evolve.id, c.level, c.star, c.smallGrade,
-            c.evolveRank, c.transformRank)
-        if good and values then
-            r.atk = math.floor(values:Find(ATTR_TYPE.Atk) or 0)
-            r.def = math.floor(values:Find(ATTR_TYPE.Def) or 0)
-            r.hp = math.floor(values:Find(ATTR_TYPE.Hp) or 0)
-            r.power = math.floor(values:Find(ATTR_TYPE.Power) or 0)
-        else
-            api.olog("mecha stats: " .. tostring(values))
+        if carrierId > 0 then
+            local good, values = pcall(CarrierModel.GetCarrierAttr_Value, carrierId, c.level, c.star, c.smallGrade,
+                c.evolveRank, c.transformRank)
+            if good and values then
+                r.atk = math.floor(values:Find(ATTR_TYPE.Atk) or 0)
+                r.def = math.floor(values:Find(ATTR_TYPE.Def) or 0)
+                r.hp = math.floor(values:Find(ATTR_TYPE.Hp) or 0)
+                r.power = math.floor(values:Find(ATTR_TYPE.Power) or 0)
+            else
+                api.olog("mecha stats: " .. tostring(values))
+            end
         end
         return r
     end
@@ -117,7 +120,8 @@ return function(api)
         local me = carrier()
         local ex = ConfigMgr.Get(ConfigData.BaseCarrierUpgradeEx)
         local max = ex:GetMaxById(me.level) or 0
-        if me.smallGrade >= max and ex:GetById(1000000 + (me.level + 1) * 100) then
+        if me.smallGrade >= max and me.level < CarrierModel.GetCarrierMaxLevel()
+            and ex:GetById(1000000 + (me.level + 1) * 100) then
             me.level, me.smallGrade = me.level + 1, 0
         else
             raise("smallGrade", p.smallGrade, max)
@@ -134,7 +138,10 @@ return function(api)
 
     function H.ProtoID_CarrierGemUpLv(p)
         local me = carrier()
-        raise("gemLv", me.gemLv + (tonumber(p.num) or 1), CarrierModel.GetCarrier_GemMaxLevel() % 10000)
+        local rawMax = CarrierModel.GetCarrier_GemMaxLevel() or 0
+        local max = rawMax % 10000
+        if max == 0 then max = rawMax end
+        raise("gemLv", me.gemLv + (tonumber(p.num) or 1), max)
         reply("ProtoID_CarrierGemUpLv")
     end
 
@@ -146,7 +153,8 @@ return function(api)
 
     function H.ProtoID_UpCarrierEvolveRank(p)
         local rank = tonumber(p.evolveRank) or 0
-        if CarrierModel.GetCarrierCfgByEvolveRank(rank).id then carrier().evolveRank = rank end
+        local evolve = CarrierModel.GetCarrierCfgByEvolveRank(rank)
+        if evolve and evolve.id then carrier().evolveRank = rank end
         reply("ProtoID_UpCarrierEvolveRank")
     end
 
@@ -178,7 +186,6 @@ return function(api)
         if me.taskGroup < 4 then
             me.taskGroup = me.taskGroup + 1
             reply("ProtoID_NotifyRoleCarrierList")
-            ok("ProtoID_AddCarrierTaskList", { taskList = taskList() })
         end
     end
 
@@ -213,7 +220,12 @@ return function(api)
     end
 
     function H.ProtoID_CarrierSkinPartWear(p)
-        local owned = skin(tonumber(p.skinId) or 0)
+        local id = tonumber(p.skinId)
+        local owned = id and carrier().skins[id]
+        if not owned then
+            send("ProtoID_CarrierSkinPartWear", 0, { msg = "skin belum dimiliki" })
+            return
+        end
         owned.partStatus = tonumber(p.partStatus) or 0
         reply("ProtoID_CarrierSkinPartWear", { roleCarrierSkin = api.copy(owned) })
     end

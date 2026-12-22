@@ -16,7 +16,7 @@ return function(api)
                 local u = builder():HeroCfgToHeroInfo(h.baseId, 1, tonumber(pos),
                     { hp = r.hp, maxHp = r.hp, atk = r.atk, def = r.def }, false,
                     { r.skill1, r.skill2, r.skill3, r.skill4 })
-                u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, h.star, h.lv
+                u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, h.star, r.level or h.lv
                 u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
                 list[#list + 1] = u
             end
@@ -45,10 +45,10 @@ return function(api)
         local u = builder():HeroCfgToHeroInfo(heroId, 2, pos)
         local boss = quality == DefineEnum.EMonsterQuality.Boss
         local a = u.attrInfo
-        local hp = math.floor(a.hp * (form.hpParam or 1) * (boss and form.bossparam or 1))
+        local hp = math.floor((a.hp or 0) * (form.hpParam or 1) * (boss and form.bossparam or 1))
         a.hp, a.maxHp = math.max(hp, 1), math.max(hp, 1)
-        a.atk = math.floor(a.atk * (form.atkParam or 1) * (boss and form.atkBossParam or 1))
-        a.def = math.floor(a.def * (form.defParam or 1) * (boss and form.defBossParam or 1))
+        a.atk = math.floor((a.atk or 0) * (form.atkParam or 1) * (boss and form.atkBossParam or 1))
+        a.def = math.floor((a.def or 0) * (form.defParam or 1) * (boss and form.defBossParam or 1))
         a.crit, a.defCrit = form.crit or 0, form.critDefense or 0
         a.dodge, a.hit = form.doge or 0, form.hit or 0
         u.monsterType, u.objType = quality, DefineEnum.EUnitType.Hero
@@ -79,7 +79,7 @@ return function(api)
                             if u.isPos ~= 1 then return 0 end
                             return (math.random() * 2 - 1) * scope
                         end
-                        u.posX, u.posY = tonumber(spawn.posX) + jitter(), tonumber(spawn.posY) + jitter()
+                        u.posX, u.posY = (tonumber(spawn.posX) or 0) + jitter(), (tonumber(spawn.posY) or 0) + jitter()
                     end
                     list[#list + 1] = u
                 end

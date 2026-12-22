@@ -77,14 +77,15 @@ return function(api)
     local TEAM = { [1] = 105, [2] = 106, [3] = 107, [4] = 108 }
 
     function H.ProtoID_CampTowerChallenge(p)
-        pending = { camp = tonumber(p.camp), floor = tonumber(p.floor) }
-        local row = floorRow(pending.camp, pending.floor)
+        local camp, floor = tonumber(p.camp), tonumber(p.floor)
+        local row = camp and floor and floorRow(camp, floor)
         if not row then
             send("ProtoID_CampTowerChallenge", 0, { msg = "lantai tidak ada" })
             return
         end
+        pending = { camp = camp, floor = floor }
         ok("ProtoID_CampTowerChallenge", {})
-        api.startBattle(BattleType[KIND[pending.camp] or "ECampTower"], row.monsterFormation, TEAM[pending.camp])
+        api.startBattle(BattleType[KIND[camp] or "ECampTower"], row.monsterFormation, TEAM[camp])
     end
 
     local function finished(_, isWin)
@@ -101,7 +102,13 @@ return function(api)
     api.battles[BattleType.Camp97Tower] = finished
 
     function H.ProtoID_QuickChallengeCampTower(p)
-        result(tonumber(p.camp), tonumber(p.floor), true, true)
+        local camp, floor = tonumber(p.camp), tonumber(p.floor)
+        local w, row = tower(), camp and floor and floorRow(camp, floor)
+        if not row or floor ~= (w["camp" .. camp] or 0) + 1 then
+            send("ProtoID_QuickChallengeCampTower", 0, { msg = "lantai belum terbuka" })
+            return
+        end
+        result(camp, floor, true, true)
         ok("ProtoID_QuickChallengeCampTower", { roleCampTowerInfo = record() })
     end
 
