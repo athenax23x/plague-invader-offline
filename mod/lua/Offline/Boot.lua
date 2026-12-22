@@ -186,6 +186,20 @@ for _, fn in ipairs({ "ShowWind", "CreatWind", "PopupShowWind" }) do
     end
 end
 
+-- shortcuts to pages that sell things: the game expects data only the shop servers had
+local function shut(panel, onlyTabs)
+    local original = panel.OpenCondition
+    panel.OpenCondition = function(index, ...)
+        if onlyTabs and not onlyTabs[tonumber(index) or 0] then return original(index, ...) end
+        return false, "Fitur ini butuh server online, tidak tersedia di mode offline"
+    end
+end
+local T = WelfareModel.Type
+shut(HandlerJumpTo.SecondPanel.GetDiamond)
+shut(HandlerJumpTo.SecondPanel.WndWelfareMain, { [T.MonthCard] = true, [T.MonthFund] = true, [T.GrowthFund] = true,
+    [T.Subscribe] = true, [T.SubscribePri] = true, [T.WarOrder] = true, [T.ActivityNews] = true, [T.ComSdk] = true,
+    [T.SVIP] = true, [T.FriendInvite] = true })
+
 ---------------------------------------------------------------- offline comforts
 HandlerRookieGuideMain.isOpenGuide = false
 PlayerPrefsModel.GetGuideForce = function() return 100000 end

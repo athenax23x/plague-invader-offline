@@ -301,6 +301,8 @@ return function(api)
     end
 
     local function give(kind, cfgId, count)
+        -- a few items only carry the text of a task and are no real gear
+        if kind ~= "toy" and not cfg(KINDS[kind].table, cfgId) then return end
         api.markDirty()
         if kind == "rune" then return giveRune(cfgId, count) end
         local added = {}

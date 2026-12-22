@@ -49,7 +49,7 @@ mockMT.__newindex = function(t, k, v)
         if render and type(v) == "number" then
             local items = {}
             rawset(t, "__items", items)
-            for i = 0, math.min(v, 6) - 1 do
+            for i = 0, math.min(v, LIVE and 12 or 6) - 1 do
                 items[i + 1] = Mock("item")
                 local good, err = xpcall(function() render(i, items[i + 1]) end, debug.traceback)
                 if not good then record("list item", err) break end
@@ -67,7 +67,7 @@ mockMT.__call = function(t, a, b, c)
         if ev == "onClick" or ev == "onClickItem" or ev == "onChanged" then
             local target = rawget(t, "__parent")
             target = target and rawget(target, "__parent")
-            events[#events + 1] = { window = CURRENT, fn = b, self = c, label = name, target = target, event = ev }
+            events[#events + 1] = { window = CURRENT, owner = OWNER, fn = b, self = c, label = name, target = target, event = ev }
         end
     end
     if ZERO[method] then return 0 end
@@ -291,13 +291,13 @@ local function dangerous(label)
     return false
 end
 
-local function fire(ev)
+local function fire(ev, item)
     if dangerous(ev.label) then return end
     local ctx = Mock("ctx")
     local target = ev.target or Mock("sender")
     local items = rawget(target, "__items")
     rawset(ctx, "sender", target)
-    rawset(ctx, "data", ev.event == "onClickItem" and items and items[1] or Mock("item"))
+    rawset(ctx, "data", item or ev.event == "onClickItem" and items and items[1] or Mock("item"))
     local good, err = xpcall(function()
         if ev.self ~= nil then ev.fn(ev.self, ctx) else ev.fn(ctx) end
     end, debug.traceback)
@@ -432,10 +432,40 @@ function live()
         local args, n = { ... }, select("#", ...)
         fgui.add_timer(0, 1, function() fn(unpack(args, 1, n)) end, {})
     end
+    LIVE = true
+    -- the same child, controller or list item every time it is asked for
+    local function kid(parent, key, make)
+        local kids = rawget(parent, "__kids")
+        if not kids then kids = {} rawset(parent, "__kids", kids) end
+        if kids[key] == nil then kids[key] = make() end
+        return kids[key]
+    end
+    local CACHED = { GetChild = true, GetController = true, GetTransition = true, GetChildAt = true, GetControllerAt = true }
+    local POINTS = { LocalToGlobal = true, GlobalToLocal = true, LocalToRoot = true, RootToLocal = true, TransformPoint = true }
     local plainCall = mockMT.__call
     mockMT.__call = function(t, a, b, c, d)
         local name = rawget(t, "__name")
-        if name:match("([%w_]+)$") == "Play" then
+        local method = name:match("([%w_]+)$")
+        if CACHED[method] and type(a) == "table" and b ~= nil then
+            local items = method == "GetChildAt" and rawget(a, "__items")
+            if items then return items[b + 1] end
+            if method == "GetChild" and type(b) == "string" and not isMock(a) then
+                local own = a[b]
+                if type(own) == "table" then return own end
+            end
+            return kid(a, method .. ":" .. tostring(b), function()
+                local made = Mock(name .. "(" .. tostring(b) .. ")")
+                rawset(made, "__parent", a)
+                return made
+            end)
+        end
+        if type(b) == "table" and not isMock(b) and type(rawget(b, "completeFunc")) == "function" then
+            local done = b.completeFunc
+            later(function() done(Mock("go")) end)
+        end
+        if method == "SetSelectedIndex" and isMock(a) then rawset(a, "selectedIndex", b) return end
+        if POINTS[method] then return Vector2.New(0, 0) end
+        if method == "Play" then
             local ani = rawget(t, "__parent")
             if ani then rawset(ani, "playing", true) end
             later(function() if ani then rawset(ani, "playing", false) end end)
@@ -457,6 +487,7 @@ function live()
     local plainIndex = mockMT.__index
     mockMT.__index = function(t, k)
         if k == "playing" then return false end
+        if k == "numChildren" and rawget(t, "__items") then return #rawget(t, "__items") end
         if type(k) == "string" and k:match("^iTag") then return 0 end
         if type(plainIndex) == "function" then return plainIndex(t, k) end
         return plainIndex[k]
@@ -470,6 +501,15 @@ function live()
         if type(done) == "function" then later(function() done(Mock("go")) end) end
         return Mock("handle")
     end)
+
+    local RenderBase = require("Battle.Render.RenderBase")
+    local plainEvent = RenderBase.RenderGOEvent
+    RenderBase.RenderGOEvent = function(render, done, ...)
+        if type(done) == "function" then later(function() done(Mock("go")) end) return end
+        return plainEvent(render, done, ...)
+    end
+
+    UIWindManage.LoadComPackge = function(_, done) if type(done) == "function" then later(done) end end
 
     -- components placed inside a window by the art package
     local function childClass(name)
@@ -523,6 +563,8 @@ function live()
         if SKIP[name] then return end
         local cls, info = classFor(name)
         if not cls then print("FAIL no window " .. tostring(name)) return end
+        local outer = OWNER
+        OWNER = name
         guarded("open " .. name, function()
             local inst = shown[name]
             local again = inst ~= nil
@@ -540,6 +582,7 @@ function live()
             end
             if type(after) == "function" then after(inst) end
         end)
+        OWNER = outer
     end
     local function hide(name)
         local inst = shown[name]
@@ -569,4 +612,135 @@ function live()
     UIWindManage.IsShowWind = function(name) return shown[name] ~= nil end
     UIWindManage.GetWind = function(name) return shown[name] or hidden[name] end
     return shown
+end
+
+---------------------------------------------------------------- live crawl
+-- Opens windows the way live() does and presses everything: buttons, and every item (tabs too) of every filled list.
+-- What a press adds is pressed next, before the following item. Goes on with the windows that opened, each up to
+-- `repeats` times, with the parameters the game gave.
+function crawlLive(roots, limit, repeats, prepare)
+    local shown = live()
+    local liveShow = {}
+    OPENED = {}
+    local function note(name, param, from)
+        name = (OfflineRedirect or {})[name] or name
+        if type(name) ~= "string" or SKIP[name] or (OfflineBlockedWindows or {})[name] then return end
+        if (seen[name] or 0) >= (repeats or 2) then return end
+        seen[name] = (seen[name] or 0) + 1
+        queue[#queue + 1] = { name = name, param = param, from = from or CURRENT }
+    end
+    for name, at in pairs({ ShowWind = 1, CreatWind = 2, PopupShowWind = 3 }) do
+        liveShow[name] = UIWindManage[name]
+        UIWindManage[name] = function(...)
+            note((...), (select(at + 1, ...)))
+            OPENED[(OfflineRedirect or {})[(...)] or (...)] = (select(at + 1, ...)) or false
+            return liveShow[name](...)
+        end
+    end
+    local plainPrint = print
+    print = function(...)
+        local text = tostring((...))
+        if text:find("is blocked by the mod") then return
+        elseif text:sub(1, 5) == "FAIL " then
+            record("window", text:find("\n") and text:gsub("^FAIL [^\n]*\n", "") or text)
+        else plainPrint(...) end
+    end
+    local function settle(what)
+        local good, err = xpcall(function() frames(6) end, debug.traceback)
+        if not good then record("after " .. what, err) end
+    end
+    local budget, entry
+    local pressed = {}
+    local pressFrom
+    local function hiddenOnScreen(target)
+        for _ = 1, 6 do
+            if type(target) ~= "table" then return false end
+            if rawget(target, "visible") == false or rawget(target, "enabled") == false or rawget(target, "touchable") == false then return true end
+            target = rawget(target, "__parent")
+        end
+    end
+    local function describe(param)
+        if type(param) ~= "table" then return "" end
+        local parts = {}
+        for k, v in pairs(param) do
+            parts[#parts + 1] = tostring(k) .. "=" .. (type(v) == "table" and "{}" or tostring(v):sub(1, 30))
+        end
+        table.sort(parts)
+        return "(" .. table.concat(parts, ",") .. ")"
+    end
+    local function pressOne(ev, item)
+        if budget <= 0 then return end
+        budget = budget - 1
+        local owner, stay = ev.owner or entry.name, {}
+        if not shown[owner] then
+            local param = owner == entry.name and entry.param or OPENED[owner] or nil
+            liveShow.ShowWind(owner, param)
+            settle("open")
+        end
+        for other in pairs(shown) do stay[other] = true end
+        local before = #events + 1
+        OWNER = owner
+        fire(ev, item)
+        pressFrom(before)
+        for other in pairs(shown) do
+            if not stay[other] and other ~= "WndMainUI" then UIWindManage.HideWind(other) end
+        end
+        OWNER = entry.name
+    end
+    function pressFrom(first)
+        for i = first, #events do
+            local ev = events[i]
+            if ev.fn and not ev.done and not hiddenOnScreen(ev.target) then
+                ev.done = true
+                -- lists that render again register their buttons again
+                pressed[ev.label] = (pressed[ev.label] or 0) + 1
+                if pressed[ev.label] > 12 then ev.event = nil end
+                if TRACE then
+                    local it = ev.target and rawget(ev.target, "__items")
+                    io.write("EV ", entry.name, " > ", ev.label, " ", tostring(ev.event), " items=", tostring(it and #it), "\n")
+                end
+                if ev.event == nil then
+                    ev.fn = nil
+                elseif ev.event == "onClickItem" then
+                    local items = ev.target and rawget(ev.target, "__items")
+                    for at = 1, items and math.min(#items, 12) or 0 do
+                        if items[at] then pressOne(ev, items[at]) end
+                    end
+                else pressOne(ev) end
+            end
+        end
+    end
+    local function visit()
+        CURRENT, budget = entry.name .. describe(entry.param) .. " from " .. entry.from:match("^[%w_]*"), entry.name == "WndMainUI" and 4000 or 300
+        opened = opened + 1
+        pressed = {}
+        local first = #events + 1
+        liveShow.ShowWind(entry.name, entry.param)
+        settle("open")
+        local function pressAll(except)
+            pressed = {}
+            for i = first, #events do
+                if events[i].label:find("^" .. entry.name) then events[i].done = events[i].label:find(except) end
+            end
+            pressFrom(first)
+        end
+        if not prepare or not prepare(entry, shown[entry.name], pressAll) then pressFrom(first) end
+        CURRENT = CURRENT .. " closing"
+        for other in pairs(shown) do UIWindManage.HideWind(other) end
+        for j = #events, first, -1 do events[j] = nil end
+    end
+    for _, root in ipairs(roots) do
+        if type(root) == "table" then note(root[1], root[2], "root") else note(root, nil, "root") end
+    end
+    local i = 1
+    while i <= #queue and i <= (limit or 400) do
+        entry = queue[i]
+        visit()
+        i = i + 1
+    end
+    print = plainPrint
+    local names = {}
+    for name in pairs(OPENED) do names[#names + 1] = name end
+    table.sort(names)
+    OPENED_NAMES = names
 end
