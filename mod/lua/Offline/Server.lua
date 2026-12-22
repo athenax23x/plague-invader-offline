@@ -414,7 +414,7 @@ local function grant(rewards)
         elseif base.type == ITEM_TYPE.Hero then
             for _ = 1, count do
                 if heroCount() < HERO_CAP then
-                    local h = addHero(base.effectValue2)
+                    local h = addHero(base.effectValue2, tonumber(base.effectValueStr))   -- "6-Star ..."
                     if h then newHeroes[#newHeroes + 1] = h.id end
                 end
             end

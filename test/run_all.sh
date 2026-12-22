@@ -18,6 +18,7 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "crawl_all crawl_all 2000 0"
   for m in campaign tower hero_campaign story arena expedition march; do echo "fights_$m fights $m 2"; echo "weak_$m fights $m 1 3 20"; done
   echo "mecha_watch mecha 5 hand watch"; echo "mecha_skip mecha 3 hand skip"; echo "mecha_pause mecha 1 hand pause"; echo "mecha_auto mecha 4 auto"
+  echo "starred_hero_items starred_hero_items"
 })
 names=$(cut -d' ' -f1 <<< "$jobs"); twice=$(sort <<< "$names" | uniq -d)
 [ -z "$twice" ] || { for n in $twice; do echo "FAILED $n: listed twice"; done; exit 1; }
