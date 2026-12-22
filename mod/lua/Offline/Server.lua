@@ -75,7 +75,7 @@ end
 -- modes this server does not play yet: closed with their own message instead of breaking
 local PENDING = {}
 for _, t in ipairs({ 24, 26,            -- polar march, arena
-    30, 89, 122, 160,                   -- city events, hero stories, expedition and its shop
+    30, 122, 160,                       -- city events, expedition, polar march shop
     105, 107, 108, 178, 180, 185,       -- artifacts, pets, wish recruit, hero return, titan core
     86, 87, 99, 78, 118, 119, 124, 130, 131, 138, 151, 153, 155 }) do   -- wheels and mini games
     LOCKED[t * 100], PENDING[t * 100] = true, true
@@ -690,6 +690,16 @@ function H.ProtoID_SetRoleFormation(p)
 end
 function H.ProtoID_SetFormationOnly(p)
     ok("ProtoID_SetFormationOnly", { formation = saveFormation(p) })
+end
+-- modes with several teams save them together, one list entry per team
+function H.ProtoId_SetMultipleFormation(p)
+    local list = {}
+    local function entry(v, i) if type(v) == "table" then return v[i] end return v end
+    for i, t in ipairs(type(p.type) == "table" and p.type or { p.type }) do
+        list[i] = saveFormation({ type = t, heroList = entry(p.heroList, i), carrierList = entry(p.carrierList, i),
+            supportHeroList = entry(p.supportHeroList, i) })
+    end
+    ok("ProtoId_SetMultipleFormation", { formationList = list, fight = tonumber(p.fight) or 0 })
 end
 
 local pendingBoss

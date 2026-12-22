@@ -13,6 +13,18 @@ end
 
 expect("feature is open", RoleSystemOpenModel.CheckSystemOpenByType(90, false, false), true)
 step("window", function() UIWindManage.ShowWind("WndHeroBattleChapter") end)
+local ids = {}
+for id in pairs(package.loaded["Offline/Server"].Api.save().heroes) do ids[#ids + 1] = id end
+table.sort(ids)
+local fired
+local listen = function(r) fired = r end
+WindEvent.AddListener(HandlerFormation.WND_EVENT_FORMATION_BATTLE, listen)
+HandlerFormation.SendSetMultipleFormation({ 111, 112 }, { ids[1] .. ",1;", ids[2] .. ",2;" }, { "", "" }, { "", "" }, 1)
+frames(10)
+WindEvent.RemoveListener(HandlerFormation.WND_EVENT_FORMATION_BATTLE, listen)
+local second = DataMgr.Get(RoleData):GetFormationEntityByType(112)
+expect("two teams are saved and the fight button answers", fired and second and next(second:GetHeroList()) == ids[2],
+    second and next(second:GetHeroList()))
 step("win 1-1", function() play(101) end)
 expect("first stage recorded", at() == "1-1", at())
 local rounds = DataMgr.Get(BattleData):GetZoneIndex(BattleType.EHeroBattle)

@@ -139,5 +139,113 @@ return function(api)
         ok("ProtoID_HeroBattleGetStarReward", { rewardList = rewards, heroBattleObj = record(group) })
     end
 
-    api.onEnterGame[#api.onEnterGame + 1] = function() H.ProtoID_HeroBattleGetInfo() end
+    ------------------------------------------------------------ hero stories
+    -- 49 chapters of 5 stages; "curGroup/curOrder" is the last stage won
+    local function story()
+        local S = api.save()
+        S.story = S.story or { group = 0, order = 0, chapter = 0, talk = 0 }
+        return S.story
+    end
+
+    local function storyRow(chapterNo)
+        return cfg("BaseHeroMemory", chapterNo * 100 + 1)
+    end
+
+    local function lastOrder(group)
+        return ConfigMgr.Get(ConfigData.BaseHeroMemoryPoint):GetMaxById(group) or 5
+    end
+
+    -- true when every stage of the chapter is won; chapter 0 counts as won
+    local function storyDone(chapterNo)
+        local st, row = story(), storyRow(chapterNo)
+        if not row then return chapterNo == 0 end
+        return st.group > row.group or (st.group == row.group and st.order >= lastOrder(row.group))
+    end
+
+    local function storyRecord()
+        local st, drawn = story(), {}
+        for n = 1, st.chapter do
+            if storyDone(n) then drawn[#drawn + 1] = storyRow(n).group end
+        end
+        return { curGroup = st.group, curOrder = st.order, drawGroupList = drawn, talk = st.talk,
+            memoryGroup = st.chapter }
+    end
+
+    local function canOpen(chapterNo)
+        local row = chapterNo and storyRow(chapterNo)
+        return row ~= nil and chapterNo == story().chapter + 1 and storyDone(chapterNo - 1)
+            and (row.unlock == 0 or ConditionModel.CheckIsOpen(row.unlock))
+    end
+
+    local function storyInfo()
+        ok("ProtoID_RoleHeroMemory", { roleHeroMemoryPoint = storyRecord(), redDot = canOpen(story().chapter + 1) })
+    end
+    H.ProtoID_RoleHeroMemory = storyInfo
+
+    function H.ProtoID_CanJoin(p)
+        ok("ProtoID_CanJoin", { bJoin = canOpen(math.floor((tonumber(p.baseId) or 0) / 100)) })
+    end
+
+    function H.ProtoID_UnlockGroup(p)
+        local n = tonumber(p.memoryGroupId)
+        local good = canOpen(n)
+        if good then
+            story().chapter = n
+            api.markDirty()
+        end
+        ok("ProtoID_UnlockGroup", { bJoin = good, roleHeroMemoryPoint = storyRecord() })
+    end
+
+    function H.ProtoID_RecordeTalk(p)
+        story().talk = tonumber(p.talkId) or 0
+        api.markDirty()
+        ok("ProtoID_RecordeTalk", { roleHeroMemoryPoint = storyRecord() })
+    end
+
+    local function nextStage(row)
+        local st, chapterRow = story(), storyRow(story().chapter)
+        if not row or not chapterRow or row.group ~= chapterRow.group then return false end
+        return row.order == (st.group == row.group and st.order or 0) + 1
+    end
+
+    local pendingStory
+
+    function H.ProtoID_FightHeroMemoryPoint(p)
+        local row = cfg("BaseHeroMemoryPoint", tonumber(p.pointId))
+        if not nextStage(row) then
+            send("ProtoID_FightHeroMemoryPoint", 0, { msg = "stage belum terbuka" })
+            return
+        end
+        pendingStory = row.id
+        ok("ProtoID_FightHeroMemoryPoint", {})
+        api.startBattle(BattleType.HeroMemory, row.formationId, FORMATION_LOG_TYPE.HeroMemory)
+    end
+
+    api.battles[BattleType.HeroMemory] = function(_, isWin)
+        local row = pendingStory and cfg("BaseHeroMemoryPoint", pendingStory)
+        pendingStory = nil
+        if not nextStage(row) then
+            send("ProtoID_FightHeroMemoryPointResult", 0, { msg = "" })
+            return
+        end
+        local rewards = {}
+        if isWin then
+            story().group, story().order = row.group, row.order
+            rewards = api.giftRewards(row.passReward)
+            api.grant(rewards)
+            api.markDirty()
+        end
+        ok("ProtoID_FightHeroMemoryPointResult", { isWin = isWin, isPerfectWin = isWin,
+            conditionResult = { isWin and 1 or 0 }, rewardList = rewards, roleHeroMemoryPoint = storyRecord() })
+        if isWin and row.order == lastOrder(row.group) then
+            local gift = api.giftRewards(storyRow(story().chapter).gift)
+            api.grant(gift)
+            ok("ProtoID_DrawHeroMemoryGift", { rewardList = gift, roleHeroMemoryPoint = storyRecord() })
+        end
+    end
+
+    api.onEnterGame[#api.onEnterGame + 1] = function()
+        H.ProtoID_HeroBattleGetInfo()
+        storyInfo()
+    end
 end
