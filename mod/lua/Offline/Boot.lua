@@ -204,6 +204,11 @@ shut(HandlerJumpTo.SecondPanel.WndWelfareMain, { [T.MonthCard] = true, [T.MonthF
 HandlerRookieGuideMain.isOpenGuide = false
 PlayerPrefsModel.GetGuideForce = function() return 100000 end
 HeroModel.MaxHaveNum = function() return Server.HERO_CAP end
+-- every hero whose level page was opened is looked up again when gold changes, even after it was dismantled
+local levelCost = HeroModel.GetHeroUpgradeNeedItem
+HeroModel.GetHeroUpgradeNeedItem = function(hero)
+    return hero and levelCost(hero) or {}
+end
 ServerModel.ReConnectTime = 1000000000
 HandlerMessage.ShowTimeOutTips = function() end
 -- called whenever extra player data arrives, but the game no longer has it
