@@ -27,8 +27,8 @@ check("gem level 1", rd:GetGemLv() == 1, rd:GetGemLv())
 step("gem details", function() shown.WndResonanceGem:OnDetailBtnClick() end)
 UIWindManage.HideWind("WndResonanceGem")
 step("tab core", function() wnd:OnListMenuClick(T.Core) end)
-for _ = 1, 6 do step("activate a core", function() wnd.curItem:onClick_btnActivate() end) end
-check("core level 2, one active", DataMgr.Get(CoreData):GetRoleCore().coreLv == 2 and #S.progress.core.active == 1, S.progress.core.lv)
+for _ = 1, 2 do step("activate all cores", function() wnd.curItem:onClick_btnActivate() end) end
+check("two presses, core level 3", DataMgr.Get(CoreData):GetRoleCore().coreLv == 3 and #S.progress.core.active == 0, S.progress.core.lv)
 for _, tab in ipairs({ T.Element, T.Center }) do step("tab " .. tab, function() wnd:OnListMenuClick(tab) end) end
 check("the slots tab opens", wnd.nCurType == T.Center, wnd.nCurType)
 step("hero into a slot", function() HandlerResonance.SendResonanceUp(1, 107) end)
