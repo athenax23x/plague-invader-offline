@@ -22,7 +22,7 @@ echo "== assets"
 mkdir -p "$t/base/assets/offline_mod"
 cp -R "$here/mod/lua/." "$t/base/assets/offline_mod/"
 (cd "$t/base/assets/offline_mod" && find . -type f -name '*.lua' | sed 's|^\./||' | sort > index.txt)
-unzip -p "$base" assets/gameconfig.json | sed 's/"version":"[^"]*"/"version":"kayou"/' > "$t/base/assets/gameconfig.json"
+unzip -p "$base" assets/gameconfig.json | sed 's/"version"[[:space:]]*:[[:space:]]*"[^"]*"/"version":"kayou"/' > "$t/base/assets/gameconfig.json"
 grep -q '"version":"kayou"' "$t/base/assets/gameconfig.json"
 
 echo "== loader"

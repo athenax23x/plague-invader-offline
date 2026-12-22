@@ -73,6 +73,8 @@ final class LogButton implements Application.ActivityLifecycleCallbacks, View.On
                 final String all = text;
                 activity.runOnUiThread(new Runnable() {
                     @Override public void run() {
+                        if (activity.isFinishing()) return;
+                        if (android.os.Build.VERSION.SDK_INT >= 17 && activity.isDestroyed()) return;
                         show(activity, all);
                     }
                 });
@@ -85,7 +87,8 @@ final class LogButton implements Application.ActivityLifecycleCallbacks, View.On
         view.setTypeface(Typeface.MONOSPACE);
         view.setTextSize(9);
         view.setPadding(20, 20, 20, 20);
-        view.setText(all.length() > 30000 ? all.substring(0, 30000) + "\n(dipotong)" : all);
+        view.setText(all.length() > 30000
+                ? "(awal log dipotong)\n" + all.substring(all.length() - 30000) : all);
         ScrollView scroll = new ScrollView(activity);
         scroll.addView(view);
         new AlertDialog.Builder(activity).setTitle("Log mod offline").setView(scroll)
@@ -94,8 +97,9 @@ final class LogButton implements Application.ActivityLifecycleCallbacks, View.On
                     @Override public void onClick(DialogInterface dialog, int which) {
                         ClipboardManager clip =
                                 (ClipboardManager) activity.getSystemService(Context.CLIPBOARD_SERVICE);
-                        clip.setPrimaryClip(ClipData.newPlainText("log",
-                                all.length() > COPY_LIMIT ? all.substring(0, COPY_LIMIT) : all));
+                        String clipText = all.length() > COPY_LIMIT
+                                ? all.substring(all.length() - COPY_LIMIT) : all;
+                        clip.setPrimaryClip(ClipData.newPlainText("log", clipText));
                         Toast.makeText(activity, "Log tersalin", Toast.LENGTH_SHORT).show();
                     }
                 }).show();

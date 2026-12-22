@@ -98,8 +98,11 @@ local function snapshot(root)
     if login then
         log("login pane: " .. describe(login.contentPane))
         for _, part in ipairs({ "bgImg", "Image_Icon1", "comLoginText", "btnLogin", "txtVersion" }) do
-            log("  " .. part .. ": " .. describe(login[part])
-                .. " texture=" .. read(function() return login[part].texture end))
+            local tex = ""
+            if part == "bgImg" or part == "Image_Icon1" then
+                tex = " texture=" .. read(function() return login[part].texture end)
+            end
+            log("  " .. part .. ": " .. describe(login[part]) .. tex)
         end
     end
 end

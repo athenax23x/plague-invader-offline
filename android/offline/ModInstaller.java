@@ -174,13 +174,15 @@ public final class ModInstaller {
     /** Reads this app's own logcat, but never waits longer than three seconds for it. */
     private static byte[] logcat() {
         final ByteArrayOutputStream text = new ByteArrayOutputStream();
+        java.lang.Process process = null;
         try {
-            final java.lang.Process process = new ProcessBuilder("logcat", "-d", "-v", "time", "-t", "3000")
+            process = new ProcessBuilder("logcat", "-d", "-v", "time", "-t", "3000")
                     .redirectErrorStream(true).start();
+            final java.lang.Process proc = process;
             Thread reader = new Thread("offline-logcat") {
                 @Override public void run() {
                     try {
-                        copy(process.getInputStream(), text);
+                        copy(proc.getInputStream(), text);
                     } catch (IOException stopped) {
                         // the process was ended below
                     }
@@ -189,9 +191,15 @@ public final class ModInstaller {
             reader.setDaemon(true);
             reader.start();
             reader.join(3000);
-            process.destroy();
         } catch (Exception e) {
             return ("logcat: " + e).getBytes();
+        } finally {
+            if (process != null) {
+                try {
+                    process.getInputStream().close();
+                } catch (IOException ignored) {}
+                process.destroy();
+            }
         }
         return text.toByteArray();
     }

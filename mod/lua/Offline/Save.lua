@@ -61,11 +61,15 @@ function Save.Write(data)
     ser(data, out)
     local f = io.open(path .. ".tmp", "wb")
     if not f then return false end
-    f:write(table.concat(out))
-    f:close()
+    local wrote = f:write(table.concat(out))
+    local closed = f:close()
+    if not wrote or not closed then
+        os.remove(path .. ".tmp")
+        return false
+    end
     os.remove(path .. ".bak")
     os.rename(path, path .. ".bak")
-    os.rename(path .. ".tmp", path)
+    if not os.rename(path .. ".tmp", path) then return false end
     return true
 end
 

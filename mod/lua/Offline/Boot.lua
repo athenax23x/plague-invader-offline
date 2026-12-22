@@ -124,7 +124,10 @@ MinaClientLua.OnConnectState = function(isSuccess)
 end
 MinaClientLua.OnDisconnected = function() end
 
+local quietUntil = os.time() + 15     -- automatic popups right after login stay silent
+
 HandlerLogin.LoginRequest = function()
+    quietUntil = os.time() + 15
     NetLoader.ShowLoadingHttp("netEventIDs.ProtoID_EnterGame")
     HandlerServer.SendClientCall(netEventIDs.ProtoID_EnterGame, "os", 2)
 end
@@ -164,7 +167,6 @@ for name in string.gmatch([[ChatMain ChatPlayerInfo WndChatOption WndChatFace Wn
 end
 local PENDING_WINDOWS = { WndCityEventMain = true, WndCityWeeklyMain = true }
 for name in pairs(PENDING_WINDOWS) do ONLINE_ONLY[name] = true end
-local quietUntil = os.time() + 15     -- automatic popups right after login stay silent
 local function blocked(windName)
     if not ONLINE_ONLY[windName] then return false end
     OfflineLog("blocked online window " .. windName)
