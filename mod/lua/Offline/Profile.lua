@@ -118,10 +118,17 @@ return function(api)
     end
 
     ------------------------------------------------------------ extra player data, V gifts
-    function api.pushExtend()
-        local p = profile()
-        ok("ProtoID_RoleExtendInfo", { roleExtend = { id = api.ROLE_ID, ownerId = api.ROLE_ID, newsDrawStr = "",
-            drawTopGiftStr = table.concat(api.save().rankGifts or {}, ","), drawVipGiftList = api.copy(p.vipGifts) } })
+    local function extend()
+        return { id = api.ROLE_ID, ownerId = api.ROLE_ID, newsDrawStr = "", resonateUnfixEquip = api.save().unfixGear == true,
+            drawTopGiftStr = table.concat(api.save().rankGifts or {}, ","), drawVipGiftList = api.copy(profile().vipGifts) }
+    end
+    function api.pushExtend() ok("ProtoID_RoleExtendInfo", { roleExtend = extend() }) end
+
+    -- whether a hero taken out of a resonance slot also takes off the gear
+    function H.ProtoID_SetResonanceEquip(p)
+        api.save().unfixGear = tonumber(p.open) == 1
+        api.markDirty()
+        ok("ProtoID_SetResonanceEquip", { roleExtend = extend() })
     end
 
     function H.ProtoID_GetVipGift(p)

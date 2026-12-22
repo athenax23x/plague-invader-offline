@@ -54,5 +54,36 @@ end
 step("hero out of a slot", function() HandlerResonance.SendResonanceDown(1) end)
 check("own level again", hero(107):Level() == 10 and hero(107):ResonateLv() == 0, hero(107):Level())
 UIWindManage.HideWind("WndResonanceMain")
+---------------------------------------------------------------- the choice to take off the gear (PI-08)
+local Server = package.loaded["Offline/Server"]
+Server.Api.grant({ { a = 30030, b = 3 } })
+frames(3)
+local mine, other
+for _, g in pairs(S.gear.rune) do if not mine then mine = g elseif not other then other = g end end
+local function choice() return DataMgr.Get(RoleData):RoleExtendEntity():ResonateUnfixEquip() end
+check("gear stays on by default", choice() == 0, choice())
+for _, take in ipairs({ 1, 0, 1 }) do
+  mine.heroId, other.heroId = 106, 101
+  step("hero in", function() HandlerResonance.SendResonanceUp(1, 106) frames(5) end)
+  open("WndResonanceDownHero")
+  local page = shown.WndResonanceDownHero
+  step("choose " .. take, function()
+    page:InitInfo(rd:GetResonanceEntityById(1))
+    page:OnCheckClick({ sender = { selected = take == 1 } })
+    frames(3)
+  end)
+  check("the choice is known: " .. take, choice() == take, choice())
+  local asked = false
+  for name in pairs(ServerModel.CacheCountMap or {}) do asked = name end
+  check("nothing is left waiting", not asked, asked)
+  -- the game is started again
+  step("role data again", function() Server.Api.pushExtend() frames(3) end)
+  check("the choice is kept: " .. take, choice() == take, choice())
+  step("the box shows it", function() page:OnRefreshCheckInfo() end)
+  check("the box shows it: " .. take, page.btnCheck.selected == (take == 1), page.btnCheck.selected)
+  step("hero out", function() page:OnSureClick() frames(5) end)
+  check(take == 1 and "the gear comes off" or "the gear stays on", mine.heroId == (take == 1 and 0 or 106), mine.heroId)
+  check("another hero keeps the gear", other.heroId == 101, other.heroId)
+end
 local car = DataMgr.Get(CarrierData) and package.loaded["Offline/Server"].Api.carrierRecord
 report("resonance")

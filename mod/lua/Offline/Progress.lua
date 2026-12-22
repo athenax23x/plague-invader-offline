@@ -127,6 +127,7 @@ return function(api)
         local before = sharedLevel()
         local heroId = slot.heroId
         slot.heroId = 0
+        if api.save().unfixGear then api.undress(heroId) end       -- the player's choice in the window
         api.markDirty()
         refreshSlotted(before, heroId)
         ok("ProtoID_ResonanceDown", { roleResonateCrystal = crystal(id), roleHero = heroUpdate(heroId),
