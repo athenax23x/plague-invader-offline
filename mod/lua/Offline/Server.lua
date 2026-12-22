@@ -307,6 +307,7 @@ local function heroCount()
     return n
 end
 
+local onGone = {}   -- functions() told that heroes left
 local function removeHeroes(ids)
     local removed, gone = {}, {}
     for _, id in ipairs(ids) do
@@ -341,6 +342,7 @@ local function removeHeroes(ids)
         end
         markDirty()
         ok("ProtoID_PushHeroRefresh", { type = 2, roleHeroList = removed })
+        for _, fn in ipairs(onGone) do fn() end
         if formChanged then
             local list = {}
             for _, f in pairs(S.formations) do
@@ -987,10 +989,15 @@ end
 function H.ProtoID_HeroBreak(p)
     local ids, rewards = {}, {}
     for _, id in ipairs(split(p.heroIdList)) do
-        if S.heroes[id] then ids[#ids + 1] = id end
+        if S.heroes[id] and (S.heroes[id].lock or 0) ~= 1 then ids[#ids + 1] = id end
     end
     local fine, list = pcall(HeroModel.GetBreakReward, ids)
-    for _, r in pairs(fine and list or {}) do rewards[#rewards + 1] = { a = r:BaseId(), b = r:Num() } end
+    if not fine then      -- never take heroes without paying for them
+        olog("hero break failed: " .. tostring(list))
+        send("ProtoID_HeroBreak", 0, { resolveRewardList = {}, baseEqupList = {} })
+        return
+    end
+    for _, r in pairs(list) do rewards[#rewards + 1] = { a = r:BaseId(), b = r:Num() } end
     removeHeroes(ids)
     grant(rewards)
     event("dismiss", #ids)
@@ -1025,7 +1032,7 @@ local api = {
     grant = grant, afkRewards = afkRewards, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
     heroRecord = heroRecord, addHero = addHero, pushOpen = pushOpen, roleRecord = roleRecord,
     BIG = BIG, ROLE_ID = ROLE_ID, VIP = VIP, onEnterGame = {},
-    event = event, onEvent = onEvent, onRequest = onRequest, onHero = onHero, locked = LOCKED, grantRewards = grant,
+    event = event, onEvent = onEvent, onRequest = onRequest, onHero = onHero, onGone = onGone, locked = LOCKED, grantRewards = grant,
     save = function() return S end, later = function(fn) Server.Later(fn) end, formationRecord = formationRecord,
 }
 Server.Api = api
