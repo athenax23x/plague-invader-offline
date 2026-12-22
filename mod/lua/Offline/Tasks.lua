@@ -108,16 +108,50 @@ return function(api)
     end
 
     ------------------------------------------------------------ main quest
+    -- The quest bar is the button most players go on with. A quest that asks to try a feature leads there once and then
+    -- waits ("waiting") behind the next one; when it is done it comes back so that its reward can be collected.
+    local function mainState(row)
+        local value, target = measure(row.condition, api.save().stats or {})
+        return value >= target, value
+    end
+
     local function mainRecord()
-        local t, S = state(), api.save()
-        local row = cfg("BaseMainTask", t.mainId)
+        local t = state()
+        local row, done, value = cfg("BaseMainTask", t.mainId), false, 0
+        if row then done, value = mainState(row) end
+        for _, id in ipairs(t.waiting or {}) do
+            local other = not done and cfg("BaseMainTask", id)
+            if other then
+                local good, n = mainState(other)
+                if good or not row then row, done, value = other, good, n end
+            end
+        end
         if not row then
             return { id = api.ROLE_ID, roleId = api.ROLE_ID, mainTaskId = t.lastMainId or t.mainId, state = 3,
                 progress = 0 }
         end
-        local value, target = measure(row.condition, S.stats or {})
-        return { id = api.ROLE_ID, roleId = api.ROLE_ID, mainTaskId = row.id, state = value >= target and 2 or 1,
+        return { id = api.ROLE_ID, roleId = api.ROLE_ID, mainTaskId = row.id, state = done and 2 or 1,
             progress = value }
+    end
+
+    -- a shortcut was used: if it is the one of the quest on the bar, the quest has been shown
+    function api.questVisited(jumpTo)
+        local t = state()
+        local row = cfg("BaseMainTask", t.mainId)
+        local c = row and cfg("BaseCondition", row.condition)
+        if not c or c.type == 2 or row.jumpTo ~= jumpTo or mainRecord().mainTaskId ~= row.id or mainState(row) then return end
+        t.waiting = t.waiting or {}
+        t.waiting[#t.waiting + 1] = row.id
+        t.lastMainId, t.mainId = row.id, row.nextTask or 0
+        api.markDirty()
+        H.ProtoID_UpdateMainTask()
+    end
+
+    local jump = HandlerJumpTo.JumpFunction
+    function HandlerJumpTo:JumpFunction(jumpTo, ...)
+        local result = jump(self, jumpTo, ...)
+        api.questVisited(jumpTo)
+        return result
     end
 
     function H.ProtoID_UpdateMainTask() ok("ProtoID_UpdateMainTask", { roleMainTask = mainRecord() }) end
@@ -130,7 +164,12 @@ return function(api)
             return
         end
         local rewards = api.giftRewards(row.reward)
-        t.lastMainId, t.mainId = row.id, row.nextTask or 0
+        t.lastMainId = row.id
+        if row.id == t.mainId then
+            t.mainId = row.nextTask or 0
+        else
+            for i, id in ipairs(t.waiting) do if id == row.id then table.remove(t.waiting, i) break end end
+        end
         api.grant(rewards)
         api.markDirty()
         ok("ProtoID_GetMainTaskReward", { roleMainTask = mainRecord(), rewardList = rewards })
