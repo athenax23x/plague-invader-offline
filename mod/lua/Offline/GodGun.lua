@@ -36,7 +36,7 @@ return function(api)
         for i = 1, n do
             local p = g.pass[i] or { count = 0, best = 0 }
             passInfo[i] = p.count .. "," .. p.best
-            openList[i] = "1"
+            openList[i] = tostring((diffRow(i) or {}).id or 0)   -- ids of the open difficulties
             timeList[i] = tostring(g.passTime[i] or 0)
         end
         return {
@@ -55,12 +55,7 @@ return function(api)
         }
     end
 
-    local function rewardFor(diff)
-        local row = diffRow(diff)
-        if not row then return {} end
-        local giftId = (row.reward and row.reward > 0) and row.reward or (row.rewardPreview or 0)
-        return giftId > 0 and api.giftRewards(giftId) or {}
-    end
+    local function rewardFor(diff, score) return api.miniGameReward(MINI_GAME_TYPE.Gun, diff, score) end
 
     local function markClear(g, diff, score)
         local p = g.pass[diff] or { count = 0, best = 0 }
@@ -82,12 +77,11 @@ return function(api)
         local sweep = tonumber(p.sweep) or 0
         local row = diffRow(diff)
         if not row then return send("ProtoID_FightSuperShot", 0, { msg = "level tidak ditemukan" }) end
-        if g.playTimes <= 0 then return send("ProtoID_FightSuperShot", 0, { msg = "kesempatan habis" }) end
-        g.playTimes = g.playTimes - 1
+        -- the page never shows this count: a run costs a game voucher and those do not run out
+        g.playTimes = math.max(g.playTimes - 1, 0)
         if sweep == 1 then
-            local rewards = rewardFor(diff)
-            local best = (g.pass[diff] and g.pass[diff].best) or 100
-            g.integral = math.max(best, 100)
+            g.integral = GodGunModel.GetSweepScore(diff) or 0
+            local rewards = rewardFor(diff, g.integral)
             markClear(g, diff, g.integral)
             api.grant(rewards)
             api.markDirty()
@@ -116,7 +110,7 @@ return function(api)
         local diff = g.diff > 0 and g.diff or 1
         local score = tonumber(p.integral) or g.integral or 0
         local isPass = tonumber(p.isPass) or 0
-        local rewards = rewardFor(diff)
+        local rewards = rewardFor(diff, score)
         local firstReward = {}
         g.integral = score
         if isPass == 1 then

@@ -47,10 +47,10 @@ step("check main task 30", function() HandlerServer.SendClientCall(netEventIDs.P
 local m30 = DataMgr.Get(TaskData):GetTaskEntityMain()
 check("main task 30 claimable", m30:MainTaskId() == 30 and m30:State() == 2, m30:MainTaskId() .. ":" .. m30:State())
 
--- 5. Daily try exhaustion blocks extra battle
+-- 5. The page shows no daily limit (a run costs a voucher, and those do not run out), so none may block it (PI-14)
 step("giant sweep 3rd", function() HandlerGiant.KyojinBattleBegin(1001, 1) end)
 local before = S.stats.titan
-step("giant blocked when playTimes=0", function() HandlerGiant.KyojinBattleBegin(1001, 1) end)
-check("blocked run does not count titan event", S.stats.titan == before, S.stats.titan)
+step("giant after three runs", function() HandlerGiant.KyojinBattleBegin(1001, 1) end)
+check("a fourth run still works", S.stats.titan == before + 1, S.stats.titan)
 
 report("giant")

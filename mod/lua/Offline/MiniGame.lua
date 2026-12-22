@@ -71,6 +71,21 @@ return function(api)
         end
     end
 
+    -- what a score is worth: the table the page shows before a sweep; past its end the last row counts
+    function api.miniGameReward(gameType, difficulty, score)
+        local t, best, last = ConfigMgr.Get(ConfigData.BaseMiniGameReward), nil, nil
+        for i = 1, t:GetCount() do
+            local r = t:GetByIndex(i)
+            if r and r.type == gameType and r.difficulty == difficulty then
+                local lo, hi = tostring(r.intgInterval):match("(%d+)#(%d+)")
+                if lo and score >= tonumber(lo) and score <= tonumber(hi) then best = best or r.intgReward end
+                last = r.intgReward
+            end
+        end
+        local gift = best or last or 0
+        return gift > 0 and api.giftRewards(gift) or {}
+    end
+
     function H.ProtoID_NotifyMiniGameOpen()
         if H.ProtoID_RoleKyojinInfo then H.ProtoID_RoleKyojinInfo() end
         if H.ProtoID_RoleSuperShot then H.ProtoID_RoleSuperShot() end

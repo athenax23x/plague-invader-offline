@@ -39,10 +39,10 @@ step("digital sweep", function() HandlerDigital.SendRoleBattleBegan(1001, 1) end
 lv1 = dd:GetRoleList()[1001]
 check("sweep increments passNum and decrements playTimes", lv1 and lv1.passNum == 2 and dd:GetPlayerData_PlayTimes() == 1, lv1 and (tostring(lv1.passNum) .. ":" .. tostring(dd:GetPlayerData_PlayTimes())))
 
--- 4. Exhaust daily tries
+-- 4. The page shows no daily limit (a run costs a voucher, and those do not run out), so none may block it (PI-14)
 step("digital sweep 3rd", function() HandlerDigital.SendRoleBattleBegan(1001, 1) end)
-step("digital blocked when playTimes=0", function() HandlerDigital.SendRoleBattleBegan(1001, 1) end)
+step("digital after three runs", function() HandlerDigital.SendRoleBattleBegan(1001, 1) end)
 lv1 = dd:GetRoleList()[1001]
-check("blocked sweep does not increment passNum", lv1 and lv1.passNum == 3, lv1 and lv1.passNum)
+check("a fourth run still works", lv1 and lv1.passNum == 4, lv1 and lv1.passNum)
 
 report("digital_storm")
