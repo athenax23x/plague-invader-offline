@@ -26,8 +26,26 @@ File: `Gear.lua`, `Progress.lua`, `Carrier.lua`, `Misc.lua`, `Shop.lua`, `Tasks.
 - [x] GodGun / Super Shot (`124`, `mod/lua/Offline/GodGun.lua`) + `test/godgun.lua`
 - [x] Digital Storm (`138`, `mod/lua/Offline/DigitalStorm.lua`) + `test/digital_storm.lua`
 - [x] Map Event (`151`, `mod/lua/Offline/MapEvent.lua`) + `test/map_event.lua`
-- [ ] Artefak, pet, hero return, titan core (105, 107, 108, 180, 185) — catatan: `BasePet` tidak ada di client build ini; `SecretTreasure` (collectibles) sudah ada di `Misc.lua`
-- [ ] Mini game lainnya (99, 78, 119, 130, 131, 153, 155)
+- [x] Audit 12 sisa `PENDING` (`78, 99, 105, 107, 108, 119, 130, 131, 153, 155, 180, 185`): tabel status di bawah
+- [ ] Titan Core / `CarrierNuclear` (`185`) — prioritas implementasi utama (config & handler lengkap)
+- [ ] Arcade `MiniGame` / Lucky Turn (`153`) — config & handler lengkap (`handlerhappytown.lua.txt`)
+
+## Audit sisa `PENDING` (setelah `90be3b2`)
+
+| ID | Sistem | Bukti di file game & repo | Status |
+|---|---|---|---|
+| `180` | `HeroReturn` | `ProtoID_HeroRollBack` **sudah ada** di `Misc.lua:54-66` (belum ada tes khusus & masih ada di `PENDING`) | Sudah diimplementasikan — perlu tes & dibuka Claude/sesi berikut |
+| `185` | `CarrierNuclear` | `handlercarriernuclear.lua.txt` (12 ProtoID) + `BaseCoreType`/`BaseCoreLv`/`BaseCoreShow`/`BaseNuclearEnergyLevel`, dipakai `CarrierModel.GetCarrierAttr` | **Siap diimplementasikan** |
+| `153` | `MiniGame` | `handlerhappytown.lua.txt` (`NotifyMiniGameOpen`, `MiniGameChallengeInfo`, `MiniGameLuckTurn`) + `BaseMiniGame*` | **Siap diimplementasikan** |
+| `155` | `OnlineGifts` | `handleronlinegifts.lua.txt` ada, tapi bergantung jadwal event `ActivityData` (`ActivityModel.ActivityType.OnlineGifts`) | Tertahan jadwal live event (tetap `PENDING`) |
+| `105` | `Artifact` | UI ada (`ui/artifact/*`), tetapi modul `HandlerArtifact` **tidak ada** di build klien ini | Handler hilang di build (tetap `PENDING`) |
+| `107` | `Pet` | `handlerpet.lua.txt` ada, tetapi tabel config `BasePet` **tidak ada** di build klien ini | Config hilang di build (tetap `PENDING`) |
+| `108` | `CatchEggShow` | Bergantung pada `107` (`Pet`), tanpa `BasePet` / handler khusus | Bergantung `107` (tetap `PENDING`) |
+| `119` | `Tank` (Border Defense) | Config `BaseBorder*` ada, tetapi **tidak ada** handler maupun ProtoID | Handler hilang di build (tetap `PENDING`) |
+| `130` | `ShootingRangeTest` | Hanya enum `happytownmodel.lua.txt:23`, tanpa handler/UI/ProtoID | Tidak ada di build (tetap `PENDING`) |
+| `131` | `EliminateTheTrial` | Hanya enum `happytownmodel.lua.txt:24`, tanpa handler/UI/ProtoID | Tidak ada di build (tetap `PENDING`) |
+| `78` | `Tournament` (Penalty) | Hanya 3 konstanta `ProtoID_Tournament*` di `eventidconst.lua.txt`, tanpa handler/UI | Tidak ada di build (tetap `PENDING`) |
+| `99` | `LongDrive` | Tidak ada handler, UI, `BaseSystemType` ref, maupun ProtoID | Tidak ada di build (tetap `PENDING`) |
 
 ## Hasil triase `crawl_all` (`835e375`, 21 item)
 
