@@ -14,7 +14,7 @@ why=; [ $rc = 0 ] || why="$why rc=$rc,"; [ "$ready" -gt 0 ] || why="$why mod not
 { echo "$n rc=$rc ready=$ready nodiag=$(grep -c 'no diagnostics' $L) fail=$fail err=$(grep -cE "$TROUBLE" $L) verdict=${why:+bad}${why:-ok}"; grep -E 'FAIL|not found' out.txt | head -5 | cut -c1-220; grep -E -A5 "$TROUBLE" $L | head -12 | cut -c1-220; } > ../sum.txt; }
 export -f run
 rm -f "$PI_WORK"/par/*/sum.txt
-jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition_buffs arena march city bag profile gifts gearsets stats resonance shop_tabs misc battle carrier carrier_nuclear tasks task_events shop mail tower gear progress starup hero_return wish_recruit turnable giant godgun digital_storm map_event mini_game new_modules_ui; do echo "$t $t"; done
+jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition_buffs arena march city bag profile gifts gearsets stats resonance shop_tabs misc battle carrier carrier_nuclear tasks task_events shop mail tower gear progress starup hero_return wish_recruit turnable giant godgun digital_storm map_event mini_game new_modules_ui timers; do echo "$t $t"; done
   echo "crawl_all crawl_all 2000 0"
   for m in campaign tower hero_campaign story arena expedition march; do echo "fights_$m fights $m 2"; echo "weak_$m fights $m 1 3 20"; done
   echo "mecha_watch mecha 5 hand watch"; echo "mecha_skip mecha 3 hand skip"; echo "mecha_pause mecha 1 hand pause"; echo "mecha_auto mecha 4 auto"

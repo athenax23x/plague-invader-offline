@@ -8,13 +8,11 @@ local function check(name, good, value)
     print((good and "ok   " or "FAIL ") .. name .. (good and "" or " (" .. tostring(value) .. ")"))
 end
 
--- 1. Offline/MiniGame handlers are loaded (system 153 stays PENDING until harness.lua respects timer interval)
+-- 1. Offline/MiniGame handlers are loaded (system 153 stays PENDING)
 check("MiniGame handlers registered", Server.Api.H.ProtoID_NotifyMiniGameOpen ~= nil and Server.Api.H.ProtoID_MiniGameLuckTurn ~= nil)
 
 local hd = DataMgr.Get(HappyTownData)
 step("mini game open", function() HandlerHappyTown.SendGetHappyTownInfo() end)
--- Clear the tomorrow-midnight refresh timer so harness.lua (which ignores interval) does not loop 1540 every frame
-FguiTimeModel.RemoveTime(FguiTimeModel.Type.HappyTown)
 local games = hd:GetHappyTownInfo()
 check("all 3 mini-games marked Opened",
     games[MINI_GAME_TYPE.Giant] and games[MINI_GAME_TYPE.Giant]:GetOpenCondition() == HappyTownModel.OPEN_CONDITION.Opened
@@ -53,7 +51,6 @@ S.miniGame.dayLotteryCnt = 0
 step("refresh challenge info", function() HandlerServer.SendClientCall(netEventIDs.ProtoID_MiniGameChallengeInfo) end)
 local shown = live()
 open("WndHappyTownMain", { type = 1 })
-FguiTimeModel.RemoveTime(FguiTimeModel.Type.HappyTown)
 check("WndHappyTownMain opened", shown.WndHappyTownMain ~= nil)
 if shown.WndHappyTownMain then UIWindManage.HideWind("WndHappyTownMain") end
 

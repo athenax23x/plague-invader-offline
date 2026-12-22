@@ -1,5 +1,6 @@
 -- City events: every kind of event is started from its bubble and finished through its own window.
 dofile("crawl.lua")
+local began = os.time()
 login(function(S) S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 30, 1, 60 end)
 local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
 local api = package.loaded["Offline/Server"].Api
@@ -15,7 +16,8 @@ end
 expect("feature is open", RoleSystemOpenModel.CheckSystemOpenByType(30, false, false), true)
 expect("four first events", #events() == 4, #events())
 expect("all four are in city 2", events()[1].chapter == 2 and events()[4].chapter == 2, events()[1].chapter)
-expect("next event in two hours", math.abs(entity():RefreshTime() - os.time() - 7200) < 20, entity():RefreshTime() - os.time())
+local made = entity():RefreshTime() - 7200          -- during the login, which takes a while
+expect("next event in two hours", made >= began and made <= os.time(), made - began)
 open("WndCityEventMain")
 open("WndCityBuildDetail", { chapterId = 2, branchEvent = ConfigMgr.Get(ConfigData.BaseChapter):GetById(2).branchEvent })
 UIWindManage.HideWind("WndCityBuildDetail")
