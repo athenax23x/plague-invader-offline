@@ -20,7 +20,8 @@ File: `Gear.lua`, `Progress.lua`, `Carrier.lua`, `Misc.lua`, `Shop.lua`, `Tasks.
 
 - [x] Periksa error `crawl_all` (`errors.txt`, sekarang 21 item di `835e375`): hasil triase di bawah
 - [x] Event tugas yang hilang di `Progress.lua` & `Gear.lua` (`honorCore`/MainTask #8, `institute`/MainTask #28, `recast`/Achievement #170001) + `test/task_events.lua`
-- [ ] Artefak, pet, wish recruit, hero return, titan core (105, 107, 108, 178, 180, 185)
+- [x] Wish recruit (`178`, `mod/lua/Offline/WishRecruit.lua`) + `test/wish_recruit.lua` (`WishSummonInfo` terjawab di `login_ui`)
+- [ ] Artefak, pet, hero return, titan core (105, 107, 108, 180, 185)
 - [ ] Roda undian dan mini game (86, 87, 99, 78, 118, 119, 124, 130, 131, 138, 151, 153, 155)
 
 ## Hasil triase `crawl_all` (`835e375`, 21 item)
