@@ -1,6 +1,7 @@
 -- Fake game server for offline play. Replies are built here and delivered on the
 -- next frame through MinaClientLua.OnNetPacket, the same way real packets are.
 local Save = require("Offline/Save")
+local Unreleased = require("Offline/Unreleased")
 
 local Server = {}
 
@@ -143,6 +144,7 @@ Server.PushOpen = pushOpen
 ---------------------------------------------------------------- heroes
 local onHero = {}   -- functions(baseId) told about every new hero
 local function addHero(baseId, star, lv)
+    baseId = Unreleased.hero(baseId)
     local base = cfg("BaseHero", baseId)
     if not base then return nil end
     S.nextHeroId = S.nextHeroId + 1
@@ -405,6 +407,7 @@ local grantByType = {}         -- item types that become their own records
 local function grant(rewards)
     local newHeroes, changed = {}, {}
     for _, r in ipairs(rewards) do
+        if r then r.a = Unreleased.item(r.a) end
         local count = tonumber(r and r.b) or 0
         local base = r and r.a and count > 0 and cfg("BaseItem", r.a)
         if not base then
@@ -490,7 +493,7 @@ local function giftRewards(giftId)
             local item, ratio = tonumber(g["item" .. i]) or 0, tonumber(g["ratio" .. i]) or 0
             local low, high = tonumber(g["minNum" .. i]) or 0, tonumber(g["maxNum" .. i]) or 0
             if item > 0 and ratio > 0 and math.max(low, high) > 0 then
-                local entry = { a = item, b = high > low and math.random(low, high) or low }
+                local entry = { a = Unreleased.item(item), b = high > low and math.random(low, high) or low }
                 if g.isSingle == 1 or g.isSingle == 3 then
                     local key = g.isSingle == 3 and tonumber(g["group" .. i]) or 0
                     if not groups[key] then
@@ -627,7 +630,7 @@ local function buildPool()
         local it = items:GetByIndex(i)
         if it and it.type == ITEM_TYPE.Hero and it.id >= 100000 and it.id < 200000 then
             local h = cfg("BaseHero", it.effectValue2)
-            if h and it.id == h.id + 100000 and h.officialHero == 1 and h.illustratedOrder > 0 then
+            if h and it.id == h.id + 100000 and h.officialHero == 1 and h.illustratedOrder > 0 and not Unreleased.heroes[h.id] then
                 pool[#pool + 1] = { itemId = it.id, heroId = h.id, quality = h.quality, camp = h.camp }
             end
         end
@@ -777,7 +780,7 @@ function H.ProtoID_ActivityInfoList()
 end
 function H.ProtoID_Notify_Lantern() ok("ProtoID_Notify_Lantern", { LanternInfoList = {} }) end
 
-function H.ProtoID_GetSeverOpenList() ok("ProtoID_GetSeverOpenList", { openHeroList = {} }) end
+function H.ProtoID_GetSeverOpenList() ok("ProtoID_GetSeverOpenList", { openHeroList = Unreleased.openList() }) end
 function H.ProtoID_GetHeroList()
     Server.Api.syncBuffs()
     ok("ProtoID_GetHeroList", { heroList = heroList() })
@@ -1063,6 +1066,11 @@ function Server.Init()
         newSave()
     else
         olog("save loaded")
+        local changed = Unreleased.upgrade(S)
+        if changed > 0 then
+            olog("unreleased heroes replaced: " .. changed)
+            dirty = true
+        end
     end
 end
 
