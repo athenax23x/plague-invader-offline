@@ -223,16 +223,51 @@ local function heroCount()
 end
 
 local function removeHeroes(ids)
-    local removed = {}
+    local removed, gone = {}, {}
     for _, id in ipairs(ids) do
         if S.heroes[id] then
             S.heroes[id] = nil
+            gone[id] = true
             removed[#removed + 1] = id
         end
     end
     if #removed > 0 then
+        local formChanged = false
+        for _, f in pairs(S.formations or {}) do
+            local kept, changed = {}, false
+            for hid, pos in string.gmatch(tostring(f.heroListStr or ""), "(%d+),(%d+)") do
+                if gone[tonumber(hid)] then
+                    changed = true
+                else
+                    kept[#kept + 1] = hid .. "," .. pos .. ";"
+                end
+            end
+            if changed then
+                f.heroListStr = table.concat(kept)
+                formChanged = true
+            end
+        end
+        if S.progress and S.progress.slots then
+            for _, slot in pairs(S.progress.slots) do
+                if slot.heroId and gone[slot.heroId] then
+                    slot.heroId = 0
+                end
+            end
+        end
         markDirty()
         ok("ProtoID_PushHeroRefresh", { type = 2, roleHeroList = removed })
+        if formChanged then
+            local list = {}
+            for _, f in pairs(S.formations) do
+                list[#list + 1] = { type = f.type,
+                    heroListStr = string.gsub(f.heroListStr or "", "[;,]+$", ""),
+                    carrierListStr = string.gsub(f.carrierListStr or "", "[;,]+$", ""),
+                    supportHeroListStr = string.gsub(f.supportHeroListStr or "", "[;,]+$", ""),
+                    hideHeroStr = string.gsub(f.hideHeroStr or "", "[;,]+$", ""),
+                    autoHidePosStr = "", coachListStr = "", leaderPos = 6, shape = 1, power = 0 }
+            end
+            ok("ProtoID_RoleFormation", { roleFormationList = list })
+        end
     end
     return removed
 end
@@ -270,7 +305,9 @@ local function itemList()
     local list, seen = {}, {}
     for id in pairs(currencySet()) do
         seen[id] = true
-        list[#list + 1] = itemRecord(id, BIG)
+        if cfg("BaseItem", id) then
+            list[#list + 1] = itemRecord(id, BIG)
+        end
     end
     for itemId, count in pairs(S.items) do
         if not seen[itemId] and count > 0 then list[#list + 1] = itemRecord(itemId, count) end
@@ -283,20 +320,23 @@ local grantByType = {}         -- item types that become their own records
 local function grant(rewards)
     local newHeroes, changed = {}, {}
     for _, r in ipairs(rewards) do
-        local base = cfg("BaseItem", r.a)
-        if isCurrency(r.a) then
+        local count = tonumber(r and r.b) or 0
+        local base = r and r.a and count > 0 and cfg("BaseItem", r.a)
+        if not base then
+            -- ignore missing or non-positive rewards
+        elseif isCurrency(r.a) then
             -- currencies never run out
-        elseif base and base.type == ITEM_TYPE.Hero then
-            for _ = 1, r.b do
+        elseif base.type == ITEM_TYPE.Hero then
+            for _ = 1, count do
                 if heroCount() < HERO_CAP then
                     local h = addHero(base.effectValue2)
                     if h then newHeroes[#newHeroes + 1] = h.id end
                 end
             end
-        elseif base and grantByType[base.type] then
-            grantByType[base.type](base, r.b)
-        elseif base then
-            S.items[r.a] = (S.items[r.a] or 0) + r.b
+        elseif grantByType[base.type] then
+            grantByType[base.type](base, count)
+        else
+            S.items[r.a] = (S.items[r.a] or 0) + count
             changed[r.a] = true
             markDirty()
         end
@@ -326,17 +366,21 @@ end
 local function pay(idText, countText)
     local ids, counts = split(idText), split(countText)
     for i, id in ipairs(ids) do
-        if id > 0 and not isCurrency(id) and (S.items[id] or 0) < (counts[i] or 0) then return false end
+        local need = counts[i] or 0
+        if id > 0 and need > 0 and not isCurrency(id) and (S.items[id] or 0) < need then return false end
     end
     local used = {}
     for i, id in ipairs(ids) do
-        if id > 0 and not isCurrency(id) and (counts[i] or 0) > 0 then
-            S.items[id] = S.items[id] - counts[i]
+        local need = counts[i] or 0
+        if id > 0 and not isCurrency(id) and need > 0 then
+            S.items[id] = S.items[id] - need
             used[#used + 1] = id
         end
     end
-    markDirty()
-    pushItems(used)
+    if #used > 0 then
+        markDirty()
+        pushItems(used)
+    end
     return true
 end
 
@@ -426,7 +470,7 @@ end
 local function timeZoneString()
     local now = os.time()
     local utc, loc = os.date("!*t", now), os.date("*t", now)
-    loc.isdst = false
+    utc.isdst, loc.isdst = false, false
     local diff = os.difftime(os.time(loc), os.time(utc))
     local sign = diff >= 0 and "+" or "-"
     diff = math.abs(diff)
@@ -466,9 +510,12 @@ local function pick(quality, camp)
 end
 
 local function drawInfo()
-    local now = os.time() * 1000
-    return { id = ROLE_ID, curCamp = S.curCamp, openCampList = "1,2,3,4", campCnt = 0, campResetTime = now,
-        dailyCountResetTime = now, diamondCnt = 0, firstTenReset = 0, friendCnt = 0,
+    local sec = os.time()
+    local t = os.date("*t", sec)
+    local nextMidnight = (sec + 86400 - (t.hour * 3600 + t.min * 60 + t.sec)) * 1000
+    local now = sec * 1000
+    return { id = ROLE_ID, curCamp = S.curCamp, openCampList = "1,2,3,4", campCnt = 0, campResetTime = nextMidnight,
+        dailyCountResetTime = nextMidnight, diamondCnt = 0, firstTenReset = 0, friendCnt = 0,
         highLastResetTime = now, normalLastResetTime = now }
 end
 
@@ -614,15 +661,24 @@ function H.ProtoID_DrawCardFirstEnd()
     ok("ProtoID_DrawCardFirstEnd", { rewards = {}, fixRewards = {}, lvRewards = {} })
 end
 function H.ProtoID_SetCamp(p)
-    S.curCamp = tonumber(p.camp) or tonumber(p.curCamp) or S.curCamp
-    markDirty()
+    local camp = tonumber(p.camp) or tonumber(p.curCamp)
+    if camp and camp >= 1 and camp <= 5 then
+        S.curCamp = math.floor(camp)
+        markDirty()
+    end
     ok("ProtoID_SetCamp", { roleRecruit = drawInfo() })
 end
 
 local function saveFormation(p)
     local t = tonumber(p.type) or FORMATION_STAGE
-    local f = { type = t, heroListStr = p.heroList or "", carrierListStr = p.carrierList or "",
-        supportHeroListStr = p.supportHeroList or "", hideHeroStr = p.hideHeroStr or "" }
+    local prev = S.formations[t]
+    local f = {
+        type = t,
+        heroListStr = p.heroList ~= nil and p.heroList or (prev and prev.heroListStr or ""),
+        carrierListStr = p.carrierList ~= nil and p.carrierList or (prev and prev.carrierListStr or ""),
+        supportHeroListStr = p.supportHeroList ~= nil and p.supportHeroList or (prev and prev.supportHeroListStr or ""),
+        hideHeroStr = p.hideHeroStr ~= nil and p.hideHeroStr or (prev and prev.hideHeroStr or ""),
+    }
     S.formations[t] = f
     markDirty()
     return formationRecord(f)
@@ -638,9 +694,14 @@ end
 local pendingBoss
 function H.ProtoID_ChallengeCheckPointBoss(p)
     local cp = cfg("BaseCheckPoint", tonumber(p.checkPointId))
-    pendingBoss = cp and cp.id
+    if not cp then
+        send("ProtoID_ChallengeCheckPointBoss", 0, { msg = "stage tidak ada" })
+        return
+    end
     ok("ProtoID_ChallengeCheckPointBoss", { eventId = 0 })
-    if cp then Server.Api.startBattle(BattleType.EBoss, cp.formationId, FORMATION_STAGE) end
+    if Server.Api.startBattle(BattleType.EBoss, cp.formationId, FORMATION_STAGE) then
+        pendingBoss = cp.id
+    end
 end
 function H.ProtoID_CheckPointRefreshMonster() ok("ProtoID_CheckPointRefreshMonster", {}) end
 function H.ProtoID_CheckPointKillMonsterTeam()
@@ -658,10 +719,14 @@ function H.ProtoID_ChallengeBossResult(p)
             or (cp.chapter == S.chapter.curChapter and cp.floor > S.chapter.curFloor)
         if first then
             S.chapter.curChapter, S.chapter.curFloor = cp.chapter, cp.floor
-            S.roleLevel = S.roleLevel + 1
+            local leveled = false
+            if cfg("BaseRoleLevel", S.roleLevel + 1) then
+                S.roleLevel = S.roleLevel + 1
+                leveled = true
+            end
             rewards = giftRewards(cp.passReward)
             markDirty()
-            ok("ProtoID_PushRoleAttr", { level = S.roleLevel })
+            if leveled then ok("ProtoID_PushRoleAttr", { level = S.roleLevel }) end
             pushOpen()
         end
         if chapter and cp.floor >= chapter.pointNum then passChapter = 1 end
@@ -703,7 +768,7 @@ function H.ProtoID_ChapterQuickly() collectAfk("ProtoID_ChapterQuickly") end
 function H.ProtoID_HeroLvUp(p)
     local h = S.heroes[tonumber(p.heroId)]
     if not h then send("ProtoID_HeroLvUp", 0, { msg = "hero tidak ada" }) return end
-    h.lv = math.max(tonumber(p.level) or (h.lv + 1), 1)
+    h.lv = math.max(tonumber(p.level) or (h.lv + 1), h.lv, 1)
     markDirty()
     ok("ProtoID_HeroLvUp", { roleHero = heroRecord(h) })
 end
@@ -715,13 +780,33 @@ function H.ProtoID_HeroStarUp(p)
         send("ProtoID_HeroStarUp", 0, { msg = "bintang sudah maksimal" })
         return
     end
-    local used = {}
+    local used, seenUsed = {}, {}
     for _, id in ipairs(split(p.useHeroIdList)) do
-        if id ~= 0 and id ~= h.id then used[#used + 1] = id end
+        if id ~= 0 and id ~= h.id and not seenUsed[id] then
+            local fodder = S.heroes[id]
+            if fodder and (fodder.lock or 0) == 1 then
+                send("ProtoID_HeroStarUp", 0, { msg = "hero bahan terkunci" })
+                return
+            end
+            if fodder then
+                seenUsed[id] = true
+                used[#used + 1] = id
+            end
+        end
     end
     -- stand-in items arrive as record ids, one entry per piece
+    local itemNeeds, itemIds, itemCnts = {}, {}, {}
     for _, id in ipairs(split(p.useItemList)) do
-        if id > 10000000 then pay(id - 10000000, 1) end
+        if id > 10000000 then
+            local itemId = id - 10000000
+            if not itemNeeds[itemId] then itemIds[#itemIds + 1] = itemId end
+            itemNeeds[itemId] = (itemNeeds[itemId] or 0) + 1
+        end
+    end
+    for i, itemId in ipairs(itemIds) do itemCnts[i] = itemNeeds[itemId] end
+    if #itemIds > 0 and not pay(table.concat(itemIds, "#"), table.concat(itemCnts, "#")) then
+        send("ProtoID_HeroStarUp", 0, { msg = "bahan kurang" })
+        return
     end
     removeHeroes(used)
     h.star = h.star + 1
@@ -848,7 +933,7 @@ function Server.Pump()
     if #queue == 0 then
         if dirty and S then
             dirty = false
-            Save.Write(S)
+            if not Save.Write(S) then olog("save write failed") end
         end
         return
     end
