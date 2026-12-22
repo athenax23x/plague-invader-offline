@@ -3,6 +3,8 @@ local Save = {}
 
 local path = UnityEngine.Application.persistentDataPath .. "/offline_save.lua"
 Save.path = path
+local tmp, backup, unreadable = path .. ".tmp", path .. ".bak", path .. ".bad"
+local current      -- the file that holds the newest usable record, false if none; nil before the first look
 
 local function ser(v, out)
     local t = type(v)
@@ -48,28 +50,49 @@ local function parse(s)
     if not chunk then return nil end
     setfenv(chunk, {})
     local ok, t = pcall(chunk)
-    if ok and type(t) == "table" then return t end
+    if ok and type(t) == "table" and type(t.heroes) == "table" then return t end     -- anything less starts a new game
     return nil
 end
 
 function Save.Load()
-    return parse(readFile(path)) or parse(readFile(path .. ".bak"))
+    for _, p in ipairs({ path, tmp, backup }) do
+        local data = parse(readFile(p))
+        if data then
+            current = p
+            return data
+        end
+    end
+    current = false
 end
 
+-- The file named by `current` is never removed or overwritten before another file holds a complete record.
 function Save.Write(data)
+    if current == nil then Save.Load() end
+    if current == tmp then
+        if not os.rename(tmp, path) then return false end
+        current = path
+    end
     local out = {}
     ser(data, out)
-    local f = io.open(path .. ".tmp", "wb")
+    local f = io.open(tmp, "wb")
     if not f then return false end
     local wrote = f:write(table.concat(out))
     local closed = f:close()
     if not wrote or not closed then
-        os.remove(path .. ".tmp")
+        os.remove(tmp)
         return false
     end
-    os.remove(path .. ".bak")
-    os.rename(path, path .. ".bak")
-    if not os.rename(path .. ".tmp", path) then return false end
+    if current == path then
+        os.remove(backup)
+        if os.rename(path, backup) then current = backup end
+    else
+        os.rename(path, unreadable)       -- keeps the backup, and the broken file for a look
+    end
+    if not os.rename(tmp, path) then
+        current = current or tmp
+        return false
+    end
+    current = path
     return true
 end
 
