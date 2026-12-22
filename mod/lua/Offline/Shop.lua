@@ -91,6 +91,10 @@ return function(api)
 
     function H.ProtoID_RefreshShop(p)
         local shopType = tonumber(p.shopType)
+        if not shopType or shopType <= 0 then
+            send("ProtoID_RefreshShop", 0, { msg = "toko tidak ada" })
+            return
+        end
         local s = shop(shopType)
         s.items, s.refreshTimes = stock(shopType), s.refreshTimes + 1
         api.markDirty()
@@ -99,13 +103,13 @@ return function(api)
 
     function H.ProtoID_ShopBuy(p)
         local ids, numbers = p.shopIdList or {}, p.numberList or {}
-        if type(ids) ~= "table" then ids, numbers = api.split(ids), api.split(numbers) end
-        local S, rewards, shopType = api.save(), {}, nil
+        if type(ids) ~= "table" then ids = api.split(ids) end
+        if type(numbers) ~= "table" then numbers = api.split(numbers) end
+        local S, rewards, touched, shopType = api.save(), {}, {}, nil
         for i, shopId in ipairs(ids) do
             local row = cfg("BaseShop", tonumber(shopId))
             local n = math.max(math.floor(tonumber(numbers[i]) or 1), 1)
             if row then
-                shopType = row.shopType
                 for _, item in ipairs(shop(row.shopType).items) do
                     if item.shopId == row.id then
                         if item.leftCnt >= 0 then n = math.min(n, item.leftCnt) end
@@ -119,6 +123,8 @@ return function(api)
                         if paid and n > 0 then
                             if item.leftCnt >= 0 then item.leftCnt = item.leftCnt - n end
                             rewards[#rewards + 1] = { a = row.itemID, b = row.itemNum * n }
+                            shopType = row.shopType
+                            touched[row.shopType] = true
                         end
                         break
                     end
@@ -131,7 +137,9 @@ return function(api)
         end
         api.grant(rewards)
         api.event("shopBuy")
-        ok("ProtoID_PushShopInfo", { shopInfo = shopInfo(shopType) })
+        for st in pairs(touched) do
+            ok("ProtoID_PushShopInfo", { shopInfo = shopInfo(st) })
+        end
         ok("ProtoID_ShopBuy", { rewardList = rewards, shopInfo = shopInfo(shopType) })
     end
 end

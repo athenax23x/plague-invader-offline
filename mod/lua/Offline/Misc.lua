@@ -50,7 +50,8 @@ return function(api)
         api.save().roleName = name
         api.markDirty()
         api.event("rename")
-        DataMgr.Get(RoleData):RoleEntity().raw.name = name
+        local re = DataMgr.Get(RoleData):RoleEntity()
+        if re and re.raw then re.raw.name = name end
         ok("ProtoID_ChangeName", {})
     end
 
@@ -125,6 +126,8 @@ return function(api)
     function H.ProtoID_GetFetterUnlockGift(p)
         local row = cfg("BaseFetter", tonumber(p.id))
         if not row or (ownFetter(row.id).gift or 0) > 0 then return fail("ProtoID_GetFetterUnlockGift") end
+        local _, known = fetterRecord(row)
+        if known == 0 then return fail("ProtoID_GetFetterUnlockGift", "ikatan belum terbuka") end
         ownFetter(row.id).gift = 1
         local rewards = api.giftRewards(row.giftid)
         api.grant(rewards)
@@ -170,7 +173,7 @@ return function(api)
     end
 
     ---------------------------------------------------------------- collection
-    local function treasureRecord(id) return { id = id, star = state().treasure[id], roleId = api.ROLE_ID } end
+    local function treasureRecord(id) return { id = id, star = state().treasure[id] or 0, roleId = api.ROLE_ID } end
 
     local function treasureList()
         local list = {}
@@ -216,17 +219,31 @@ return function(api)
     end
 
     function H.ProtoID_SecretTreasureRedDot(p)
-        ok("ProtoID_SecretTreasureRedDot", { roleSecretTreasure = treasureRecord(tonumber(p.id)),
+        local id = tonumber(p.id)
+        ok("ProtoID_SecretTreasureRedDot", { roleSecretTreasure = id and treasureRecord(id) or nil,
             roleSecretTreasureList = treasureList() })
     end
 
     function H.ProtoID_TransformSecretTreasure(p)
-        local count = tonumber(p.count) or 0
-        if count < 1 or not api.pay(tostring(p.treasureItem), tostring(count)) then
+        local count = math.floor(tonumber(p.count) or 0)
+        local srcId, dstId = tonumber(p.treasureItem), tonumber(p.universalItemId)
+        if count < 1 or not srcId or not dstId or not cfg("BaseItem", srcId) or not cfg("BaseItem", dstId) then
+            return fail("ProtoID_TransformSecretTreasure", "bahan tidak valid")
+        end
+        if not api.pay(tostring(srcId), tostring(count)) then
             return fail("ProtoID_TransformSecretTreasure", "bahan kurang")
         end
-        api.addItem(tonumber(p.universalItemId), count)
+        api.addItem(dstId, count)
         ok("ProtoID_TransformSecretTreasure", {})
+    end
+
+    local fetterRows
+    local function getFetterRows()
+        if not fetterRows then
+            fetterRows = {}
+            each("BaseFetter", function(row) if row then fetterRows[#fetterRows + 1] = row end end)
+        end
+        return fetterRows
     end
 
     api.statSources[#api.statSources + 1] = function(h, total)
@@ -240,14 +257,15 @@ return function(api)
                 end
             end
         end
-        each("BaseFetter", function(row)
+        for _, row in ipairs(getFetterRows()) do
             local score, known = fetterRecord(row)
-            if known == 0 then return end
-            local best
-            local needs, attrs = api.split(row.integral), api.split(row.attrId)
-            for i, need in ipairs(needs) do if score.integer >= need then best = attrs[i] end end
-            api.addAttr(total, best)
-        end)
+            if known > 0 then
+                local best
+                local needs, attrs = api.split(row.integral), api.split(row.attrId)
+                for i, need in ipairs(needs) do if score.integer >= need then best = attrs[i] end end
+                api.addAttr(total, best)
+            end
+        end
     end
 
     ---------------------------------------------------------------- answers that are simply empty

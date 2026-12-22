@@ -12,8 +12,14 @@ return function(api)
             S.tasks = t
         end
         local today, week = os.date("%Y%m%d"), os.date("%Y%U")
-        if t.day ~= today then t.day, t.daily, t.claimed = today, {}, {} end
-        if t.week ~= week then t.week, t.weekValue, t.drawIDList = week, 0, {} end
+        if t.day ~= today then
+            t.day, t.daily, t.claimed = today, {}, {}
+            api.markDirty()
+        end
+        if t.week ~= week then
+            t.week, t.weekValue, t.drawIDList = week, 0, {}
+            api.markDirty()
+        end
         return t
     end
 
@@ -59,7 +65,7 @@ return function(api)
         if kind == 37 then return (heroStat("star", p2)) end
         if kind == 41 then return (heroStat("lv", p2)) end
         if kind == 42 then return S.carrier and S.carrier.level or 1 end
-        if kind == 43 then return towerBest({ 0, 1, 2, 3 }) end
+        if kind == 43 then return towerBest({ 1, 2, 3, 4, 5 }) end
         if kind == 45 then return S.resonanceSlots or 0 end
         if kind == 104 then local n = 0 for _ in pairs(S.gear and S.gear.toy or {}) do n = n + 1 end return n end
         if kind == 222 then return (heroStat("quality", p2)) end
@@ -264,12 +270,18 @@ return function(api)
         t.daily[key] = (t.daily[key] or 0) + n
     end
 
+    local dailyRows
+    local function getDailyRows()
+        if not dailyRows then dailyRows = rows("BaseDailyTask") end
+        return dailyRows
+    end
+
     api.onRequest[#api.onRequest + 1] = function()
         local main = mainRecord()
         if changed("main", { id = main.mainTaskId, state = main.state, progress = main.progress }) then
             ok("ProtoID_UpdateMainTask", { roleMainTask = main })
         end
-        for _, row in ipairs(rows("BaseDailyTask")) do
+        for _, row in ipairs(getDailyRows()) do
             if sent["d" .. row.id] then
                 local r = dailyRecord(row)
                 if changed("d" .. row.id, r) then ok("ProtoID_RoleDailyTaskInfo", { roleDailyTask = r }) end

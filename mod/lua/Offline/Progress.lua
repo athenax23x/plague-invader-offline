@@ -78,15 +78,29 @@ return function(api)
         ok("ProtoID_ResonanceCd", { roleResonateCrystal = crystal(tonumber(p.baseId)) })
     end
 
+    local function refreshSlotted(before, skipHeroId)
+        local after = sharedLevel()
+        if after == before then return end
+        local list, heroes = {}, api.save().heroes
+        for _, slot in pairs(state().slots) do
+            if slot.heroId ~= 0 and slot.heroId ~= skipHeroId and heroes[slot.heroId] then
+                list[#list + 1] = api.heroRecord(heroes[slot.heroId])
+            end
+        end
+        if #list > 0 then ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = list }) end
+    end
+
     function H.ProtoID_ResonanceUp(p)
         local id, heroId = tonumber(p.baseId), tonumber(p.heroId)
         local slot = state().slots[id]
         if not slot or not api.save().heroes[heroId] then return fail("ProtoID_ResonanceUp") end
+        local before = sharedLevel()
         local old = slotOf(heroId)
         if old then state().slots[old].heroId = 0 end
         slot.heroId = heroId
         api.save().resonanceSlots = math.max(api.save().resonanceSlots or 0, 1)
         api.markDirty()
+        refreshSlotted(before, heroId)
         ok("ProtoID_ResonanceUp", { roleResonateCrystal = crystal(id), roleHero = heroUpdate(heroId) })
     end
 
@@ -94,9 +108,11 @@ return function(api)
         local id = tonumber(p.baseId)
         local slot = state().slots[id]
         if not slot or slot.heroId == 0 then return fail("ProtoID_ResonanceDown") end
+        local before = sharedLevel()
         local heroId = slot.heroId
         slot.heroId = 0
         api.markDirty()
+        refreshSlotted(before, heroId)
         ok("ProtoID_ResonanceDown", { roleResonateCrystal = crystal(id), roleHero = heroUpdate(heroId),
             changeRuneList = {}, changeEquipList = {} })
     end
@@ -169,9 +185,12 @@ return function(api)
 
     function H.ProtoID_UpLeagueLevel(p)
         local camp = tonumber(p.camp)
+        if not camp or camp <= 0 then return fail("ProtoID_UpLeagueLevel") end
         local _, l = league(camp)
         local nextLv = tonumber(p.nextLv) or l.lv + 1
-        if not cfg("BaseLeagueUp", camp * 10000 + nextLv) then return fail("ProtoID_UpLeagueLevel", "sudah maksimal") end
+        if nextLv <= l.lv or not cfg("BaseLeagueUp", camp * 10000 + nextLv) then
+            return fail("ProtoID_UpLeagueLevel", "sudah maksimal")
+        end
         l.lv = nextLv
         api.markDirty()
         ok("ProtoID_UpLeagueLevel", { roleLeague = league(camp) })
@@ -179,6 +198,9 @@ return function(api)
 
     function H.ProtoID_UpLeagueSkill(p)
         local camp, sort = tonumber(p.camp), tonumber(p.skillSort)
+        if not camp or camp <= 0 or not sort or sort < 1 or sort > 6 then
+            return fail("ProtoID_UpLeagueSkill")
+        end
         local _, l = league(camp)
         local nextLv = (l.skill[sort] or 0) + 1
         if not cfg("BaseLeagueSkill", camp * 10000 + sort * 100 + nextLv) then
@@ -217,7 +239,7 @@ return function(api)
     end
 
     local function potentialRecord(heroId, row, own)
-        return { id = heroId * 10 + row.sort, roleHeroId = heroId, sort = row.sort,
+        return { id = heroId * 100 + row.sort, roleHeroId = heroId, sort = row.sort,
             skillsId = own.skill or tonumber(tostring(row.skills):match("%d+")) or 0 }
     end
 
@@ -249,7 +271,7 @@ return function(api)
     end
 
     local function potentialOf(id)
-        local heroId, sort = math.floor(id / 10), id % 10
+        local heroId, sort = math.floor(id / 100), id % 100
         local h = api.save().heroes[heroId]
         for _, p in ipairs(h and potentialRows(h) or {}) do
             if p.row.sort == sort then

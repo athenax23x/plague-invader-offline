@@ -41,10 +41,15 @@ return function(api)
             send("ProtoID_SignInReward", 0, { msg = "sudah check-in hari ini" })
             return
         end
-        local rewards, t = {}, ConfigMgr.Get(ConfigData.BaseSignInReward)
+        local rewards, maxPeriod, t = {}, 1, ConfigMgr.Get(ConfigData.BaseSignInReward)
         for i = 1, t:GetCount() do
             local row = t:GetByIndex(i)
-            if row and row.order == record.no and row.beginCount <= s.periods and row.endCount >= s.periods then
+            if row and row.endCount and row.endCount > maxPeriod then maxPeriod = row.endCount end
+        end
+        local period = math.min(s.periods, maxPeriod)
+        for i = 1, t:GetCount() do
+            local row = t:GetByIndex(i)
+            if row and row.order == record.no and row.beginCount <= period and row.endCount >= period then
                 rewards = api.giftRewards(row.reward)
                 break
             end
@@ -125,10 +130,11 @@ return function(api)
         for _, id in ipairs(api.split(p.mailIds)) do gone[id] = true end
         local keep, removed = {}, {}
         for _, m in ipairs(mails()) do
-            if gone[m.id] then removed[#removed + 1] = m.id else keep[#keep + 1] = m end
+            local hasUnclaimed = m.state ~= 2 and m.gift and #m.gift > 0
+            if gone[m.id] and not hasUnclaimed then removed[#removed + 1] = m.id else keep[#keep + 1] = m end
         end
         api.save().mail = keep
-        api.markDirty()
+        if #removed > 0 then api.markDirty() end
         ok("ProtoID_DeleteMail", { mailIds = table.concat(removed, ",") })
     end
 
