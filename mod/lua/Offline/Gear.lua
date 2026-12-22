@@ -26,7 +26,7 @@ return function(api)
     ---------------------------------------------------------------- attributes
     local addAttr = api.addAttr
 
-    local function refineRow(g, star) return cfg("BaseEquipStar", g.equipId * 100 + star + 1) end
+    local function refineRow(g, star) return cfg("BaseEquipStar", g.equipId * 100 + star) end
 
     local function gearAttr(kind, g)
         local total = {}
@@ -219,8 +219,9 @@ return function(api)
 
         H[prefix .. "DressOneKeyNew"] = function(p)
             local heroId = tonumber(p.heroId)
+            if not heroId or not api.save().heroes[heroId] then return fail(prefix .. "DressOneKeyNew") end
             local ids, heroes = {}, { [heroId] = true }
-            for id in tostring(p.runeIds or ""):gmatch("%d+") do wear(kind, tonumber(id), heroId, ids, heroes) end
+            for id in tostring(p.runeIds or p.equipIds or ""):gmatch("%d+") do wear(kind, tonumber(id), heroId, ids, heroes) end
             changed(kind, ids, heroes)
             ok(prefix .. "DressOneKeyNew", { heroId = heroId })
         end
@@ -239,12 +240,12 @@ return function(api)
         local function refine(name, p, whole)
             local g = G()[kind][tonumber(p.id)]
             if not g then return fail(name) end
-            local next = refineRow(g, (g.star or 0) + 1)
-            if not next then return fail(name, "sudah maksimal") end
-            local now = refineRow(g, g.star or 0)
-            local need = now and tonumber(now.exp) or 0
-            g.starExp = (g.starExp or 0) + (now and tonumber(now.singleExp) or need)
-            if whole or g.starExp >= need then g.star, g.starExp = (g.star or 0) + 1, 0 end
+            local nextStar = (g.star or 0) + 1
+            local target = refineRow(g, nextStar)
+            if not target then return fail(name, "sudah maksimal") end
+            local need = tonumber(target.exp) or 0
+            g.starExp = (g.starExp or 0) + (tonumber(target.singleExp) or need)
+            if whole or g.starExp >= need then g.star, g.starExp = nextStar, 0 end
             local heroes = {}
             if g.heroId ~= 0 then heroes[g.heroId] = true end
             api.markDirty()
@@ -316,17 +317,30 @@ return function(api)
 
     -- ring: the pieces being upgraded, then the pieces used up
     function H.ProtoID_EquipUpLv(p)
-        local upgraded, used, heroes = {}, {}, {}
-        for id in tostring(p.useIdListStr or ""):gmatch("%d+") do used[#used + 1] = tonumber(id) end
+        local upgraded, upgradedSet, used, usedSet, heroes = {}, {}, {}, {}, {}
         for text in tostring(p.idListStr or ""):gmatch("%d+") do
-            local g = G().equip[tonumber(text)]
-            if g and cfg("BaseEquip", g.equipId * 100 + g.quality + 1) then
-                g.quality = g.quality + 1
+            local id = tonumber(text)
+            local g = id and G().equip[id]
+            if g and not upgradedSet[id] and cfg("BaseEquip", g.equipId * 100 + g.quality + 1) then
+                upgradedSet[id] = true
                 upgraded[#upgraded + 1] = g.id
+            end
+        end
+        for text in tostring(p.useIdListStr or ""):gmatch("%d+") do
+            local id = tonumber(text)
+            local g = id and G().equip[id]
+            if g and not upgradedSet[id] and not usedSet[id] then
+                usedSet[id] = true
+                used[#used + 1] = id
                 if g.heroId ~= 0 then heroes[g.heroId] = true end
             end
         end
         if #upgraded == 0 then return fail("ProtoID_EquipUpLv", "bahan kurang") end
+        for _, id in ipairs(upgraded) do
+            local g = G().equip[id]
+            g.quality = g.quality + 1
+            if g.heroId ~= 0 then heroes[g.heroId] = true end
+        end
         drop("equip", used)
         changed("equip", upgraded, heroes)
         api.event("synthesize", #upgraded)
@@ -365,12 +379,17 @@ return function(api)
         if not g or not cfg("BaseToyStar", g.toyId * 100 + g.star + 1) then
             return fail("ProtoID_ToyUpStar", "sudah maksimal")
         end
-        if use and use ~= g.id then drop("toy", { use }) end
-        g.star = g.star + 1
         local heroes = {}
+        if use and use ~= g.id then
+            local fodder = G().toy[use]
+            if not fodder then return fail("ProtoID_ToyUpStar", "bahan kurang") end
+            if fodder.heroId ~= 0 then heroes[fodder.heroId] = true end
+            drop("toy", { use })
+        end
+        g.star = g.star + 1
         if g.heroId ~= 0 then heroes[g.heroId] = true end
-        ok("ProtoID_ToyUpStar", { roleToy = record("toy", g) })
         changed("toy", { g.id }, heroes)
+        ok("ProtoID_ToyUpStar", { roleToy = record("toy", g) })
     end
 
     function H.ProtoID_RebirthToy(p)
@@ -384,10 +403,19 @@ return function(api)
     end
 
     function H.ProtoID_BreakToy(p)
-        local ids = {}
-        for id in tostring(p.toyIdList or ""):gmatch("%d+") do ids[#ids + 1] = tonumber(id) end
+        local ids, seen, heroes = {}, {}, {}
+        for text in tostring(p.toyIdList or ""):gmatch("%d+") do
+            local id = tonumber(text)
+            local g = id and G().toy[id]
+            if g and not seen[id] then
+                seen[id] = true
+                ids[#ids + 1] = id
+                if g.heroId ~= 0 then heroes[g.heroId] = true end
+            end
+        end
         drop("toy", ids)
-        api.markDirty()
+        pushHeroes(heroes)
+        if #ids > 0 then api.markDirty() end
         ok("ProtoID_BreakToy", { toyIdListStr = tostring(p.toyIdList or ""), resolveRewardList = {} })
     end
     function H.ProtoID_AutoBreakToy() ok("ProtoID_AutoBreakToy", {}) end
@@ -404,7 +432,7 @@ return function(api)
                     ids[#ids + 1] = id
                 end
             end
-            changed(kind, ids, {})
+            if #ids > 0 then changed(kind, ids, {}) end
         end
     end
 end
