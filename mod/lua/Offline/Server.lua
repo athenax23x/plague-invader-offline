@@ -75,7 +75,7 @@ end
 -- modes this server does not play yet: closed with their own message instead of breaking
 local PENDING = {}
 for _, t in ipairs({ 24, 26,            -- polar march, arena
-    30, 89, 90, 122, 160,               -- city events, hero stories, hero campaign, expedition and its shop
+    30, 89, 122, 160,                   -- city events, hero stories, expedition and its shop
     105, 107, 108, 178, 180, 185,       -- artifacts, pets, wish recruit, hero return, titan core
     86, 87, 99, 78, 118, 119, 124, 130, 131, 138, 151, 153, 155 }) do   -- wheels and mini games
     LOCKED[t * 100], PENDING[t * 100] = true, true
@@ -857,7 +857,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end

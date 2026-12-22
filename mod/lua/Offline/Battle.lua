@@ -87,20 +87,28 @@ return function(api)
         end
     end
 
-    -- returns false when the stage tables have nothing to fight
+    -- one battle request per round; the game starts fighting when the last round arrives
+    -- zoneId and teamType may be lists, one entry per round
     function api.startBattle(fightType, zoneId, teamType)
-        local zone = cfg("BaseInstanceZone", zoneId)
-        if not zone then
-            api.olog("no battle zone " .. tostring(zoneId))
-            return false
+        local zoneIds = type(zoneId) == "table" and zoneId or { zoneId }
+        local teams = type(teamType) == "table" and teamType or { teamType or 100 }
+        local zones = {}
+        for i, id in ipairs(zoneIds) do
+            zones[i] = cfg("BaseInstanceZone", id)
+            if not zones[i] then
+                api.olog("no battle zone " .. tostring(id))
+                return false
+            end
         end
-        local list = {}
-        teamUnits(teamType or 100, zone.type, list)
-        leaderUnit(zone.type, list)
-        monsters(zone, list)
-        ok("ProtoID_GoToBattle", { battleHeros = list, formationId = zoneId, fightType = fightType,
-            index = 1, maxIndex = 1, bfId = fightType, isBack = 0, battleVerify = 0, battleVerifyLog = 0,
-            formationBuffList = {} })
+        for i, zone in ipairs(zones) do
+            local list = {}
+            teamUnits(teams[i] or teams[1], zone.type, list)
+            leaderUnit(zone.type, list)
+            monsters(zone, list)
+            ok("ProtoID_GoToBattle", { battleHeros = list, formationId = zoneIds[i], fightType = fightType,
+                index = i, maxIndex = #zones, bfId = fightType, isBack = 0, battleVerify = 0, battleVerifyLog = 0,
+                formationBuffList = {} })
+        end
         return true
     end
 end
