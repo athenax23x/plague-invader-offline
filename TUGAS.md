@@ -27,6 +27,7 @@ File: `Gear.lua`, `Progress.lua`, `Carrier.lua`, `Misc.lua`, `Shop.lua`, `Tasks.
 - [x] Digital Storm (`138`, `mod/lua/Offline/DigitalStorm.lua`) + `test/digital_storm.lua`
 - [x] Map Event (`151`, `mod/lua/Offline/MapEvent.lua`) + `test/map_event.lua`
 - [x] Audit 12 sisa `PENDING` (`78, 99, 105, 107, 108, 119, 130, 131, 153, 155, 180, 185`): tabel status di bawah
+- [x] Smoke test UI langsung (`test/new_modules_ui.lua`) untuk 6 modul baru: semua 5 jendela utama terbuka tanpa error
 - [ ] Titan Core / `CarrierNuclear` (`185`) — prioritas implementasi utama (config & handler lengkap)
 - [ ] Arcade `MiniGame` / Lucky Turn (`153`) — config & handler lengkap (`handlerhappytown.lua.txt`)
 
