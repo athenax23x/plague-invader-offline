@@ -192,6 +192,7 @@ return function(api)
         if not api.pay(row.materialId, row.materialCount) then return fail("ProtoID_UpResonanceTrophy", "bahan kurang") end
         state().trophy = trophyLevel() + 1
         api.markDirty()
+        api.event("institute")
         api.refreshHeroes()
         ok("ProtoID_UpResonanceTrophy", { lv = trophyLevel() })
     end
@@ -237,6 +238,7 @@ return function(api)
         core.active[position] = row.id
         if position == 5 and coreRow(core.lv + 1, 1) then core.lv, core.active = core.lv + 1, {} end
         api.markDirty()
+        api.event("honorCore")
         api.refreshHeroes()
         ok("ProtoID_ActivateCore", coreRecord())
     end

@@ -668,6 +668,7 @@ return function(api)
         if not api.pay(c.recastItemId, c.recastItemCount) then return fail("ProtoID_RingRefineSkill", "bahan kurang") end
         g.newSkills = rollSkills(g)
         if c.progressItem > 0 then api.addItem(c.progressItem, 1) end
+        api.event("recast")
         pushRing("ProtoID_RingRefineSkill", g)
     end
 

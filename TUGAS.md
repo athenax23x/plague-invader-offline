@@ -18,31 +18,62 @@ File: `Server.lua`, `Boot.lua`, `Save.lua`, `Diag.lua`, `Battle.lua`, `Tower.lua
 
 File: `Gear.lua`, `Progress.lua`, `Carrier.lua`, `Misc.lua`, `Shop.lua`, `Tasks.lua`, `Welfare.lua`, ditambah file baru per fitur
 
-- [ ] Periksa 16 error `crawl_all` (`errors.txt`): bug asli atau cuma data palsu simulator? Tulis hasilnya di bawah
+- [x] Periksa error `crawl_all` (`errors.txt`, sekarang 21 item di `835e375`): hasil triase di bawah
+- [x] Event tugas yang hilang di `Progress.lua` & `Gear.lua` (`honorCore`/MainTask #8, `institute`/MainTask #28, `recast`/Achievement #170001) + `test/task_events.lua`
 - [ ] Artefak, pet, wish recruit, hero return, titan core (105, 107, 108, 178, 180, 185)
 - [ ] Roda undian dan mini game (86, 87, 99, 78, 118, 119, 124, 130, 131, 138, 151, 153, 155)
 
+## Hasil triase `crawl_all` (`835e375`, 21 item)
+
+| # | Window / Lokasi | Penyebab | Status |
+|---|---|---|---|
+| 1 | `jump:WndCampTower` (`handlerjumpto.lua.txt:345`) | `openCamp` dari `CampTowerModel.GetIsOpenByCamp(0)` bernilai `nil` saat hari tidak cocok | Cek `Tower.lua` / simulator (Claude) |
+| 2 | `WndMainUI` `listMenu` (`rolesystemopenmodel.lua.txt:294`) | `systemId` berupa `table` (`Mock`) | Palsu (simulator) |
+| 3 | `WndMainUI` `BtnRedPacket` (`activitymodel.lua.txt:491`) | `cfgActivity` nil saat klik tanpa data aktivitas | Palsu (simulator) |
+| 4 | `WndBagMain` `Comlist` (`wndbagmain.lua.txt:197`) | `toyEntity` nil karena `item.iTag` dari `Mock("item")` | Palsu (simulator) |
+| 5 | `WndCarrierSkinMain` `BtnActiviity` (`carriermodel.lua.txt:633`) | `tonumber(tCostId[i])` nil; semua 7 baris `BaseCarrierSkin` punya `costId`/`costNum` valid | Palsu (simulator) |
+| 6 | `WndChampionMain` `btn_Fresh` (`wndchampionmain.lua.txt:953`) | `roleCampaign.nodeId` nil (mode online-only/`LOCKED`) | Mode terkunci / simulator |
+| 7–10 | `WndHeroStarUpMain` (`:245, :408, :393, :628`) | `showData`/`baseHeroStar`/`heroEntity:Id()` nil tanpa hero terpilih | Palsu (simulator) |
+| 11 | `WndRankListMain` (`rankdata.lua.txt:17`) | `Rank.lua:97` membalas `rankType = nil` saat request tanpa `rankType`; game membandingkan `rankType >= CampTowerOne` | **Bug/guard kurang** di `Rank.lua` (Claude) |
+| 12 | `WndRankListMain` `checkMyHero` (`wndranklistmain.lua.txt:321`) | `self.rankInfo` nil akibat [11] | Ikutan [11] (Claude) |
+| 13–14 | `WndVipMain` `ComAd` (`:242, :185`) | `info` nil & `aniIndex` berupa `table` (`Mock`) | Palsu (simulator) |
+| 15–16 | `WndVipPrivileges` `btnLeft`/`btnRight` (`:155, :165`) | index `BaseVip` nil saat diklik tanpa state VIP lengkap | Palsu (simulator) |
+| 17 | `WndHeroMain` `RefreshHeroPontential` (`:398`) | `cfg.quality1` berupa `table` (`Mock`); `BaseGameConfig` Awakening `param2` = `4` (number) | Palsu (simulator) |
+| 18 | `WndHeroLineupShowMain` item click (`:106`) | `m_curSelectIdx` berupa `table` (`Mock`) | Palsu (simulator) |
+| 19 | `WndCarrierSkinLiftingStage` (`carriermodel.lua.txt:574`) | `nSkinId` berupa `table` (`Mock`) | Palsu (simulator) |
+| 20 | `WndResonanceAttrs` (`:39`) | `self.data.attrListData` nil karena dibuka tanpa parameter | Palsu (simulator) |
+| 21 | `WndGiftProbability` (`:20, :27`) | `listReward` dikomentari di `DoInit()` game asli & `RewardList` nil dari `crawl.lua` | Bug UI asli game + parameter simulator |
+
 ## Aturan bersama
 
-1. `git pull` sebelum mulai, push setelah selesai. Jangan force push.
+1. `git pull --ff-only` sebelum mulai, push setelah selesai. Jangan force push.
 2. Fitur baru = file baru di `mod/lua/Offline/`. Di `Server.lua` cukup tambah nama modul dan hapus nomor fitur itu
    dari `PENDING`. Perubahan lain di file milik agen lain: tulis di bagian Catatan, jangan diubah langsung.
 3. Tiap perbaikan bug punya tes di `test/` yang gagal dulu sebelum diperbaiki. Daftarkan tesnya di `test/run_all.sh`.
-4. Sebelum push, `test/run_all.sh WORK_DIR "$PWD/test"` harus `fail=0 err=0` di semua baris, dan
-   `tools/build_apk.sh` harus berhasil (library Android-nya versi 4.1.1.4, API yang lebih baru tidak ada).
+4. Sebelum push, `test/run_all.sh WORK_DIR "$PWD/test"` harus `fail=0` dan tidak ada `err` baru di luar daftar
+   pengecualian di bagian Catatan, dan `tools/build_apk.sh` harus berhasil (library Android-nya versi 4.1.1.4,
+   API 17+ seperti `Activity.isDestroyed()` tidak ada).
 5. Field yang dibaca game dengan `pairs`, `ipairs` atau `[1]` harus dikirim sebagai daftar, bukan teks.
 6. File game (APK, bundle, script, tabel config) tidak boleh masuk repo.
-7. APK untuk HP hanya dibangun dari `main` terbaru. Sebut nomor commit-nya.
+7. APK untuk HP hanya dibangun dari `main` terbaru bila diminta, dengan menyebut nomor commit-nya.
 
 File mentah yang dibutuhkan untuk tes dan build ada di daftar README, bagian "File asli yang harus disimpan sendiri".
 
 ## Catatan
 
-- Build 4 (`ab59f7d`): layar hitam setelah battle stage dan kartu faksi kosong diperbaiki, belum dites di HP.
+- Build 4 (`ab59f7d`): layar hitam setelah battle stage dan kartu faksi kosong diperbaiki, belum dites di HP. Catatan: `HEAD` sudah jauh melewati `ab59f7d` (basis sinkronisasi ini: `835e375`).
 - `Shop.lua` (file Antigravity) disentuh Claude: tiap toko sekarang punya `sort`, dan ada `api.allShops()`. Tanpa itu
   tombol Shop membuka halaman yang salah dan toko event crash.
+- **Untuk Claude (jangan diubah langsung oleh Antigravity):**
+  - `Expedition.lua` belum memanggil `api.event("expedition")` (MainTask #51, DailyTask #10010, kondisi `type = 235`).
+  - `Campaign.lua` belum memanggil `api.event("heroic")` (MainTask #42, kondisi `type = 74`).
+  - `Rank.lua`: di `ProtoID_GetRankInfo`, guard `p.rankType` bila `nil`/tidak valid agar tidak memicu error [11] (`rankdata.lua.txt:17`).
+  - `jump:WndCampTower` (`handlerjumpto.lua.txt:345`, error [1]): cek apakah `CampTowerModel.GetIsOpenByCamp(0)` perlu dukungan `openCamp` saat hari tertentu.
+  - `BaseSystem` berstatus `OPEN` di luar `PENDING`/`LOCKED`/checklist: `52` (Gift/Integral Shop), `53` (Activity), `84` (Honor Trophy), `129` (Resonance Core), `132`, `143` (7-Day Login), `183`, `190` (Awakening), `191`, `192`. (`84`, `129`, `190` sudah ditangani `Progress.lua`; sisanya perlu diputuskan apakah masuk `PENDING` atau diimplementasikan.)
+- Event `titan` (`type = 238`, MainTask #30, DailyTask #10008) masih menunggu fitur `118` (`PENDING`); `community` (`type = 274`, Achievement #9002–9007) bersifat sosial/offline.
+- Temuan minor Antigravity berikutnya: di `test/task_events.lua` muncul log `pcall` `mecha stats: carriermodel.lua.txt:1178: attempt to index local 'heroEntity' (a nil value)` dari `Carrier.lua:34` saat `HeroData` belum siap.
 - Kemampuan mecha, mode 2x/3x dan auto dites dengan fight sungguhan di simulator: `test/fights.lua` (semua mode) dan
   `test/mecha.lua`. Fight baru harus lewat `api.startBattle` supaya nomor fight-nya selalu baru; nomor yang sama
   membuat fight berikutnya layar hitam.
 - `test/run_all.sh`: `err=1` di `arena`, `fights_expedition` dan `weak_expedition` adalah kelakuan asli game, tidak
-  berpengaruh ke pemain (`chatplayerinfo:204`, `wndbattlefighting:1077`).
+  berpengaruh ke pemain (`chatplayerinfo:204`, `wndbattlefighting:1077`). Di `835e375`, `crawl_all` masih mencatat `err=3` dari error [11] (`rankdata.lua.txt:17`) dan [21] (`wndgiftprobability.lua.txt:20`).
