@@ -311,8 +311,7 @@ return function(api)
         end
         local item = cfg("BaseGameConfig", 118).param1
         if (S.items[item] or 0) > 0 then
-            S.items[item] = S.items[item] - 1
-            ok("ProtoID_PushItemInfo", { type = 3, roleItems = { api.itemRecord(item, S.items[item]) } })
+            api.addItem(item, -1)
         end
         run.revives, run.life, run.mp = run.revives - 1, {}, {}
         api.markDirty()

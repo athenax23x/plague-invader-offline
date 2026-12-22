@@ -157,14 +157,15 @@ end
 -- windows that need other players, real money or the company's web pages
 local ONLINE_ONLY = {}
 OfflineBlockedWindows = ONLINE_ONLY
-for name in string.gmatch([[ChatMain WndChatOption WndChatFace WndVipMain WndVipPrivileges
+for name in string.gmatch([[ChatMain WndChatOption WndChatFace
     WndVipLevelUp WndFirstCharge WndContinueRecharge WndDayRechargeIntegral WndDailyRecharge WndDailyPay
     WndMonthFundShop WndBuyDailyGift DrechargeMain WndCommunity WndSVIPQRCode WndInvite WndUseInviteCode
-    WndGiftCode WndFriendMain WndFriendManage WndRankMain WndRankListMain WndRankActivity
+    WndGiftCode WndFriendMain WndFriendManage WndRankActivity
     WndPeopleRankActivity WndMergeActivityRank WndWarOderMain WndWarOderBuy WndWarOderExp
     WndChampionBattleMain WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do
     ONLINE_ONLY[name] = true
 end
+OfflineRedirect = { WndVipMain = "WndVipPrivileges" }   -- the top-up page: V gifts instead
 local PENDING_WINDOWS = {}
 for name in pairs(PENDING_WINDOWS) do ONLINE_ONLY[name] = true end
 local function blocked(windName)
@@ -179,6 +180,7 @@ end
 for _, fn in ipairs({ "ShowWind", "CreatWind", "PopupShowWind" }) do
     local original = UIWindManage[fn]
     UIWindManage[fn] = function(windName, ...)
+        windName = OfflineRedirect[windName] or windName
         if blocked(windName) then return end
         return original(windName, ...)
     end
@@ -190,6 +192,8 @@ PlayerPrefsModel.GetGuideForce = function() return 100000 end
 HeroModel.MaxHaveNum = function() return Server.HERO_CAP end
 ServerModel.ReConnectTime = 1000000000
 HandlerMessage.ShowTimeOutTips = function() end
+-- called whenever extra player data arrives, but the game no longer has it
+FirstRechargeModel.GetRed = FirstRechargeModel.GetRed or function() return false end
 -- the game asks for red dots that no longer exist, which aborts the handler that asked
 local broadcastRed = RedPointSys.Broadcast
 RedPointSys.Broadcast = function(self, id, ...)

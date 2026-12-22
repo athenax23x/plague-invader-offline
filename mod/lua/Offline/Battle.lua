@@ -5,6 +5,22 @@ return function(api)
 
     local function builder() return DataMgr.Get(BattleData) end
 
+    -- crit, dodge, damage bonuses ... from gear and progress: BaseAttr column -> name in a fight
+    local SPECIAL = { crit = "crit", defCrit = "defCrit", critDamage = "critDamageOffset", hit = "hit", dodge = "dodge",
+        pDamageAdd = "pDamageAdd", pDamageReduce = "pDamageReduce", sDamageAdd = "sDamageAdd", sDamageReduce = "sDamageReduce",
+        recoveryRate = "recoveryRate", recoveryCutRate = "recoveryCutRate", penetra = "penetra", penetrability = "penetrability",
+        atkSpeedpct = "atkSpeedpct", ignDefpct = "baseIgnoreDef", atkErpct = "atkErpct", pveDamageAdd = "pvDamageAdd",
+        pveDamageReduce = "pvDamageReduce", parry = "parryProValue", rout = "routProValue", exDamageAdd = "exDamageAdd",
+        exDamageReduce = "exDamageReduce", exrecoveryRate = "exrecoveryRate" }
+    local function addSpecials(u, h)
+        local total = api.heroTotal(h)
+        for column, name in pairs(SPECIAL) do
+            local value = total[column] or 0
+            if value ~= 0 then u.attrInfo[name] = (u.attrInfo[name] or 0) + value end
+        end
+        u.atkSpeed = (u.atkSpeed or 0) + (total.AtkSpeed or 0)
+    end
+
     -- state(heroId) may give the hero's left life (0-10000) and energy; 0 leaves the hero out
     local function teamUnits(teamType, zoneType, list, state)
         local S = api.save()
@@ -16,9 +32,11 @@ return function(api)
             local life, energy = 10000, 0
             if state then life, energy = state(tonumber(id)) end
             if r and life > 0 then
+                local skills = { r.skill1, r.skill2, r.skill3, r.skill4 }
+                for _, skillId in ipairs(api.gearSkills(h.id)) do skills[#skills + 1] = skillId end
                 local u = builder():HeroCfgToHeroInfo(h.baseId, 1, tonumber(pos),
-                    { hp = math.max(math.floor(r.hp * life / 10000), 1), maxHp = r.hp, atk = r.atk, def = r.def }, false,
-                    { r.skill1, r.skill2, r.skill3, r.skill4 })
+                    { hp = math.max(math.floor(r.hp * life / 10000), 1), maxHp = r.hp, atk = r.atk, def = r.def }, false, skills)
+                addSpecials(u, h)
                 u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, h.star, r.level or h.lv
                 u.m_soleId, u.angry = h.id, energy
                 u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType

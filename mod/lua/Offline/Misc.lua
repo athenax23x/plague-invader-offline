@@ -25,13 +25,45 @@ return function(api)
         ok("ProtoID_HeroLock", { lockState = h.lock })
     end
 
+    local function asRewards(entities)
+        local out = {}
+        for _, r in pairs(entities or {}) do out[#out + 1] = { a = r:BaseId(), b = r:Num() } end
+        return out
+    end
+
+    local NO_GEAR = { "changeRuneList", "unfixEquipList", "changeToyList" }   -- api.undress sends the gear itself
+    local function resetReply(h, rewards)
+        local reply = { roleHero = api.heroRecord(h), rewardList = rewards }
+        for _, name in ipairs(NO_GEAR) do reply[name] = {} end
+        return reply
+    end
+
+    -- back to level 1: the level material and the gear come back
     function H.ProtoID_HeroRebirth(p)
         local h = api.save().heroes[tonumber(p.heroId)]
         if not h then return fail("ProtoID_HeroRebirth") end
+        local rewards = asRewards(HeroModel.GetCostToLevel(h.lv - 1))
+        api.undress(h.id)
         h.lv = 1
         api.markDirty()
-        ok("ProtoID_HeroRebirth", { roleHero = api.heroRecord(h), rewardList = {}, changeRuneList = {},
-            unfixEquipList = {}, changeToyList = {} })
+        api.grant(rewards)
+        ok("ProtoID_HeroRebirth", resetReply(h, rewards))
+    end
+
+    -- back to the star the hero was drawn with: also gives back what went into the stars
+    function H.ProtoID_HeroRollBack(p)
+        local h = api.save().heroes[tonumber(p.roleHeroId)]
+        local base = h and cfg("BaseHero", h.baseId)
+        if not base or h.star <= base.star then return fail("ProtoID_HeroRollBack") end
+        local rewards = asRewards(HeroModel.GetCostToLevel(h.lv - 1))
+        for id, n in tostring(h.upStarExpend or ""):gmatch("(%d+),(%d+)") do
+            rewards[#rewards + 1] = { a = tonumber(id), b = tonumber(n) }
+        end
+        api.undress(h.id)
+        h.lv, h.star, h.upStarExpend = 1, base.star, nil
+        api.markDirty()
+        api.grant(rewards)
+        ok("ProtoID_HeroRollBack", resetReply(h, rewards))
     end
 
     function H.ProtoID_HeroComboList() ok("ProtoID_HeroComboList", { heroComboList = {} }) end
@@ -269,9 +301,6 @@ return function(api)
     end
 
     ---------------------------------------------------------------- answers that are simply empty
-    function H.ProtoID_RoleHeroLineupShow()
-        ok("ProtoID_RoleHeroLineupShow", { roleHeroLineupShow = { giftListStr = "" } })
-    end
     function H.ProtoID_GetRoleTimesLimit() ok("ProtoID_GetRoleTimesLimit",
         { roleTimesLimit = { heroRollBackTimes = 0, heroHighRollBackTimes = 0, drawRedPacketTimes = 999 } }) end
 end

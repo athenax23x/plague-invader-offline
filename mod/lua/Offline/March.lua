@@ -138,8 +138,7 @@ return function(api)
             send("ProtoID_CampaignUseItem", 0, { msg = "hadiah tidak bisa dipakai" })
             return
         end
-        S.items[item] = S.items[item] - 1
-        ok("ProtoID_PushItemInfo", { type = 3, roleItems = { api.itemRecord(item, S.items[item]) } })
+        api.addItem(item, -1)
         local effect = item .. "|" .. math.random(tonumber(row.param1), tonumber(row.param2))
         stage.items[slot] = stage.items[slot] == "" and effect or stage.items[slot] .. "#" .. effect
         api.markDirty()

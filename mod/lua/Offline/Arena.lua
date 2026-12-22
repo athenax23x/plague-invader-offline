@@ -126,8 +126,7 @@ return function(api)
         if (S.items[TICKET] or 0) < count - free then return false end
         a.used = a.used + free
         if count > free then
-            S.items[TICKET] = S.items[TICKET] - (count - free)
-            ok("ProtoID_PushItemInfo", { type = 3, roleItems = { api.itemRecord(TICKET, S.items[TICKET]) } })
+            api.addItem(TICKET, free - count)
         end
         api.markDirty()
         return true

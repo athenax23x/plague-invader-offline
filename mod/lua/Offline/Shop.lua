@@ -135,9 +135,8 @@ return function(api)
                         local cost = (row.coinNum or 0) * n
                         local paid = api.isCurrency(row.cointype) or cost == 0
                         if not paid and (S.items[row.cointype] or 0) >= cost then
-                            S.items[row.cointype], paid = S.items[row.cointype] - cost, true
-                            ok("ProtoID_PushItemInfo",
-                                { type = 3, roleItems = { api.itemRecord(row.cointype, S.items[row.cointype]) } })
+                            api.addItem(row.cointype, -cost)
+                            paid = true
                         end
                         if paid and n > 0 then
                             if item.leftCnt >= 0 then item.leftCnt = item.leftCnt - n end

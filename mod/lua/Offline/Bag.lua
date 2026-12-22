@@ -1,0 +1,155 @@
+-- Items with a "use" button: random and choice boxes, shards, AFK tickets and boxes that pay once a day.
+return function(api)
+    local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
+    local ID = 10000000                              -- bag id = ID + item id
+    local RANDOM, CHOICE, AFK, SHARD, GEAR, DAILY, BUFF = 1, 2, 4, 5, 6, 7, 10
+    local TOO_MANY = 3000                            -- more boxes than this are rolled once and multiplied
+
+    local function merge(list)
+        local merged, at = {}, {}
+        for _, r in ipairs(list) do
+            if at[r.a] then at[r.a].b = at[r.a].b + r.b
+            else
+                at[r.a] = { a = r.a, b = r.b }
+                merged[#merged + 1] = at[r.a]
+            end
+        end
+        return merged
+    end
+
+    local function open(giftId, count)
+        local rolls, list = math.min(count, TOO_MANY), {}
+        for _ = 1, rolls do
+            for _, r in ipairs(api.giftRewards(giftId)) do list[#list + 1] = r end
+        end
+        list = merge(list)
+        if count > rolls then for _, r in ipairs(list) do r.b = math.floor(r.b * count / rolls) end end
+        return list
+    end
+
+    -- the entry of a choice box the player picked
+    local function chosen(giftId, itemId)
+        local seen = {}
+        while giftId > 0 and not seen[giftId] do
+            seen[giftId] = true
+            local g = cfg("BaseGift", giftId)
+            if not g then return end
+            for i = 1, 5 do
+                if itemId and tonumber(g["item" .. i]) == itemId then return math.max(tonumber(g["minNum" .. i]) or 1, 1) end
+            end
+            giftId = tonumber(g.exId) or 0
+        end
+    end
+
+    -- what one hour of AFK gives of an item; before it is unlocked, what the first stage with it gives
+    local function perHour(itemId)
+        for _, r in ipairs(api.afkRewards(3600)) do if r.a == itemId then return r.b end end
+        local stages = ConfigMgr.Get(ConfigData.BaseCheckPoint)
+        for i = 1, stages:GetCount() do
+            local row = stages:GetByIndex(i)
+            local nums = row and api.split(row.hourGiftNum) or {}
+            for k, id in ipairs(row and api.split(row.hourGiftId) or {}) do
+                if id == itemId and (nums[k] or 0) > 0 then return nums[k] end
+            end
+        end
+        return 1
+    end
+
+    ---------------------------------------------------------------- boxes that pay once a day
+    local function boxes()
+        local S = api.save()
+        S.boxes = S.boxes or {}
+        return S.boxes
+    end
+
+    local function boxRecord(itemId)
+        local key, drawn = "b" .. itemId, {}
+        if not boxes()[key] then
+            boxes()[key] = { created = os.time(), drawn = 0 }
+            api.markDirty()
+        end
+        local box = boxes()[key]
+        for i = 1, box.drawn do drawn[i] = i end
+        return { id = ID + itemId, roleItemId = ID + itemId, roleId = api.ROLE_ID, baseId = cfg("BaseItem", itemId).effectValue1,
+            createTime = box.created, drawParamListStr = table.concat(drawn, ","), meetParamListStr = "",
+            meetDayRecharge = 0, dayRecharge = 0 }
+    end
+
+    function api.pushBoxes()
+        local list = {}
+        for itemId, count in pairs(api.save().items) do
+            local base = count > 0 and cfg("BaseItem", itemId)
+            if base and base.type == ITEM_TYPE.Item_Use and base.effectType1 == DAILY then list[#list + 1] = boxRecord(itemId) end
+        end
+        if #list > 0 then ok("ProtoID_PushRepeatGift", { type = 3, roleRepeatPropsList = list }) end
+    end
+    api.onEnterGame[#api.onEnterGame + 1] = api.pushBoxes
+
+    function H.ProtoID_GetRepeatGift() ok("ProtoID_GetRepeatGift", { roleRepeatPropsList = {} }) api.pushBoxes() end
+
+    -- every day that has come since the box was opened first
+    function H.ProtoID_UseRepeatGift(p)
+        local itemId = (tonumber(p.id) or 0) - ID
+        local base = cfg("BaseItem", itemId)
+        local row = base and (api.save().items[itemId] or 0) > 0 and cfg("BaseRepeatProps", base.effectValue1)
+        if not row then return send("ProtoID_UseRepeatGift", 0, { msg = "item tidak ada" }) end
+        boxRecord(itemId)
+        local box, gifts, list = boxes()["b" .. itemId], api.split(row.giftId), {}
+        local days = api.split(row.param)
+        local today = TimeModel.GetOffDay(box.created, os.time()) + 1
+        while gifts[box.drawn + 1] and today >= (days[box.drawn + 1] or 1) do
+            box.drawn = box.drawn + 1
+            for _, r in ipairs(api.giftRewards(gifts[box.drawn])) do list[#list + 1] = r end
+        end
+        if #list == 0 then return send("ProtoID_UseRepeatGift", 1610, { msg = "besok lagi" }) end
+        api.grant(list)
+        if box.drawn >= #gifts then
+            boxes()["b" .. itemId] = nil
+            api.addItem(itemId, -1)
+        end
+        api.markDirty()
+        api.pushBoxes()
+        ok("ProtoID_UseRepeatGift", { rewardList = merge(list) })
+    end
+
+    ---------------------------------------------------------------- everything else
+    function H.ProtoID_UseItemGift(p)
+        local itemId, count = (tonumber(p.id) or 0) - ID, math.floor(tonumber(p.count) or 0)
+        local base, have = cfg("BaseItem", itemId), api.save().items[itemId] or 0
+        local function no(code) return send("ProtoID_UseItemGift", code or 0, { msg = "item tidak bisa dipakai" }) end
+        count = math.min(math.max(count, 1), have)
+        if not base or count < 1 then return no() end
+        local kind, value, list = base.effectType1, tonumber(base.effectValue1) or 0, nil
+        if kind == SHARD then
+            local need = math.max(tonumber(base.synthesisCount) or 1, 1)
+            local times = math.floor(count / need)
+            if times < 1 then return no(1018) end
+            count, list = times * need, open(value, times)
+        elseif kind == CHOICE then
+            local picks, amounts = p.chooseItemIDList or {}, p.chooseCountList or {}
+            list = {}
+            for i, id in ipairs(picks) do
+                local each = chosen(value, tonumber(id))
+                if each then list[#list + 1] = { a = tonumber(id), b = each * count * math.max(tonumber(amounts[i]) or 1, 1) } end
+            end
+        elseif kind == AFK then
+            local id = tonumber(base.effectValueStr) or 0
+            list = { { a = id, b = math.max(math.floor(perHour(id) * value * count), 1) } }
+        else
+            list = open(value, count)
+        end
+        if #list == 0 then return no() end
+        api.addItem(itemId, -count)
+        api.grant(list)
+        api.event("useItem", count)
+        ok("ProtoID_UseItemGift", { rewardList = list })
+    end
+
+    -- new items of this kind: gear packages open by themselves, daily boxes start counting
+    api.grantByType[ITEM_TYPE.Item_Use] = function(base, count)
+        if base.autoUse == 1 and base.effectType1 == GEAR then return api.grant(open(base.effectValue1, count)) end
+        if base.autoUse == 1 and base.effectType1 == BUFF then return end   -- bonuses of server events
+        api.addItem(base.id, count)
+        if base.effectType1 == DAILY then api.pushBoxes() end
+    end
+end

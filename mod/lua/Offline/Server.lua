@@ -134,6 +134,7 @@ end
 Server.PushOpen = pushOpen
 
 ---------------------------------------------------------------- heroes
+local onHero = {}   -- functions(baseId) told about every new hero
 local function addHero(baseId, star, lv)
     local base = cfg("BaseHero", baseId)
     if not base then return nil end
@@ -141,8 +142,13 @@ local function addHero(baseId, star, lv)
     local h = { id = S.nextHeroId, baseId = baseId, star = star or base.star, lv = lv or 1, lock = 0 }
     S.heroes[h.id] = h
     markDirty()
+    for _, fn in ipairs(onHero) do fn(baseId) end
     return h
 end
+
+local SPECIAL_STATS = { "AtkSpeed", "crit", "defCrit", "critDamage", "hit", "dodge", "pDamageReduce", "sDamageReduce", "pDamageAdd",
+    "sDamageAdd", "recoveryRate", "recoveryCutRate", "penetra", "penetrability", "atkSpeedpct", "ignDefpct", "atkErpct",
+    "pvpDamageAdd", "pvpDamageReduce", "pveDamageAdd", "pveDamageReduce", "parry", "rout", "exDamageAdd", "exDamageReduce", "exrecoveryRate" }
 
 -- adds a BaseAttr row to a running total; R columns are percent times 100
 local function addAttr(total, attrId, times)
@@ -154,16 +160,24 @@ local function addAttr(total, attrId, times)
         total[key] = (total[key] or 0) + flat * (times or 1)
         total[key .. "R"] = (total[key .. "R"] or 0) + percent * (times or 1)
     end
+    for _, key in ipairs(SPECIAL_STATS) do
+        local value = tonumber(a[key]) or 0
+        if value ~= 0 then total[key] = (total[key] or 0) + value * (times or 1) end
+    end
 end
 
 -- functions(hero, total) that add what gear and account progress give to a hero
 local statSources = {}
-local function addStats(h, r)
+local function heroTotal(h, r)
     local total = {}
     for _, fn in ipairs(statSources) do
-        local good, err = pcall(fn, h, total, r)
+        local good, err = pcall(fn, h, total, r or {})
         if not good then olog("hero stats: " .. tostring(err)) end
     end
+    return total
+end
+local function addStats(h, r)
+    local total = heroTotal(h, r)
     for _, key in ipairs({ "hp", "atk", "def" }) do
         local before = tonumber(r[key]) or 0
         r[key] = math.floor((before + (total[key] or 0)) * (1 + (total[key .. "R"] or 0) / 10000))
@@ -196,6 +210,7 @@ local function heroRecord(h)
     r.key = ROLE_ID
     r.lock = h.lock or 0
     r.resonateLv = ownLv
+    r.upStarExpend = h.upStarExpend or ""
     addStats(h, r)
     return r
 end
@@ -351,13 +366,22 @@ end
 
 local function pushItems(ids)
     local items = {}
-    for _, id in ipairs(ids) do items[#items + 1] = itemRecord(id, S.items[id] or 0) end
+    for _, id in ipairs(ids) do
+        if (S.items[id] or 0) > 0 then
+            items[#items + 1] = itemRecord(id, S.items[id])
+        else
+            -- used up: taken out of the bag, otherwise it stays there as "0"
+            S.items[id] = nil
+            ok("ProtoID_PushItemInfo", { type = 2, roleItems = itemRecord(id, 0).id })
+        end
+    end
     if #items > 0 then ok("ProtoID_PushItemInfo", { type = 3, roleItems = items }) end
 end
 
+-- a negative count takes items away
 local function addItem(id, count)
-    if not id or count <= 0 or isCurrency(id) then return end
-    S.items[id] = (S.items[id] or 0) + count
+    if not id or count == 0 or isCurrency(id) then return end
+    S.items[id] = math.max((S.items[id] or 0) + count, 0)
     markDirty()
     pushItems({ id })
 end
@@ -449,13 +473,14 @@ end
 
 local function roleRecord()
     local t = os.time() * 1000
+    local look = Server.Api.look and Server.Api.look() or { icon = 10011, headFrame = 0, designation = 0 }
     updatePower()
     return { id = ROLE_ID, userId = ROLE_ID, serId = 1, name = S.roleName, level = S.roleLevel, exp = 0,
         diamond = BIG, coin = BIG, payDiamond = 0, payMoney = 0, publicExp = 0, vipLv = VIP, vipPoint = 0,
-        sex = 1, power = S.power, maxPower = S.maxPower, heroPower = S.heroPower, headFrame = 0, icon = 10011, image = 0,
+        sex = 1, power = S.power, maxPower = S.maxPower, heroPower = S.heroPower, headFrame = look.headFrame, icon = look.icon, image = 0,
         regTime = S.regTime, lastLoginTime = t, lastLogoutTime = t - 60000, quality = 0, baseRoleId = 1,
         guildId = 0, guildName = "", isFirstPay = 0, rechargeGiftState = 0, showFirstCount = 0,
-        timeEnergy = 0, heroPoint = 0, language = 1, currencyCode = "", designation = 0, arrayIndex = 0,
+        timeEnergy = 0, heroPoint = 0, language = 1, currencyCode = "", designation = look.designation, arrayIndex = 0,
         key = ROLE_ID, isRobot = 0, isDisableSendMsg = 0, disabledMsgTime = 0, showVip = 1 }
 end
 
@@ -864,6 +889,20 @@ function H.ProtoID_HeroStarUp(p)
         send("ProtoID_HeroStarUp", 0, { msg = "bahan kurang" })
         return
     end
+    -- what went into the stars, for the rollback: "item,count#item,count"
+    local spent = {}
+    local function note(id, n) if id and id > 0 then spent[id] = (spent[id] or 0) + n end end
+    local function noteList(text) for id, n in tostring(text or ""):gmatch("(%d+),(%d+)") do note(tonumber(id), tonumber(n)) end end
+    noteList(h.upStarExpend)
+    for _, id in ipairs(used) do
+        local row = cfg("BaseHero", S.heroes[id].baseId)
+        note(row and row.itemId, 1)
+        noteList(S.heroes[id].upStarExpend)
+    end
+    for i, itemId in ipairs(itemIds) do note(itemId, itemCnts[i]) end
+    local parts = {}
+    for id, n in pairs(spent) do parts[#parts + 1] = id .. "," .. n end
+    h.upStarExpend = table.concat(parts, "#")
     removeHeroes(used)
     h.star = h.star + 1
     markDirty()
@@ -872,10 +911,16 @@ function H.ProtoID_HeroStarUp(p)
 end
 
 function H.ProtoID_HeroBreak(p)
-    local ids = split(p.heroIdList)
+    local ids, rewards = {}, {}
+    for _, id in ipairs(split(p.heroIdList)) do
+        if S.heroes[id] then ids[#ids + 1] = id end
+    end
+    local fine, list = pcall(HeroModel.GetBreakReward, ids)
+    for _, r in pairs(fine and list or {}) do rewards[#rewards + 1] = { a = r:BaseId(), b = r:Num() } end
     removeHeroes(ids)
+    grant(rewards)
     event("dismiss", #ids)
-    ok("ProtoID_HeroBreak", { resolveRewardList = {}, baseEqupList = {} })
+    ok("ProtoID_HeroBreak", { resolveRewardList = rewards, baseEqupList = {} })
 end
 
 function H.ProtoID_CalcSingleHeroAttr(p)
@@ -899,13 +944,13 @@ end
 
 ---------------------------------------------------------------- feature modules
 local api = {
-    grantByType = grantByType, addAttr = addAttr, statSources = statSources,
+    grantByType = grantByType, addAttr = addAttr, statSources = statSources, heroTotal = heroTotal,
     battles = battles,
     H = H, ok = ok, send = send, cfg = cfg, markDirty = markDirty, olog = olog, split = split, copy = copy,
-    grant = grant, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
+    grant = grant, afkRewards = afkRewards, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
     heroRecord = heroRecord, addHero = addHero, pushOpen = pushOpen, roleRecord = roleRecord,
     BIG = BIG, ROLE_ID = ROLE_ID, VIP = VIP, onEnterGame = {},
-    event = event, onEvent = onEvent, onRequest = onRequest, locked = LOCKED, grantRewards = grant,
+    event = event, onEvent = onEvent, onRequest = onRequest, onHero = onHero, locked = LOCKED, grantRewards = grant,
     save = function() return S end, later = function(fn) Server.Later(fn) end, formationRecord = formationRecord,
 }
 Server.Api = api
@@ -914,7 +959,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end

@@ -502,6 +502,7 @@ function live()
         end)
     end
     local function show(name, param, after)
+        name = (OfflineRedirect or {})[name] or name
         if (OfflineBlockedWindows or {})[name] then print("FAIL " .. name .. " is blocked by the mod") return end
         if SKIP[name] then return end
         local cls, info = classFor(name)

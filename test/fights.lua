@@ -16,6 +16,29 @@ login(function(S)
         list[pos] = (100 + pos) .. "," .. pos .. ";"
     end
     S.nextHeroId = 110
+    -- every hero in random gear: a whole set, two watches with their skills, a toy
+    if heroLevel >= 200 then
+        local function rows(name) local t, out = ConfigMgr.Get(ConfigData[name]), {} for i = 1, t:GetCount() do out[i] = t:GetByIndex(i) end return out end
+        local sets, skills, toys = rows("BaseEquipmentSet"), {}, {}
+        for _, c in ipairs(rows("BaseEquipSkillRandom")) do if c.group == 4 then skills[#skills + 1] = c.skillId end end
+        for _, c in ipairs(rows("BaseToyStar")) do if c.starLv > 0 then toys[#toys + 1] = c end end
+        local G = { seq = 1000000, rune = {}, equip = {}, toy = {} }
+        S.gear = G
+        local function put(kind, g) G.seq = G.seq + 1 g.id, g.star, g.count = G.seq, g.star or 0, 1 G[kind][g.id] = g end
+        for hero = 101, 105 do
+            local pick = sets[math.random(11)]
+            for _, c in ipairs(sets) do
+                if c.setId == pick.setId then
+                    put("rune", { heroId = hero, equipId = c.equipPool, quality = c.setType, setId = c.id, setStar = 5, starExp = 0 })
+                end
+            end
+            for _ = 1, 2 do
+                put("equip", { heroId = hero, equipId = 501, quality = 8, skills = { skills[math.random(#skills)], skills[math.random(#skills)] } })
+            end
+            local toy = toys[math.random(#toys)]
+            put("toy", { heroId = hero, toyId = toy.toyId, star = toy.starLv })
+        end
+    end
     S.formations[100].heroListStr = table.concat(list)
     S.carrier = { level = 100, star = 3, evolveRank = math.random(1, 9), smallGrade = 0, transformRank = 1, gemLv = 0,
         skinId = 0, carPoint = 0, taskGroup = 1, claimed = {}, skins = {} }
