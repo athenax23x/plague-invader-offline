@@ -71,7 +71,7 @@ return function(api)
             local h = (heroes or bestHeroes())[HERO_CAMP[kind]]
             if h then r.score, r.heroId, r.heroLv, r.heroStar = h.power, h.baseId, h.heroLv, h.star end
         elseif TOWER[kind] then
-            r.score = (api.save().tower or {})["camp" .. TOWER[kind][1]] or 0
+            r.score = api.towerFloor(TOWER[kind][1])
         elseif kind == RANK_TYPE.LastWeekly then
             local last, chapter = api.cityRecord().lastFinishEvent or 0, api.save().chapter
             r.score = last > 0 and last * 1000000 + chapter.curChapter * 1000 + chapter.curFloor or 0

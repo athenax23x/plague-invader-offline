@@ -46,6 +46,17 @@ step("star box", function() HandlerHeroBattle.SendGetStarReward(1, 1) frames(10)
 expect("box marked taken", HeroBattleModel.GetRewardState(1)[1] == 2, HeroBattleModel.GetRewardState(1)[1])
 step("chapter 2", function() play(201) end)
 expect("second chapter playable", at() == "2-1", at())
+-- far stronger than the last stage: the rest of the chapter at once
+local checkOpen, plainItem = RoleSystemOpenModel.CheckSystemOpenByType, CombatTranscendModel.CheckQuickItem
+RoleSystemOpenModel.CheckSystemOpenByType = function(kind, ...) if kind == 136 then return true end return checkOpen(kind, ...) end
+CombatTranscendModel.CheckQuickItem = function() return true end
+step("instant wins", function() HandlerRoleCombatTranscend.SendRoleCombatTranscendInfo() frames(5) end)
+local many, last = CombatTranscendModel.CheckQuick(90)
+expect("17 stages at once", many == 17 and last and last.id == 218, many)
+step("instant win", function() HandlerHeroBattle.SendAttackQuick(last and last.id or 218) frames(10) end)
+expect("chapter 2 done with 18 stars", data:GetEntity(2):GetHaveStar() == 18, data:GetEntity(2):GetHaveStar())
+expect("chapter 3 arrives", data:GetEntity(3) ~= nil, data:GetEntity(3))
+RoleSystemOpenModel.CheckSystemOpenByType, CombatTranscendModel.CheckQuickItem = checkOpen, plainItem
 expect("no request is left waiting", next(ServerModel.CacheCountMap) == nil, next(ServerModel.CacheCountMap))
 step("main screen", function() UIWindManage.ShowWind("WndFightMain") frames(30) end)
 report("campaign")

@@ -30,7 +30,7 @@ end
 
 function isMockValue(v) return type(v) == "table" and getmetatable(v) == mockMT end
 
-local ZERO = { GetSelectItemId = true, GetSelectedIndex = true, GetChildIndex = true, ChildIndexToItemIndex = true, ItemIndexToChildIndex = true,
+local ZERO = { EndTime = true, GetSelectItemId = true, GetSelectedIndex = true, GetChildIndex = true, ChildIndexToItemIndex = true, ItemIndexToChildIndex = true,
     GetChildCount = true, GetCount = true }
 local oldIndex, oldCall = mockMT.__index, mockMT.__call
 mockMT.__index = function(t, k)
@@ -448,7 +448,7 @@ function live()
         local method = name:match("([%w_]+)$")
         if CACHED[method] and type(a) == "table" and b ~= nil then
             local items = method == "GetChildAt" and rawget(a, "__items")
-            if items then return items[b + 1] end
+            if items and items[b + 1] then return items[b + 1] end
             if method == "GetChild" and type(b) == "string" and not isMock(a) then
                 local own = a[b]
                 if type(own) == "table" then return own end

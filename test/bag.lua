@@ -85,10 +85,10 @@ expect("an empty daily box disappears", BagModel.GetHaveNum(40102) == 0, BagMode
 -- gear packages open by themselves
 clear()
 local gear = 0
-for _ in pairs(api.save().gear.rune) do gear = gear + 1 end
+for _, g in pairs(api.save().gear.rune) do gear = gear + (g.count or 1) end
 api.grant({ { a = 30030, b = 2 } })
 local after = 0
-for _ in pairs(api.save().gear.rune) do after = after + 1 end
+for _, g in pairs(api.save().gear.rune) do after = after + (g.count or 1) end
 expect("random gear becomes gear", after == gear + 2 and not api.save().items[30030], after - gear)
 
 -- and every other item with a button, sent the way the window sends it

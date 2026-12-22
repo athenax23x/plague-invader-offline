@@ -111,12 +111,22 @@ return function(api)
 
     function H.ProtoID_HeroBattleAttackQuick(p)
         local row = cfg("BaseHeroBattlePoint", tonumber(p.id))
-        if not playable(row) or row.order > chapter(row.group).point then
-            send("ProtoID_HeroBattleAttackQuick", 0, { msg = "selesaikan stage ini dulu" })
+        local first = row and chapter(row.group).point + 1
+        local count = row and math.max(row.order - first + 1, 0) or 0
+        if not row or not playable(cfg("BaseHeroBattlePoint", row.group * 100 + math.min(first, row.order)))
+            or count > api.instantWins(90) then
+            send("ProtoID_HeroBattleAttackQuick", 0, { msg = "stage belum terbuka" })
             return
         end
-        ok("ProtoID_HeroBattleAttackQuick", { rewardList = win(row), heroBattleObj = record(row.group),
+        -- wins every stage up to the chosen one at once
+        api.instantWins(90, count)
+        local rewards = {}
+        for order = math.min(first, row.order), row.order do
+            for _, r in ipairs(win(cfg("BaseHeroBattlePoint", row.group * 100 + order))) do rewards[#rewards + 1] = r end
+        end
+        ok("ProtoID_HeroBattleAttackQuick", { rewardList = rewards, heroBattleObj = record(row.group),
             leftChallengeTimes = TRIES, boxRewardList = {} })
+        if count > 0 then announce(row) end
     end
 
     function H.ProtoID_HeroBattleGetStarReward(p)
