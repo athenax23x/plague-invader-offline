@@ -36,7 +36,7 @@ return function(api)
             end
         end
         unit = unit or { id = 0, side = 1, clientPos = 6, objType = DefineEnum.EUnitType.NoCarrier,
-            speed = LEADER_SPEED * 0.01, attrInfo = {}, skillIds = {} }
+            isFighting = false, speed = LEADER_SPEED * 0.01, attrInfo = {}, skillIds = {} }
         unit.objId, unit.waveNum, unit.realWaveNum, unit.isPos, unit.iType = #list + 1, 1, 1, 0, zoneType
         list[#list + 1] = unit
     end

@@ -512,10 +512,10 @@ end
 local function drawInfo()
     local sec = os.time()
     local t = os.date("*t", sec)
-    local nextMidnight = (sec + 86400 - (t.hour * 3600 + t.min * 60 + t.sec)) * 1000
+    local nextMidnight = sec + 86400 - (t.hour * 3600 + t.min * 60 + t.sec)
     local now = sec * 1000
     return { id = ROLE_ID, curCamp = S.curCamp, openCampList = "1,2,3,4", campCnt = 0, campResetTime = nextMidnight,
-        dailyCountResetTime = nextMidnight, diamondCnt = 0, firstTenReset = 0, friendCnt = 0,
+        dailyCountResetTime = nextMidnight * 1000, diamondCnt = 0, firstTenReset = 0, friendCnt = 0,
         highLastResetTime = now, normalLastResetTime = now }
 end
 
@@ -634,6 +634,7 @@ function H.ProtoID_ActivityInfoList()
     ok("ProtoID_ActivityInfoList", { activities = {}, redDotInfos = {}, activityEntryTypeList = {},
         conditionChangeList = {}, activitytargettype = {}, baseLangType = {} })
 end
+function H.ProtoID_Notify_Lantern() ok("ProtoID_Notify_Lantern", { LanternInfoList = {} }) end
 
 function H.ProtoID_GetSeverOpenList() ok("ProtoID_GetSeverOpenList", { openHeroList = {} }) end
 function H.ProtoID_GetHeroList() ok("ProtoID_GetHeroList", { heroList = heroList() }) end

@@ -193,6 +193,7 @@ return function(api)
         end
         l.lv = nextLv
         api.markDirty()
+        api.event("faction")
         ok("ProtoID_UpLeagueLevel", { roleLeague = league(camp) })
     end
 

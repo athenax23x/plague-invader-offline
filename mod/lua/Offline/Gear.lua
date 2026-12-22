@@ -26,7 +26,7 @@ return function(api)
     ---------------------------------------------------------------- attributes
     local addAttr = api.addAttr
 
-    local function refineRow(g, star) return cfg("BaseEquipStar", g.equipId * 100 + star) end
+    local function refineRow(g, star) return cfg("BaseEquipStar", g.equipId * 100 + star + 1) end
 
     local function gearAttr(kind, g)
         local total = {}
@@ -241,10 +241,10 @@ return function(api)
             local g = G()[kind][tonumber(p.id)]
             if not g then return fail(name) end
             local nextStar = (g.star or 0) + 1
-            local target = refineRow(g, nextStar)
-            if not target then return fail(name, "sudah maksimal") end
-            local need = tonumber(target.exp) or 0
-            g.starExp = (g.starExp or 0) + (tonumber(target.singleExp) or need)
+            if not refineRow(g, nextStar) then return fail(name, "sudah maksimal") end
+            local now = refineRow(g, g.star or 0)
+            local need = now and tonumber(now.exp) or 0
+            g.starExp = (g.starExp or 0) + (now and tonumber(now.singleExp) or need)
             if whole or g.starExp >= need then g.star, g.starExp = nextStar, 0 end
             local heroes = {}
             if g.heroId ~= 0 then heroes[g.heroId] = true end
