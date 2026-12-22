@@ -157,11 +157,11 @@ end
 -- windows that need other players, real money or the company's web pages
 local ONLINE_ONLY = {}
 OfflineBlockedWindows = ONLINE_ONLY
-for name in string.gmatch([[ChatMain ChatPlayerInfo WndChatOption WndChatFace WndVipMain WndVipPrivileges
+for name in string.gmatch([[ChatMain WndChatOption WndChatFace WndVipMain WndVipPrivileges
     WndVipLevelUp WndFirstCharge WndContinueRecharge WndDayRechargeIntegral WndDailyRecharge WndDailyPay
     WndMonthFundShop WndBuyDailyGift DrechargeMain WndCommunity WndSVIPQRCode WndInvite WndUseInviteCode
-    WndGiftCode WndFriendMain WndFriendManage WndRankMain WndRankListMain WndPanelRank WndRankActivity
-    WndPeopleRankActivity WndMergeActivityRank WndWarOderMain WndWarOderBuy WndWarOderExp WndChampionMain
+    WndGiftCode WndFriendMain WndFriendManage WndRankMain WndRankListMain WndRankActivity
+    WndPeopleRankActivity WndMergeActivityRank WndWarOderMain WndWarOderBuy WndWarOderExp
     WndChampionBattleMain WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do
     ONLINE_ONLY[name] = true
 end
@@ -190,6 +190,11 @@ PlayerPrefsModel.GetGuideForce = function() return 100000 end
 HeroModel.MaxHaveNum = function() return Server.HERO_CAP end
 ServerModel.ReConnectTime = 1000000000
 HandlerMessage.ShowTimeOutTips = function() end
+-- the game asks for red dots that no longer exist, which aborts the handler that asked
+local broadcastRed = RedPointSys.Broadcast
+RedPointSys.Broadcast = function(self, id, ...)
+    if id ~= nil then return broadcastRed(self, id, ...) end
+end
 
 Server.Init()
 local diag, why = pcall(require, "Offline/Diag")

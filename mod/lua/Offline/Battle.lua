@@ -123,7 +123,8 @@ return function(api)
 
     -- one battle request per round; the game starts fighting when the last round arrives
     -- zoneId and teamType may be lists, one entry per round
-    -- opts: buffs = battle-wide skill ids, state = left life of each hero, enemyFormation = other enemies on this map
+    -- opts: buffs = battle-wide skill ids, state = left life of each hero, enemyFormation = other enemies on this map,
+    -- enemyLife = life the enemies start with (0-10000)
     function api.startBattle(fightType, zoneId, teamType, opts)
         opts = opts or {}
         local zoneIds = type(zoneId) == "table" and zoneId or { zoneId }
@@ -142,6 +143,11 @@ return function(api)
             teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
             leaderUnit(zone.type, list)
             monsters(zone, list, opts.enemyFormation)
+            for _, u in ipairs(list) do
+                if opts.enemyLife and u.side == 2 and u.attrInfo.hp then
+                    u.attrInfo.hp = math.max(math.floor(u.attrInfo.maxHp * opts.enemyLife / 10000), 1)
+                end
+            end
             mine, theirs = mine + strength(list, 1), theirs + strength(list, 2)
             ok("ProtoID_GoToBattle", { battleHeros = list, formationId = zoneIds[i], fightType = fightType,
                 index = i, maxIndex = #zones, bfId = fightType, isBack = 0, battleVerify = 0, battleVerifyLog = 0,

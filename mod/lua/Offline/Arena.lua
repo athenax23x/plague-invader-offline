@@ -21,11 +21,13 @@ return function(api)
     -- who holds a place: robots keep their own number unless the player pushed them down
     local function robotAt(rank) return data().moved["r" .. rank] or rank end
 
+    function api.robotName(id) return FIRST[id % #FIRST + 1] .. " " .. SECOND[id % #SECOND + 1] end
+
     local function robotRecord(id, rank)
         local row = cfg("BaseArenaNpc", id)
         if not row then return end
         return { id = -id, roleId = -id, serId = 1, rank = rank, power = row.arenaPower, score = row.arenaPower,
-            name = FIRST[id % #FIRST + 1] .. " " .. SECOND[id % #SECOND + 1], lv = row.lv, vipLv = 0,
+            name = api.robotName(id), lv = row.lv, vipLv = 0,
             icon = row.icon, headFrame = 0, curHead = 0, image = 0, designation = 0, guildName = "", guildId = 0 }
     end
 

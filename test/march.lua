@@ -1,0 +1,75 @@
+dofile("lib.lua")
+login(function(S) S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 150 S.items[311], S.items[313] = 5, 50 end)
+local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
+local api = package.loaded["Offline/Server"].Api
+local data = DataMgr.Get(ChampionData)
+local shown
+local realShow = UIWindManage.ShowWind
+UIWindManage.ShowWind = function(name, d, ...) local w = realShow(name, d, ...) if name == "WndBattleSettlement" then shown = d d.HideFun() end return w end
+expect("feature is open", RoleSystemOpenModel.CheckSystemOpenByType(24, false, false), true)
+open("WndChampionMain")
+expect("march starts at stage 1", data:GetRoleChampion().nodeId == 0, data:GetRoleChampion().nodeId)
+expect("three opponents", #ChampionModel.GetModelDataListById(1) == 3, ChampionModel.GetModelDataListById(1)[1].name)
+for i, v in ipairs(ChampionModel.GetModelDataListById(1)) do expect("vehicle " .. i, v.modelPath ~= "" and v.power > 0, v.modelPath) end
+local before = data:GetRoleCampaignNodeById(1).target1Id
+step("other opponents", function() HandlerChampion.SendChampionChangeOpponent() end)
+expect("opponent changed", data:GetRoleCampaignNodeById(1).target1Id ~= before, data:GetRoleCampaignNodeById(1).target1Id)
+step("gift", function() HandlerChampion.SendCampaignUseItem(313, 1) HandlerChampion.SendCampaignUseItem(313, 1) end)
+local weak = data:GetItemEffect(1, 1)
+expect("gift weakens", weak >= 4000 and weak <= 5000, weak)
+step("team window", function()
+    BattleFormationModel.OpenWnd({ formationType = 140, formationTypeList = ChampionModel.FormationList, battleType = BattleType.ECampaian,
+        atkType = BattleFormationModel.AtkType.Atk, callBack = function() end, monsterId = { 1, 1 } },
+        function(view, id) view:InitMonsterByChampion(id[1], id[2]) end)
+    frames(10)
+end)
+local function fight(slot, team, win)
+    HandlerChampion.SendChampionChallenge(data:GetRoleChampion().nodeId + 1, slot, team)
+    frames(40)
+    HandlerBattle.SendBattleEndResult(win, BattleType.ECampaian, BattleType.ECampaian)
+    frames(5)
+end
+step("weakened fight", function() HandlerChampion.SendChampionChallenge(1, 1, 140) frames(40) end)
+for _, e in pairs(DataMgr.Get(BattleData):GetDefenderTeamEnetity(BattleType.ECampaian, 1):Formation(1)) do
+    local hp, max = e:GetHpAndMaxHp()
+    expect("enemy starts hurt", hp < max * 0.61 and hp > max * 0.49, hp / max)
+    break
+end
+step("loss", function() HandlerBattle.SendBattleEndResult(0, BattleType.ECampaian, BattleType.ECampaian) frames(5) end)
+expect("loss window", shown and shown.winType == 0, shown and shown.winType)
+expect("loss changes nothing", data:GetRoleChampion().starNum == 0 and not data:CheckFormationIsUse(140), data:GetRoleChampion().starNum)
+shown = nil
+step("win", function() fight(1, 140, 1) end)
+expect("win window with reward", shown and shown.winType == 1 and #shown.tbRewardEntity > 0, shown and #shown.tbRewardEntity)
+expect("a star", data:GetRoleChampion().starNum == 1, data:GetRoleChampion().starNum)
+expect("team is spent", data:CheckFormationIsUse(140) and not data:CheckFormationIsUse(141), "")
+step("spent team", function() fight(2, 140, 1) end)
+expect("spent team can't fight", data:GetRoleChampion().starNum == 1, data:GetRoleChampion().starNum)
+step("rest of stage 1", function() fight(2, 141, 1) fight(3, 142, 1) end)
+expect("stage 2", data:GetRoleChampion().nodeId == 1 and data:GetRoleChampion().starNum == 3, data:GetRoleChampion().nodeId)
+expect("first box paid", #data:GetRoleChampion().drawBoxRewardList == 1, #data:GetRoleChampion().drawBoxRewardList)
+expect("teams are free again", not data:CheckFormationIsUse(140), "")
+UIWindManage.HideWind("WndChampionMain")
+open("WndChampionMain")
+step("all stages", function() for _ = 2, 4 do for slot = 1, 3 do fight(slot, 139 + slot, 1) end end end)
+expect("march finished", data:GetRoleChampion().nodeId == 4 and data:GetRoleChampion().starNum == 12, data:GetRoleChampion().starNum)
+expect("all boxes", #data:GetRoleChampion().drawBoxRewardList == 4, #data:GetRoleChampion().drawBoxRewardList)
+UIWindManage.HideWind("WndChampionMain")
+open("WndChampionMain")
+open("WndChampionPass")
+local _, _, _, total = ChampionModel.GetChampionPassData()
+expect("summary has rewards", #total > 0, #total)
+step("reset", function() HandlerChampion.SendChampionReset() frames(5) end)
+expect("starts over", data:GetRoleChampion().nodeId == 0 and data:GetRoleChampion().resetTimes == 1, data:GetRoleChampion().resetTimes)
+step("second reset", function() fight(1, 140, 1) HandlerChampion.SendChampionReset() end)
+expect("one reset a day", data:GetRoleChampion().starNum == 1, data:GetRoleChampion().starNum)
+step("next day", function() api.save().march.day = "yesterday" HandlerChampion.SendChampionRoleInfo() end)
+expect("new march", data:GetRoleChampion().starNum == 0 and data:GetRoleChampion().resetTimes == 0, data:GetRoleChampion().starNum)
+open("WndShopChampion")
+local shop = DataMgr.Get(ShopData):GetEntityByType(SHOP_TYPE.MysteryShop)
+expect("mystery shop has goods", shop and #shop:ShopItemList() > 0, shop and #shop:ShopItemList())
+local gifts = DataMgr.Get(ShopData):GetShopItemListByType(SHOP_TYPE.ChampionGift)
+expect("gift shop has goods", #gifts == 3, #gifts)
+expect("no request is left waiting", next(ServerModel.CacheCountMap) == nil, next(ServerModel.CacheCountMap))
+step("main screen", function() UIWindManage.ShowWind("WndFightMain") frames(30) end)
+report("march")
