@@ -20,8 +20,11 @@ return function(api)
         return S.giant
     end
 
+    -- the page reads "difficulty" as the unfinished run: 0 when there is none
     local function roleRecord(g)
+        local row = (g.baseId or 0) > 0 and cfg("BaseGiantLevel", g.baseId)
         return {
+            difficulty = row and row.difficulty or 0,
             id = api.ROLE_ID,
             playTimes = g.playTimes,
             buyDayTimes = g.buyDayTimes,
@@ -55,22 +58,7 @@ return function(api)
         return ids, entries
     end
 
-    local function rewardFor(row, score)
-        local t = ConfigMgr.Get(ConfigData.BaseGiantReward)
-        local giftId
-        for i = 1, t:GetCount() do
-            local r = t:GetByIndex(i)
-            if r and r.intgInterval then
-                local lo, hi = tostring(r.intgInterval):match("(%d+)#(%d+)")
-                if lo and hi and score >= tonumber(lo) and score <= tonumber(hi) then
-                    giftId = r.intgReward
-                    break
-                end
-            end
-        end
-        if not giftId or giftId <= 0 then giftId = row.rewardPreview or 0 end
-        return giftId > 0 and api.giftRewards(giftId) or {}
-    end
+    local function rewardFor(row, score) return api.miniGameReward(MINI_GAME_TYPE.Giant, row.difficulty, score) end
 
     local function recordClear(g, id)
         local info = g.pass[id] or { passNum = 0, passTime = 0 }
@@ -79,10 +67,14 @@ return function(api)
         g.pass[id] = info
     end
 
-    local function scoreOf(row)
-        local total = 0
-        for s in tostring(row.integral or "0"):gmatch("%d+") do total = total + (tonumber(s) or 0) end
-        return math.max(total, 50)
+    -- points of the stages won (all of them without a number); second value: was that the whole level
+    local function scoreOf(row, stages)
+        local total, n = 0, 0
+        for s in tostring(row.integral or "0"):gmatch("%d+") do
+            n = n + 1
+            if n <= (stages or n) then total = total + tonumber(s) end
+        end
+        return total, (stages or n) >= n
     end
 
     function H.ProtoID_RoleKyojinInfo()
@@ -101,13 +93,17 @@ return function(api)
         local isSweep = tonumber(p.isSweep) or 0
         local row = id and cfg("BaseGiantLevel", id)
         if not row then return send("ProtoID_KyojinBattleBegin", 0, { msg = "level tidak ditemukan" }) end
-        if g.playTimes <= 0 then return send("ProtoID_KyojinBattleBegin", 0, { msg = "kesempatan habis" }) end
-        g.playTimes = g.playTimes - 1
+        if isSweep ~= 1 and g.baseId == id then   -- the unfinished run goes on where it stopped
+            local _, entries = passLists(g)
+            return ok("ProtoID_KyojinBattleBegin", { roleGiant = roleRecord(g), roleGiantPass = entries })
+        end
+        -- the page never shows this count: a run costs a game voucher and those do not run out
+        g.playTimes = math.max(g.playTimes - 1, 0)
         api.event("titan")
         if isSweep == 1 then
             local score = scoreOf(row)
             local rewards = rewardFor(row, score)
-            g.intearal = g.intearal + score
+            g.intearal = score
             recordClear(g, id)
             api.grant(rewards)
             api.markDirty()
@@ -120,6 +116,7 @@ return function(api)
         else
             g.baseId = id
             g.stage = 1
+            g.intearal = 0
             g.hp = tonumber(row.lifeNum) or 5
             g.bossHp = 100
             g.pause = 0
@@ -147,10 +144,10 @@ return function(api)
         local id = tonumber(p.id) or g.baseId
         local row = id and cfg("BaseGiantLevel", id)
         if not row then return send("ProtoID_KyojinBattleEnd", 0, { msg = "tidak bisa" }) end
-        local score = scoreOf(row)
+        local score, cleared = scoreOf(row, tonumber(p.stage))
         local rewards = rewardFor(row, score)
-        g.intearal = g.intearal + score
-        recordClear(g, id)
+        g.intearal = score
+        if cleared then recordClear(g, id) end
         g.baseId, g.stage, g.hp, g.bossHp, g.pause = 0, 0, 0, 0, 0
         api.grant(rewards)
         api.markDirty()

@@ -8,8 +8,10 @@ local function check(name, good, value)
     print((good and "ok   " or "FAIL ") .. name .. (good and "" or " (" .. tostring(value) .. ")"))
 end
 
--- 1. Offline/MiniGame handlers are loaded (system 153 stays PENDING)
+-- 1. Offline/MiniGame handlers are loaded and the system is open (PI-14)
 check("MiniGame handlers registered", Server.Api.H.ProtoID_NotifyMiniGameOpen ~= nil and Server.Api.H.ProtoID_MiniGameLuckTurn ~= nil)
+
+check("system 153 not in PENDING", not Server.PENDING[15300], Server.PENDING[15300])
 
 local hd = DataMgr.Get(HappyTownData)
 step("mini game open", function() HandlerHappyTown.SendGetHappyTownInfo() end)

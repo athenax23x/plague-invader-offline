@@ -28,7 +28,7 @@ return function(api)
             todayIsOpen = 1,
             playTimes = g.playTimes,
             buyDayTimes = g.buyDayTimes,
-            difficulty = g.difficulty,
+            difficulty = (g.baseId or 0) > 0 and g.difficulty or 0,   -- the unfinished run, 0 when there is none
             baseId = g.baseId,
             intearal = g.intearal,
             stageInfo = g.stageInfo or "",
@@ -86,12 +86,12 @@ return function(api)
         local isSweep = tonumber(p.isSweep) or 0
         local row = id and cfg("BaseBlockBasics", id)
         if not row then return send("ProtoID_PlayerDigitalStormBattleBegan", 0, { msg = "level tidak ditemukan" }) end
-        if g.playTimes <= 0 then return send("ProtoID_PlayerDigitalStormBattleBegan", 0, { msg = "kesempatan habis" }) end
-        g.playTimes = g.playTimes - 1
+        -- the page never shows this count: a run costs a game voucher and those do not run out
+        g.playTimes = math.max(g.playTimes - 1, 0)
         if isSweep == 1 then
-            local rewards = rewardFor(row.rewardPreview)
             local best = (g.levels[id] and g.levels[id].maxInteger) or (tonumber(row.needPoint) or 100)
-            g.intearal = math.max(best, tonumber(row.needPoint) or 100)
+            g.intearal = best   -- the score the page offers the sweep for
+            local rewards = api.miniGameReward(MINI_GAME_TYPE.Digital, row.difficulty, g.intearal)
             markClear(g, id, g.intearal, 1)
             api.grant(rewards)
             api.markDirty()
@@ -122,7 +122,7 @@ return function(api)
         if not row then return send("ProtoID_PlayerDigitalStormBattleFinish", 0, { msg = "tidak bisa" }) end
         local score = tonumber(p.integer) or g.intearal or 0
         local isPass = tonumber(p.isPass) or 0
-        local rewards = rewardFor(row.rewardPreview)
+        local rewards = api.miniGameReward(MINI_GAME_TYPE.Digital, row.difficulty, score)
         local first = markClear(g, id, score, isPass)
         local firstReward = first and rewardFor(row.firstPassReward) or {}
         g.intearal = score

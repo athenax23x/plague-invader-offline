@@ -80,7 +80,7 @@ end
 local PENDING = {}
 for _, t in ipairs({
     105, 107, 108,                      -- artifacts, pets
-    99, 78, 119, 130, 131, 153, 155 }) do                                -- wheels and mini games
+    99, 78, 119, 130, 131, 155 }) do                                     -- wheels and mini games
     LOCKED[t * 100], PENDING[t * 100] = true, true
 end
 Server.LOCKED = LOCKED
