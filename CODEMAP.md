@@ -4,7 +4,7 @@
 
 ## Runner
 
-**PI-01 · Failed test reported as successful.** Read `test/run_all.sh:4–13`. The shell function `run` captures each child result. Lines 8–12 enumerate jobs. Line 13 prints the summaries. Start with a synthetic process that exits 42 and a healthy control in separate temporary directories. No game source, APK or Drive files are needed. If a failure appears only in a crawl, use [Crawl](#crawl).
+**PI-01 · Failed test reported as successful.** In `test/run_all.sh`, the shell function `run` captures each child result and its verdict, `jobs` lists the cases, and the last loop reports `FAILED` cases and sets the exit status. Accepted errors are in `test/known_errors.txt`. The regression is `test/runner_check.sh [runner]`. Start with a synthetic process that exits 42 and a healthy control in separate temporary directories. No game source, APK or Drive files are needed. If a failure appears only in a crawl, use [Crawl](#crawl).
 
 ## Save
 
