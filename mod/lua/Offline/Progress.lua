@@ -336,7 +336,8 @@ return function(api)
 
     local function potentialRecord(heroId, row, own)
         return { id = heroId * 100 + row.sort, roleHeroId = heroId, sort = row.sort,
-            skillsId = own.skill or tonumber(tostring(row.skills):match("%d+")) or 0 }
+            skillsId = own.skill or tonumber(tostring(row.skills):match("%d+")) or 0,
+            changeSkillTimes = own.changes or 0 }
     end
 
     local function potentialInfo(heroId)
@@ -398,7 +399,13 @@ return function(api)
     function H.ProtoID_PotentialChangeSkills(p)
         local h, row, own = potentialOf(tonumber(p.rolePotentialId) or 0)
         if not h then return fail("ProtoID_PotentialChangeSkills") end
-        own.skill = tonumber(p.skillsId)
+        -- the first change is free, later ones cost diamonds (WndAwakenSkillSelect:RefreshCost)
+        local rule = cfg("BaseGameConfig", GameConfigModel.AwakeningCost)
+        local cost = math.min((own.changes or 0) * tonumber(rule.param2), tonumber(rule.param3))
+        if cost > 0 and not api.pay(tostring(MONEY_TYPE.Diamond), tostring(cost)) then
+            return fail("ProtoID_PotentialChangeSkills", "diamond kurang")
+        end
+        own.skill, own.changes = tonumber(p.skillsId), (own.changes or 0) + 1
         api.markDirty()
         ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = { api.heroRecord(h) } })
         ok("ProtoID_PotentialChangeSkills", { rolePotential = potentialRecord(h.id, row, own) })

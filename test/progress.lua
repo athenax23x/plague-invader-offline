@@ -1,4 +1,4 @@
-dofile("lib.lua")
+dofile("crawl.lua")
 login()
 local Server = package.loaded["Offline/Server"]
 local S = Server.Data()
@@ -39,6 +39,53 @@ for _, id in ipairs({ extra and extra.id }) do
     print("atk", before, "->", hd:GetHeroEntityById(id).raw.atk)
     break
   end
+end
+---------------------------------------------------------------- the awakening skill page (PI-07)
+do
+  local function check(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
+  local shown, H, pd = live(), Server.Api.H, DataMgr.Get(PotentialSystemData)
+  local hero = Server.Api.addHero(30014)
+  hero.star, hero.lv = 13, 240
+  step("hero list", function() HandlerHero.SendGetHeroList() HandlerPotentialSystem.SendGetPotentialInfo(hero.id) frames(5) end)
+  local function times() return pd:GetPotentialCfg(hero.id, 6).wakeTimes end
+  step("awaken", function()
+    for _ = 1, 60 do
+      if times() >= 2 then break end
+      H.ProtoID_PotentialUpStar({ potentialId = hero.id * 100 + 6 })
+      frames(2)
+    end
+  end)
+  check("awakened twice", times() >= 2, times())
+  local rule = ConfigMgr.Get(ConfigData.BaseGameConfig):GetById(GameConfigModel.AwakeningCost)
+  local each, most = tonumber(rule.param2), tonumber(rule.param3)
+  local paid, realPay = {}, Server.Api.pay
+  Server.Api.pay = function(id, count) paid[#paid + 1] = tostring(id) .. ":" .. tostring(count) return realPay(id, count) end
+  step("skill page", function() open("WndAwakenSkillSelect", { heroId = hero.id }) frames(5) end)
+  local wnd = shown.WndAwakenSkillSelect
+  local first = wnd.curSkillId
+  check("the page shows a skill", (first or 0) > 0, first)
+  local total = math.ceil(most / each) + 2
+  for i = 0, total do
+    check("price of change " .. i + 1, wnd.costNum == math.min(i * each, most), wnd.costNum)
+    if i == total then break end
+    paid = {}
+    step("change skill", function()
+      wnd:OnSwitchClick()
+      if shown.WndCommonTip then shown.WndCommonTip.data.sureFun(false) UIWindManage.HideWind("WndCommonTip") end
+      frames(5)
+    end)
+    check("the other skill after change " .. i + 1, wnd.curSkillId and (wnd.curSkillId ~= first) == (i % 2 == 0), wnd.curSkillId)
+    local want = i == 0 and "" or wnd.costId .. ":" .. math.min(i * each, most)
+    check("charged for change " .. i + 1, table.concat(paid, " ") == want, table.concat(paid, " "))
+  end
+  Server.Api.pay = realPay
+  -- refused when it cannot be paid
+  local before = wnd.curSkillId
+  Server.Api.pay = function() return false end
+  step("change without diamonds", function() H.ProtoID_PotentialChangeSkills({ rolePotentialId = hero.id * 100 + 6, skillsId = first == before and 1 or first }) frames(3) end)
+  Server.Api.pay = realPay
+  check("nothing changes without diamonds", pd:GetRolePotentialInfo(hero.id, 6).skillsId == before, pd:GetRolePotentialInfo(hero.id, 6).skillsId)
+  UIWindManage.HideWind("WndAwakenSkillSelect")
 end
 print("waiting", next(ServerModel.CacheCountMap or {}))
 report("progress")
