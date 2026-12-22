@@ -74,8 +74,11 @@ final class LogButton implements Application.ActivityLifecycleCallbacks, View.On
                 activity.runOnUiThread(new Runnable() {
                     @Override public void run() {
                         if (activity.isFinishing()) return;
-                        if (android.os.Build.VERSION.SDK_INT >= 17 && activity.isDestroyed()) return;
-                        show(activity, all);
+                        try {
+                            show(activity, all);
+                        } catch (android.view.WindowManager.BadTokenException closed) {
+                            // the screen went away while the log was being collected
+                        }
                     }
                 });
             }

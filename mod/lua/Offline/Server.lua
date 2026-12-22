@@ -514,7 +514,7 @@ local function drawInfo()
     local t = os.date("*t", sec)
     local nextMidnight = sec + 86400 - (t.hour * 3600 + t.min * 60 + t.sec)
     local now = sec * 1000
-    return { id = ROLE_ID, curCamp = S.curCamp, openCampList = "1,2,3,4", campCnt = 0, campResetTime = nextMidnight,
+    return { id = ROLE_ID, curCamp = S.curCamp, openCampList = { 1, 2, 3, 4 }, campCnt = 0, campResetTime = nextMidnight,
         dailyCountResetTime = nextMidnight * 1000, diamondCnt = 0, firstTenReset = 0, friendCnt = 0,
         highLastResetTime = now, normalLastResetTime = now }
 end

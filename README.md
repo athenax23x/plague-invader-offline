@@ -35,9 +35,10 @@ Dikunci karena butuh pemain lain atau uang asli: guild, chat, teman, lintas serv
 
 Sisa error `crawl_all` (16) muncul saat tombol ditekan dengan data palsu simulator; belum dipastikan satu per satu.
 
-Build 2 sudah dicoba di HP: login jalan dan menu utama terbuka, tapi tertahan di adegan tutorial yang
-kosong (dugaan kuat penyebab layar hitam). Build 3 memperbaikinya, belum dites di HP. Log dibuat oleh
-`mod/lua/Offline/Diag.lua` dan tombol LOG.
+Build 3 sudah dicoba di HP: menu utama, gacha dan hero tampil. Dua bug ditemukan: layar hitam setelah battle
+stage (jendela battle error karena pemimpin tanpa mecha dianggap ikut bertarung) dan kartu faksi kosong
+(`openCampList` harus daftar, bukan teks). Build 4 memperbaiki keduanya, belum dites di HP. Tesnya:
+`test/phone_bugs.lua`. Log dibuat oleh `mod/lua/Offline/Diag.lua` dan tombol LOG.
 
 ## Menjalankan simulator
 
