@@ -32,7 +32,9 @@ if shown.WndTurnableDetail then UIWindManage.HideWind("WndTurnableDetail") end
 step("giant info", function() HandlerGiant.RoleKyojinInfo() end)
 step("godgun info", function() HandlerGodGun.SendRoleSuperShot() end)
 step("digital info", function() HandlerDigital.SendPlayerLevelData() end)
+step("mini game challenge info", function() HandlerServer.SendClientCall(netEventIDs.ProtoID_MiniGameChallengeInfo) end)
 open("WndHappyTownMain", { type = 1 })
+FguiTimeModel.RemoveTime(FguiTimeModel.Type.HappyTown)
 check("WndHappyTownMain opened", shown.WndHappyTownMain ~= nil)
 if shown.WndHappyTownMain then UIWindManage.HideWind("WndHappyTownMain") end
 open("WndMiniGameMain", { type = 1 })

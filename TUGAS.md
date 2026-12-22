@@ -30,7 +30,7 @@ File: `Gear.lua`, `Progress.lua`, `Carrier.lua`, `Misc.lua`, `Shop.lua`, `Tasks.
 - [x] Smoke test UI langsung (`test/new_modules_ui.lua`) untuk 6 modul baru: semua 5 jendela utama terbuka tanpa error
 - [x] Hero Return (`180`, sudah di `Misc.lua`, guard `BaseItem` ditambah) + `test/hero_return.lua`
 - [x] Titan Core / `CarrierNuclear` (`185`, `mod/lua/Offline/CarrierNuclear.lua`) + `test/carrier_nuclear.lua` (60 sel board/bag, draw, merge, move, destroy, putBag/putPlate, unlock, `WndCarrierNuclear` terbuka tanpa error)
-- [ ] Arcade `MiniGame` / Lucky Turn (`153`) — config & handler lengkap (`handlerhappytown.lua.txt`)
+- [x] Arcade `MiniGame` / Lucky Turn (`153`, `mod/lua/Offline/MiniGame.lua`) + `test/mini_game.lua` (diimplementasikan & lolos tes; sementara tetap di `PENDING` menunggu fix timer `interval` di `test/harness.lua` — lihat Catatan)
 
 ## Audit sisa `PENDING` (setelah `90be3b2`)
 
@@ -38,7 +38,7 @@ File: `Gear.lua`, `Progress.lua`, `Carrier.lua`, `Misc.lua`, `Shop.lua`, `Tasks.
 |---|---|---|---|
 | `180` | `HeroReturn` | `Misc.lua:54-69` + `test/hero_return.lua` (skip ID `BaseItem` tidak valid) | **Selesai** |
 | `185` | `CarrierNuclear` | `mod/lua/Offline/CarrierNuclear.lua` + `test/carrier_nuclear.lua` | **Selesai** |
-| `153` | `MiniGame` | `handlerhappytown.lua.txt` (`NotifyMiniGameOpen`, `MiniGameChallengeInfo`, `MiniGameLuckTurn`) + `BaseMiniGame*` | **Siap diimplementasikan** |
+| `153` | `MiniGame` | `mod/lua/Offline/MiniGame.lua` + `test/mini_game.lua` (menunggu fix `fgui.add_timer` di `test/harness.lua` sebelum dihapus dari `PENDING`) | **Selesai (tertahan `harness.lua`)** |
 | `155` | `OnlineGifts` | `handleronlinegifts.lua.txt` ada, tapi bergantung jadwal event `ActivityData` (`ActivityModel.ActivityType.OnlineGifts`) | Tertahan jadwal live event (tetap `PENDING`) |
 | `105` | `Artifact` | UI ada (`ui/artifact/*`), tetapi modul `HandlerArtifact` **tidak ada** di build klien ini | Handler hilang di build (tetap `PENDING`) |
 | `107` | `Pet` | `handlerpet.lua.txt` ada, tetapi tabel config `BasePet` **tidak ada** di build klien ini | Config hilang di build (tetap `PENDING`) |
@@ -94,6 +94,7 @@ File mentah yang dibutuhkan untuk tes dan build ada di daftar README, bagian "Fi
   - `Expedition.lua` belum memanggil `api.event("expedition")` (MainTask #51, DailyTask #10010, kondisi `type = 235`).
   - `Campaign.lua` belum memanggil `api.event("heroic")` (MainTask #42, kondisi `type = 74`).
   - `Rank.lua`: di `ProtoID_GetRankInfo`, guard `p.rankType` bila `nil`/tidak valid agar tidak memicu error [11] (`rankdata.lua.txt:17`).
+  - `test/harness.lua`: `fgui.add_timer` mengabaikan `interval` dan menjalankan semua timer di tiap `frames()`. Ini membuat timer tengah malam `HappyTownData:SetHappyTownInfo` (`todayZeroTime + 1`, ~34000s) memanggil ulang `ProtoID_NotifyMiniGameOpen` (`1540`) tanpa henti. Setelah diperbaiki (mis. skip timer dengan `interval > 60` atau pakai jam simulasi), hapus `153` dari `Server.PENDING` — modul `MiniGame.lua` & `test/mini_game.lua` sudah siap.
   - `jump:WndCampTower` (`handlerjumpto.lua.txt:345`, error [1]): cek apakah `CampTowerModel.GetIsOpenByCamp(0)` perlu dukungan `openCamp` saat hari tertentu.
   - `BaseSystem` berstatus `OPEN` di luar `PENDING`/`LOCKED`/checklist: `52` (Gift/Integral Shop), `53` (Activity), `84` (Honor Trophy), `129` (Resonance Core), `132`, `143` (7-Day Login), `183`, `190` (Awakening), `191`, `192`. (`84`, `129`, `190` sudah ditangani `Progress.lua`; sisanya perlu diputuskan apakah masuk `PENDING` atau diimplementasikan.)
 - Event `titan` (`type = 238`, MainTask #30, DailyTask #10008) kini dipicu oleh `Giant.lua` (`118`); `community` (`type = 274`, Achievement #9002–9007) bersifat sosial/offline.
