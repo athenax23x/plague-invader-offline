@@ -22,6 +22,7 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "mecha_watch mecha 5 hand watch"; echo "mecha_skip mecha 3 hand skip"; echo "mecha_pause mecha 1 hand pause"; echo "mecha_auto mecha 4 auto"
   echo "starred_hero_items starred_hero_items"
 })
+jobs="$jobs"$'\nphone_log phone_log'
 names=$(cut -d' ' -f1 <<< "$jobs"); twice=$(sort <<< "$names" | uniq -d)
 [ -z "$twice" ] || { for n in $twice; do echo "FAILED $n: listed twice"; done; exit 1; }
 xargs -P4 -I{} bash -c 'run {}' <<< "$jobs"

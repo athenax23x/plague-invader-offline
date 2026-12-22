@@ -66,7 +66,7 @@ for _, name in ipairs({ "InitWind", "OnInit", "OnInit2", "CallOnShown" }) do
     WindowBase[name] = function(self, ...)
         local first = ...
         local label = name .. " " .. (name == "InitWind" and tostring(first) or read(function() return self._windName end))
-        log("> " .. label)
+        if name == "InitWind" or name == "CallOnShown" then log("> " .. label) end
         return try(label, original, self, ...)
     end
 end
@@ -151,17 +151,20 @@ local function windows(root)
     end)
 end
 
+-- the first screens are written out in full (a start that stays black), later ones only as the windows on them
+local FULL, SHORT = 6, 300
 local start, nextLook, last, taken = os.time(), 0, nil, 0
 UpdateBeat:Add(function()
     local now = os.time()
-    if now < nextLook or taken >= 40 then return end
+    if now < nextLook or taken >= FULL + SHORT then return end
     nextLook = now + 3
     local good, root = pcall(function() return FairyGUI.GRoot.inst end)
     if not good then return end
     local current = windows(root)
     if current == last then return end
     last, taken = current, taken + 1
-    log("---- screen after " .. (now - start) .. " s")
+    log("---- screen after " .. (now - start) .. " s" .. (taken > FULL and ": " .. current:sub(1, 400) or ""))
+    if taken > FULL then return end
     try("snapshot", snapshot, root)
     try("menu", menu)
 end)
