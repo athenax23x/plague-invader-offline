@@ -25,8 +25,9 @@ File: `Gear.lua`, `Progress.lua`, `Carrier.lua`, `Misc.lua`, `Shop.lua`, `Tasks.
 - [x] Invading Titan (`118`, `mod/lua/Offline/Giant.lua`) + `test/giant.lua` (membuka `MainTask #30`, `DailyTask #10008`, `type = 238`)
 - [x] GodGun / Super Shot (`124`, `mod/lua/Offline/GodGun.lua`) + `test/godgun.lua`
 - [x] Digital Storm (`138`, `mod/lua/Offline/DigitalStorm.lua`) + `test/digital_storm.lua`
+- [x] Map Event (`151`, `mod/lua/Offline/MapEvent.lua`) + `test/map_event.lua`
 - [ ] Artefak, pet, hero return, titan core (105, 107, 108, 180, 185) — catatan: `BasePet` tidak ada di client build ini; `SecretTreasure` (collectibles) sudah ada di `Misc.lua`
-- [ ] Mini game lainnya (99, 78, 119, 130, 131, 151, 153, 155)
+- [ ] Mini game lainnya (99, 78, 119, 130, 131, 153, 155)
 
 ## Hasil triase `crawl_all` (`835e375`, 21 item)
 
