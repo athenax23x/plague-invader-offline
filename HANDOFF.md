@@ -5,9 +5,9 @@ Written on 23 December 2026 (GMT+7). Read [AGENTS.md](AGENTS.md) first. The open
 ## Where things stand
 
 - `main` is `f005ea9`. The Owner plays Build 5, made from it.
-- Eight pull requests are open, each on its own branch, none merged, none reviewed by QA yet.
-- `claude/build-6-candidate` holds all eight merged (code `076d4ee`). Simulator: 67 cases, 0 failed. An unsigned APK pair was built from it without errors. Not run on a phone.
-- The Owner has not decided yet: wait for QA by Antigravity, or merge and build now. **Do not merge or hand out a build without the Owner's word.**
+- Nine pull requests are open, each on its own branch, none merged. Antigravity passed 9 to 16 in the simulator on 23 December. Nothing has been checked on a phone.
+- `claude/build-6-candidate` holds all nine merged (code `19dcce5`). Simulator: 67 cases, 0 failed. Antigravity's combined run had one failure by chance in `test/resonance.lua`, also present on `main`; PR 17 fixes it. An unsigned APK pair was built from the first eight without errors. Not run on a phone.
+- The Owner chose QA first. Open: repeat the combined run, then ask the Owner about merging and building. **Do not merge or hand out a build without the Owner's word.**
 
 | PR | ID | Branch | What the phone has to show |
 | --- | --- | --- | --- |
@@ -19,6 +19,7 @@ Written on 23 December 2026 (GMT+7). Read [AGENTS.md](AGENTS.md) first. The open
 | [14](https://github.com/athenax23x/plague-invader-offline/pull/14) | PI-16 | `claude/starred-hero-items` | Starred hero items give their stars |
 | [15](https://github.com/athenax23x/plague-invader-offline/pull/15) | PI-15 | `claude/phone-log` | The log still has entries late in a session |
 | [16](https://github.com/athenax23x/plague-invader-offline/pull/16) | PI-17, feature | `claude/hero-trash` | Place and look of the "Buang Hero" button and the tier row |
+| [17](https://github.com/athenax23x/plague-invader-offline/pull/17) | PI-20, test only | `claude/resonance-test-two-pieces` | Nothing |
 
 Merging them one after another conflicts in the case list of `test/run_all.sh`. Keep every case, as the candidate branch does.
 
