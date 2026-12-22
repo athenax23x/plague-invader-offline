@@ -1,5 +1,6 @@
 -- Rankings: 100 computer players from the arena's robot table, with the player in between.
 return function(api)
+    local unreleased = require("Offline/Unreleased").heroes
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local LAST = 100
     local HERO_CAMP = { [RANK_TYPE.Camp1Rank] = 1, [RANK_TYPE.Camp2Rank] = 2, [RANK_TYPE.Camp3Rank] = 3,
@@ -16,7 +17,7 @@ return function(api)
             local t = ConfigMgr.Get(ConfigData.BaseHero)
             for n = 1, t:GetCount() do
                 local row = t:GetByIndex(n)
-                if row and row.quality == 8 and row.star <= 5 and row.camp > 0 and row.itemId ~= 0 then
+                if row and row.quality == 8 and row.star <= 5 and row.camp > 0 and row.itemId ~= 0 and not unreleased[row.id] then
                     campHeroes[row.camp] = campHeroes[row.camp] or {}
                     table.insert(campHeroes[row.camp], row)
                 end
