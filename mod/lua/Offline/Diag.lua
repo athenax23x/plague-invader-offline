@@ -1,0 +1,131 @@
+-- Writes down what the game does with its windows, so a black screen on a phone can be explained.
+local log = OfflineLog
+
+local function try(label, fn, ...)
+    local args, n = { ... }, select("#", ...)
+    local function done(good, ...)
+        if not good then log("ERROR in " .. label .. ": " .. tostring((...))) return end
+        return ...
+    end
+    return done(xpcall(function() return fn(unpack(args, 1, n)) end, function(e)
+        return tostring(e) .. "\n" .. debug.traceback()
+    end))
+end
+
+local function read(fn)
+    local good, value = pcall(fn)
+    return good and tostring(value) or "error: " .. tostring(value):sub(1, 120)
+end
+
+---------------------------------------------------------------- game errors
+local rawError = logError
+local seen = {}
+function logError(msg)
+    local key = tostring(msg):sub(1, 200)
+    seen[key] = (seen[key] or 0) + 1
+    if seen[key] <= 3 and not key:find("^%[OFFLINE%]") then log("logError: " .. tostring(msg):sub(1, 1500)) end
+    return rawError(msg)
+end
+
+-- errors and exceptions of the C# side (missing bundles, null references)
+local busy, kept = false, 0
+local listening, why = pcall(function()
+    local App = UnityEngine.Application
+    App.logMessageReceived = App.logMessageReceived + App.LogCallback(function(text, stack, kind)
+        if busy or kept >= 200 then return end
+        busy = true
+        pcall(function()
+            kind, text = tostring(kind), tostring(text)
+            if (kind:find("Error") or kind:find("Exception") or kind:find("Assert"))
+                and not text:find("[OFFLINE]", 1, true) then
+                local key = "unity" .. text:sub(1, 200)
+                seen[key] = (seen[key] or 0) + 1
+                if seen[key] <= 2 then
+                    kept = kept + 1
+                    log("unity " .. kind .. ": " .. text:sub(1, 1500) .. "\n" .. tostring(stack):sub(1, 1200))
+                end
+            end
+        end)
+        busy = false
+    end)
+end)
+log("unity errors " .. (listening and "are recorded" or "not recorded: " .. tostring(why)))
+
+---------------------------------------------------------------- windows
+local loadPackage = UIWindManage.LoadPackage
+UIWindManage.LoadPackage = function(pkg, callback, tag)
+    log("package " .. tostring(pkg) .. " asked by " .. tostring(tag))
+    return loadPackage(pkg, callback and function(...)
+        log("package " .. tostring(pkg) .. " loaded, result " .. tostring((...)))
+        return try("window of " .. tostring(pkg), callback, ...)
+    end, tag)
+end
+
+for _, name in ipairs({ "InitWind", "OnInit", "OnInit2", "CallOnShown" }) do
+    local original = WindowBase[name]
+    WindowBase[name] = function(self, ...)
+        local first = ...
+        local label = name .. " " .. read(function() return self._windName or first end)
+        log("> " .. label)
+        return try(label, original, self, ...)
+    end
+end
+
+local goToLogin = GlobalFunc.GoToLoginUI
+GlobalFunc.GoToLoginUI = function(...)
+    log("GoToLoginUI")
+    return try("GoToLoginUI", goToLogin, ...)
+end
+
+---------------------------------------------------------------- what is on the screen
+local function describe(o)
+    return read(function()
+        return string.format("%s visible=%s pos=%d,%d size=%dx%d alpha=%.2f order=%s children=%s", tostring(o.name),
+            tostring(o.visible), o.x, o.y, o.width, o.height, o.alpha, tostring(o.sortingOrder),
+            read(function() return o.numChildren end))
+    end)
+end
+
+local function snapshot(root)
+    log("language " .. read(function() return SettingModel.GetLanguageType() end)
+        .. ", text 10005 = " .. read(function() return L(10005) end)
+        .. ", scene " .. read(function() return UnityEngine.SceneManagement.SceneManager.GetActiveScene().name end)
+        .. ", screen " .. read(function() return UnityEngine.Screen.width .. "x" .. UnityEngine.Screen.height end))
+    log("on screen: " .. describe(root))
+    local count = tonumber(read(function() return root.numChildren end)) or 0
+    for i = 0, math.min(count, 25) - 1 do log("  " .. describe(root:GetChildAt(i))) end
+    local login = UIWindManage.GetWind("WndLoginMain")
+    if login then
+        log("login pane: " .. describe(login.contentPane))
+        for _, part in ipairs({ "bgImg", "Image_Icon1", "comLoginText", "btnLogin", "txtVersion" }) do
+            log("  " .. part .. ": " .. describe(login[part])
+                .. " texture=" .. read(function() return login[part].texture end))
+        end
+    end
+end
+
+-- which windows are up, so a snapshot is only written when that changes
+local function windows(root)
+    return read(function()
+        local names = {}
+        for i = 0, root.numChildren - 1 do
+            local child = root:GetChildAt(i)
+            names[#names + 1] = tostring(child.name) .. (child.visible and "+" or "-")
+        end
+        return table.concat(names, " ")
+    end)
+end
+
+local start, nextLook, last, taken = os.time(), 0, nil, 0
+UpdateBeat:Add(function()
+    local now = os.time()
+    if now < nextLook or taken >= 40 then return end
+    nextLook = now + 3
+    local good, root = pcall(function() return FairyGUI.GRoot.inst end)
+    if not good then return end
+    local current = windows(root)
+    if current == last then return end
+    last, taken = current, taken + 1
+    log("---- screen after " .. (now - start) .. " s")
+    try("snapshot", snapshot, root)
+end)

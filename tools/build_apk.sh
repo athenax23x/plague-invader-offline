@@ -15,7 +15,7 @@ java -Xmx2g -cp "$work/jars/*" org.jf.baksmali.Main d "$t/orig/classes.dex" -o "
 python3 -I "$here/tools/hook_app.py" "$t/smali/com/base/GameApplication.smali"
 java -Xmx2g -cp "$work/jars/*" org.jf.smali.Main a "$t/smali" -a 21 -o "$t/base/classes.dex"
 android=$(ls "$work"/build/m2/android-4*.jar); dx=$(ls "$work"/build/m2/dalvik-dx*.jar)
-javac -nowarn --release 8 -classpath "$android" -d "$t/cls" "$here/android/offline/ModInstaller.java"
+javac -nowarn --release 8 -classpath "$android" -d "$t/cls" "$here"/android/offline/*.java
 java -cp "$dx" com.android.dx.command.Main --dex --min-sdk-version=21 --output="$t/base/classes3.dex" "$t/cls"
 
 echo "== assets"

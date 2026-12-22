@@ -189,6 +189,8 @@ ServerModel.ReConnectTime = 1000000000
 HandlerMessage.ShowTimeOutTips = function() end
 
 Server.Init()
+local diag, why = pcall(require, "Offline/Diag")
+if not diag then OfflineLog("no diagnostics: " .. tostring(why)) end
 OfflineLog("offline mod ready")
 
 return true

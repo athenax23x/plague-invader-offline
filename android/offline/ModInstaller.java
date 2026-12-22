@@ -1,5 +1,6 @@
 package offline;
 
+import android.app.Application;
 import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Context;
@@ -9,6 +10,7 @@ import android.os.Build;
 import android.util.Log;
 
 import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
@@ -30,9 +32,11 @@ public final class ModInstaller {
             if (!context.getPackageName().equals(processName())) return;
             File files = context.getExternalFilesDir(null);
             if (files == null) files = context.getFilesDir();
+            File modLog = new File(files, "offline_log.txt");
+            LogButton.attach((Application) context.getApplicationContext(), modLog);
             int count = copyScripts(context, new File(files, TARGET));
             Log.i(TAG, "installed " + count + " scripts in " + files);
-            startLog(context, new File(files, "offline_log.txt"));
+            startLog(context, modLog);
         } catch (Throwable e) {
             Log.e(TAG, "install failed", e);
         }
@@ -99,12 +103,15 @@ public final class ModInstaller {
                 while (true) {
                     try {
                         writeLog(context, prefs, slot, modLog);
-                        Thread.sleep(wait);
-                        if (wait < 60000) wait += 5000;
                     } catch (Throwable e) {
                         Log.e(TAG, "log failed", e);
+                    }
+                    try {
+                        Thread.sleep(wait);
+                    } catch (InterruptedException e) {
                         return;
                     }
+                    if (wait < 60000) wait += 5000;
                 }
             }
         };
@@ -114,6 +121,8 @@ public final class ModInstaller {
 
     private static void writeLog(Context context, SharedPreferences prefs, int slot, File modLog)
             throws IOException {
+        // everything is collected first, so the file is open only for a moment
+        byte[] text = collect(modLog);
         ContentResolver resolver = context.getContentResolver();
         String key = "log" + slot;
         String saved = prefs.getString(key, null);
@@ -136,25 +145,54 @@ public final class ModInstaller {
             out = resolver.openOutputStream(uri, "wt");
         }
         try {
-            out.write(("==== " + new java.util.Date() + " " + Build.MODEL + " Android "
-                    + Build.VERSION.RELEASE + "\n==== offline_log.txt\n").getBytes("UTF-8"));
-            if (modLog.exists()) {
-                InputStream in = new FileInputStream(modLog);
-                try {
-                    copy(in, out);
-                } finally {
-                    in.close();
-                }
-            } else {
-                out.write("(belum ada: script mod belum jalan)\n".getBytes("UTF-8"));
-            }
-            out.write("\n==== logcat\n".getBytes("UTF-8"));
-            java.lang.Process logcat = Runtime.getRuntime().exec(new String[] {
-                    "logcat", "-d", "-v", "time", "-t", "4000"});
-            copy(logcat.getInputStream(), out);
-            logcat.destroy();
+            out.write(text);
+            out.flush();
         } finally {
             out.close();
         }
+    }
+
+    static byte[] collect(File modLog) throws IOException {
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(("==== " + new java.util.Date() + " " + Build.MODEL + " Android "
+                + Build.VERSION.RELEASE + "\n==== offline_log.txt\n").getBytes("UTF-8"));
+        if (modLog.exists()) {
+            InputStream in = new FileInputStream(modLog);
+            try {
+                copy(in, out);
+            } finally {
+                in.close();
+            }
+        } else {
+            out.write("(belum ada: script mod belum jalan)\n".getBytes("UTF-8"));
+        }
+        out.write("\n==== logcat\n".getBytes("UTF-8"));
+        out.write(logcat());
+        return out.toByteArray();
+    }
+
+    /** Reads this app's own logcat, but never waits longer than three seconds for it. */
+    private static byte[] logcat() {
+        final ByteArrayOutputStream text = new ByteArrayOutputStream();
+        try {
+            final java.lang.Process process = new ProcessBuilder("logcat", "-d", "-v", "time", "-t", "3000")
+                    .redirectErrorStream(true).start();
+            Thread reader = new Thread("offline-logcat") {
+                @Override public void run() {
+                    try {
+                        copy(process.getInputStream(), text);
+                    } catch (IOException stopped) {
+                        // the process was ended below
+                    }
+                }
+            };
+            reader.setDaemon(true);
+            reader.start();
+            reader.join(3000);
+            process.destroy();
+        } catch (Exception e) {
+            return ("logcat: " + e).getBytes();
+        }
+        return text.toByteArray();
     }
 }
