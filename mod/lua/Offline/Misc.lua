@@ -1,3 +1,259 @@
--- Smaller features.
+-- Smaller features: hero lock and reset, names, gold exchange, hero bonds, hero book, collection.
 return function(api)
+    local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
+
+    local function fail(name, msg) send(name, 0, { msg = msg or "tidak bisa" }) end
+
+    local function state()
+        local S = api.save()
+        if not S.misc then S.misc = { exchange = {}, best = {}, fetter = {}, book = {}, treasure = {} } end
+        return S.misc
+    end
+
+    local function each(name, fn)
+        local data = ConfigMgr.Get(ConfigData[name])
+        for i = 1, data:GetCount() do fn(data:GetByIndex(i)) end
+    end
+
+    ---------------------------------------------------------------- heroes
+    function H.ProtoID_HeroLock(p)
+        local h = api.save().heroes[tonumber(p.heroId)]
+        if not h then return fail("ProtoID_HeroLock") end
+        h.lock = (h.lock or 0) == 1 and 0 or 1
+        api.markDirty()
+        ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = { api.heroRecord(h) } })
+        ok("ProtoID_HeroLock", { lockState = h.lock })
+    end
+
+    function H.ProtoID_HeroRebirth(p)
+        local h = api.save().heroes[tonumber(p.heroId)]
+        if not h then return fail("ProtoID_HeroRebirth") end
+        h.lv = 1
+        api.markDirty()
+        ok("ProtoID_HeroRebirth", { roleHero = api.heroRecord(h), rewardList = {}, changeRuneList = {},
+            unfixEquipList = {}, changeToyList = {} })
+    end
+
+    function H.ProtoID_HeroComboList() ok("ProtoID_HeroComboList", { heroComboList = {} }) end
+    function H.ProtoID_AutoHeroBreak() ok("ProtoID_AutoHeroBreak", {}) end
+
+    ---------------------------------------------------------------- commander
+    local FIRST = { "Iron", "Silent", "Crimson", "Lucky", "Frost", "Shadow", "Brave", "Storm", "Rusty", "Golden" }
+    local LAST = { "Wolf", "Ranger", "Falcon", "Hunter", "Captain", "Tiger", "Raven", "Titan", "Fox", "Scout" }
+    function H.ProtoID_RandomName()
+        ok("ProtoID_RandomName", { name = FIRST[math.random(#FIRST)] .. LAST[math.random(#LAST)] .. math.random(10, 99) })
+    end
+
+    function H.ProtoID_ChangeName(p)
+        local name = tostring(p.name or "")
+        if name == "" then return fail("ProtoID_ChangeName") end
+        api.save().roleName = name
+        api.markDirty()
+        api.event("rename")
+        DataMgr.Get(RoleData):RoleEntity().raw.name = name
+        ok("ProtoID_ChangeName", {})
+    end
+
+    ---------------------------------------------------------------- gold exchange
+    local function exchangeRecord()
+        local e = state().exchange
+        local today = os.date("%Y%m%d")
+        if e.day ~= today then
+            e.day, e.used = today, { 0, 0, 0 }
+            api.markDirty()
+        end
+        return { id = api.ROLE_ID, exchange1Num = e.used[1], exchange2Num = e.used[2], exchange3Num = e.used[3] }
+    end
+
+    function H.ProtoID_MoneyExchangeInfo() ok("ProtoID_MoneyExchangeInfo", { roleMoneyExchange = exchangeRecord() }) end
+
+    function H.ProtoID_MoneyExchange(p)
+        local kind = tonumber(p.exchangeType)
+        exchangeRecord()
+        local row, used = cfg("BaseMoneyExchange", api.save().roleLevel), state().exchange.used
+        if not row or not used[kind] or used[kind] >= row["frequency" .. kind] then
+            return fail("ProtoID_MoneyExchange", "sudah habis hari ini")
+        end
+        used[kind] = used[kind] + 1
+        api.markDirty()
+        api.event("exchange")
+        ok("ProtoID_MoneyExchange", { roleMoneyExchange = exchangeRecord(), money = row["money" .. kind], isHit = false })
+    end
+
+    ---------------------------------------------------------------- hero bonds
+    -- a bond scores the best star ever reached by each of its heroes
+    local function noteStars()
+        local best, grown = state().best, false
+        for _, h in pairs(api.save().heroes) do
+            if h.star > (best[h.baseId] or -1) then best[h.baseId], grown = h.star, true end
+        end
+        if grown then api.markDirty() end
+        return grown
+    end
+
+    local function fetterRecord(row)
+        local own, info, score = state().fetter[row.id] or {}, {}, 0
+        for text in tostring(row.heroId):gmatch("%d+") do
+            local star = state().best[tonumber(text)]
+            if star then
+                info[#info + 1] = text .. ":" .. star
+                local points = cfg("BaseStarScore", tonumber(text) * 100 + star)
+                score = score + (points and tonumber(points.integral) or 0)
+            end
+        end
+        return { id = row.id, roleId = api.ROLE_ID, heroInfo = table.concat(info, ","), integer = score,
+            skillLv = own.skillLv or 0, unlockGift = own.gift or 0 }, #info
+    end
+
+    local function fetterList()
+        local list = {}
+        noteStars()
+        each("BaseFetter", function(row)
+            local r, known = fetterRecord(row)
+            if known > 0 then list[#list + 1] = r end
+        end)
+        return list
+    end
+
+    function H.ProtoID_RoleFetterInfo() ok("ProtoID_RoleFetterInfo", { fetterList = fetterList() }) end
+
+    local function ownFetter(id)
+        state().fetter[id] = state().fetter[id] or {}
+        return state().fetter[id]
+    end
+
+    function H.ProtoID_GetFetterUnlockGift(p)
+        local row = cfg("BaseFetter", tonumber(p.id))
+        if not row or (ownFetter(row.id).gift or 0) > 0 then return fail("ProtoID_GetFetterUnlockGift") end
+        ownFetter(row.id).gift = 1
+        local rewards = api.giftRewards(row.giftid)
+        api.grant(rewards)
+        api.markDirty()
+        ok("ProtoID_GetFetterUnlockGift", { rewardList = rewards, roleFetter = (fetterRecord(row)) })
+    end
+
+    function H.ProtoID_UpFetterSkillLv(p)
+        local row = cfg("BaseFetter", tonumber(p.id))
+        local own = row and ownFetter(row.id)
+        local skill = row and cfg("BaseFetterSkill", row.id * 100 + (own.skillLv or 0) + 1)
+        if not skill or fetterRecord(row).integer < skill.unlockIntegral then
+            return fail("ProtoID_UpFetterSkillLv", "poin ikatan kurang")
+        end
+        own.skillLv = (own.skillLv or 0) + 1
+        api.markDirty()
+        ok("ProtoID_UpFetterSkillLv", { roleFetter = (fetterRecord(row)) })
+    end
+
+    api.onRequest[#api.onRequest + 1] = function(name)
+        if name ~= "ProtoID_RoleFetterInfo" and noteStars() then H.ProtoID_RoleFetterInfo() end
+    end
+
+    ---------------------------------------------------------------- hero book
+    function H.ProtoID_HadHeroBookGift()
+        local list = {}
+        for key in pairs(state().book) do
+            local kind, id = key:match("(%d+)_(%d+)")
+            list[#list + 1] = { type = tonumber(kind), baseId = tonumber(id) }
+        end
+        ok("ProtoID_HadHeroBookGift", { list = list })
+    end
+
+    function H.ProtoID_GetHeroRollbackGift(p)
+        local kind, id = tonumber(p.type), tonumber(p.baseId)
+        local key = kind .. "_" .. id
+        if state().book[key] then return fail("ProtoID_GetHeroRollbackGift") end
+        state().book[key] = true
+        api.save().bookStar = (api.save().bookStar or 0) + 1
+        api.markDirty()
+        ok("ProtoID_GetHeroRollbackGift", { roleIllustratedDiamond = { type = kind, baseId = id },
+            rewards = { { a = MONEY_TYPE.Diamond, b = 50 } } })
+    end
+
+    ---------------------------------------------------------------- collection
+    local function treasureRecord(id) return { id = id, star = state().treasure[id], roleId = api.ROLE_ID } end
+
+    local function treasureList()
+        local list = {}
+        for id in pairs(state().treasure) do list[#list + 1] = treasureRecord(id) end
+        return list
+    end
+
+    function H.ProtoID_SecretTreasureList()
+        ok("ProtoID_SecretTreasureList", { roleSecretTreasureList = treasureList() })
+    end
+
+    local byItem
+    api.grantByType[ITEM_TYPE.SecretTreasure] = function(item, count)
+        if not byItem then
+            byItem = {}
+            each("BaseSecretTreasure", function(row) byItem[row.treasureItem] = row.id end)
+        end
+        local id = byItem[item.id]
+        if id and not state().treasure[id] then
+            state().treasure[id] = 1
+            count = count - 1
+            H.ProtoID_SecretTreasureList()
+            ok("ProtoID_ActiveSecretTreasure", { roleSecretTreasure = treasureRecord(id) })
+        end
+        api.addItem(item.id, count)
+        api.markDirty()
+    end
+
+    function H.ProtoID_UpgradeSecretTreasure(p)
+        local id = tonumber(p.id)
+        local star = state().treasure[id]
+        local row = star and cfg("BaseSecretTreasureStar", id * 100 + star)
+        if not row or not cfg("BaseSecretTreasureStar", id * 100 + star + 1) then
+            return fail("ProtoID_UpgradeSecretTreasure", "sudah maksimal")
+        end
+        if not api.pay(row.upLvItemId, row.upLvItemCnt) then
+            return fail("ProtoID_UpgradeSecretTreasure", "bahan kurang")
+        end
+        state().treasure[id] = star + 1
+        api.markDirty()
+        H.ProtoID_SecretTreasureList()
+        ok("ProtoID_UpgradeSecretTreasure", { roleSecretTreasure = treasureRecord(id) })
+    end
+
+    function H.ProtoID_SecretTreasureRedDot(p)
+        ok("ProtoID_SecretTreasureRedDot", { roleSecretTreasure = treasureRecord(tonumber(p.id)),
+            roleSecretTreasureList = treasureList() })
+    end
+
+    function H.ProtoID_TransformSecretTreasure(p)
+        local count = tonumber(p.count) or 0
+        if count < 1 or not api.pay(tostring(p.treasureItem), tostring(count)) then
+            return fail("ProtoID_TransformSecretTreasure", "bahan kurang")
+        end
+        api.addItem(tonumber(p.universalItemId), count)
+        ok("ProtoID_TransformSecretTreasure", {})
+    end
+
+    api.statSources[#api.statSources + 1] = function(h, total)
+        local base = cfg("BaseHero", h.baseId)
+        for id, star in pairs(state().treasure) do
+            local row = cfg("BaseSecretTreasureStar", id * 100 + star)
+            if row then
+                api.addAttr(total, row.attr)
+                for camp in tostring(row.camp):gmatch("%d+") do
+                    if base and tonumber(camp) == base.camp then api.addAttr(total, row.campAttr) end
+                end
+            end
+        end
+        each("BaseFetter", function(row)
+            local score, known = fetterRecord(row)
+            if known == 0 then return end
+            local best
+            local needs, attrs = api.split(row.integral), api.split(row.attrId)
+            for i, need in ipairs(needs) do if score.integer >= need then best = attrs[i] end end
+            api.addAttr(total, best)
+        end)
+    end
+
+    ---------------------------------------------------------------- answers that are simply empty
+    function H.ProtoID_RoleHeroLineupShow()
+        ok("ProtoID_RoleHeroLineupShow", { roleHeroLineupShow = { giftListStr = "" } })
+    end
+    function H.ProtoID_GetRoleTimesLimit() ok("ProtoID_GetRoleTimesLimit",
+        { roleTimesLimit = { heroRollBackTimes = 0, heroHighRollBackTimes = 0, drawRedPacketTimes = 999 } }) end
 end

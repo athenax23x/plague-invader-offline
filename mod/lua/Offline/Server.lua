@@ -71,6 +71,15 @@ for _, t in ipairs({ 20, 51, 60, 61, 62, 63, 64, 65, 72, 73, 77, 80, 98, 100, 10
     56, 76, 125, 135, 139, 140, 141, 142, 147, 166, 174, 176, 177 }) do  -- money / SDK
     LOCKED[t * 100] = true
 end
+
+-- modes this server does not play yet: closed with their own message instead of breaking
+local PENDING = {}
+for _, t in ipairs({ 24, 26,            -- polar march, arena
+    30, 89, 90, 122, 160,               -- city events, hero stories, hero campaign, expedition and its shop
+    105, 107, 108, 178, 180, 185,       -- artifacts, pets, wish recruit, hero return, titan core
+    86, 87, 99, 78, 118, 119, 124, 130, 131, 138, 151, 153, 155 }) do   -- wheels and mini games
+    LOCKED[t * 100], PENDING[t * 100] = true, true
+end
 Server.LOCKED = LOCKED
 
 -- Same rules as ConditionModel.CheckIsOpen, evaluated from the save.
@@ -135,7 +144,35 @@ local function addHero(baseId, star, lv)
     return h
 end
 
-local gearBonus, heroLevel
+-- adds a BaseAttr row to a running total; R columns are percent times 100
+local function addAttr(total, attrId, times)
+    local a = (tonumber(attrId) or 0) > 0 and cfg("BaseAttr", tonumber(attrId))
+    if not a then return end
+    for _, key in ipairs({ "hp", "atk", "def" }) do
+        local flat = (tonumber(a[key]) or 0) + (tonumber(a[key .. "1"]) or 0) + (tonumber(a[key .. "2"]) or 0)
+        local percent = (tonumber(a[key .. "R"]) or 0) + (tonumber(a[key .. "R1"]) or 0)
+        total[key] = (total[key] or 0) + flat * (times or 1)
+        total[key .. "R"] = (total[key .. "R"] or 0) + percent * (times or 1)
+    end
+end
+
+-- functions(hero, total) that add what gear and account progress give to a hero
+local statSources = {}
+local function addStats(h, r)
+    local total = {}
+    for _, fn in ipairs(statSources) do
+        local good, err = pcall(fn, h, total, r)
+        if not good then olog("hero stats: " .. tostring(err)) end
+    end
+    for _, key in ipairs({ "hp", "atk", "def" }) do
+        local before = tonumber(r[key]) or 0
+        r[key] = math.floor((before + (total[key] or 0)) * (1 + (total[key .. "R"] or 0) / 10000))
+        local weight = key == "hp" and 0.2 or key == "atk" and 3 or 2
+        r.power = math.floor((tonumber(r.power) or 0) + (r[key] - before) * weight)
+    end
+end
+
+local heroLevel
 local function heroRecord(h)
     local e = HeroEntity.New()
     -- CreatMaxById formats big stats as text ("12K"); the record needs plain numbers.
@@ -159,7 +196,7 @@ local function heroRecord(h)
     r.key = ROLE_ID
     r.lock = h.lock or 0
     r.resonateLv = ownLv
-    if gearBonus then gearBonus(h, r) end
+    addStats(h, r)
     return r
 end
 
@@ -270,6 +307,37 @@ local function grant(rewards)
     local items = {}
     for itemId in pairs(changed) do items[#items + 1] = itemRecord(itemId, S.items[itemId]) end
     if #items > 0 then ok("ProtoID_PushItemInfo", { type = 3, roleItems = items }) end
+end
+
+local function pushItems(ids)
+    local items = {}
+    for _, id in ipairs(ids) do items[#items + 1] = itemRecord(id, S.items[id] or 0) end
+    if #items > 0 then ok("ProtoID_PushItemInfo", { type = 3, roleItems = items }) end
+end
+
+local function addItem(id, count)
+    if not id or count <= 0 or isCurrency(id) then return end
+    S.items[id] = (S.items[id] or 0) + count
+    markDirty()
+    pushItems({ id })
+end
+
+-- takes every "id#id" / "count#count" pair, or nothing when one of them is short
+local function pay(idText, countText)
+    local ids, counts = split(idText), split(countText)
+    for i, id in ipairs(ids) do
+        if id > 0 and not isCurrency(id) and (S.items[id] or 0) < (counts[i] or 0) then return false end
+    end
+    local used = {}
+    for i, id in ipairs(ids) do
+        if id > 0 and not isCurrency(id) and (counts[i] or 0) > 0 then
+            S.items[id] = S.items[id] - counts[i]
+            used[#used + 1] = id
+        end
+    end
+    markDirty()
+    pushItems(used)
+    return true
 end
 
 local function giftRewards(giftId)
@@ -649,6 +717,10 @@ function H.ProtoID_HeroStarUp(p)
     for _, id in ipairs(split(p.useHeroIdList)) do
         if id ~= 0 and id ~= h.id then used[#used + 1] = id end
     end
+    -- stand-in items arrive as record ids, one entry per piece
+    for _, id in ipairs(split(p.useItemList)) do
+        if id > 10000000 then pay(id - 10000000, 1) end
+    end
     removeHeroes(used)
     h.star = h.star + 1
     markDirty()
@@ -682,16 +754,17 @@ end
 
 ---------------------------------------------------------------- feature modules
 local api = {
-    grantByType = grantByType,
+    grantByType = grantByType, addAttr = addAttr, statSources = statSources,
     battles = battles,
     H = H, ok = ok, send = send, cfg = cfg, markDirty = markDirty, olog = olog, split = split, copy = copy,
-    grant = grant, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
+    grant = grant, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
     heroRecord = heroRecord, addHero = addHero, pushOpen = pushOpen, roleRecord = roleRecord,
     BIG = BIG, ROLE_ID = ROLE_ID, VIP = VIP, onEnterGame = {},
     event = event, onEvent = onEvent, onRequest = onRequest, locked = LOCKED, grantRewards = grant,
     save = function() return S end,
 }
 Server.Api = api
+Server.PENDING = PENDING
 battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
@@ -700,7 +773,7 @@ for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Off
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end
-gearBonus, heroLevel = api.gearBonus, api.heroLevel
+heroLevel = api.heroLevel
 
 ---------------------------------------------------------------- plumbing
 local function newSave()

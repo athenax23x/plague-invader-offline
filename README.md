@@ -18,19 +18,22 @@ Tanpa file ini APK tidak bisa dibangun dan simulator tidak bisa jalan:
 
 | Folder | Isi |
 |---|---|
-| `mod/lua/Offline/` | `Boot` (pintu masuk), `Server` (server palsu), `Save`, lalu per fitur: `Battle`, `Carrier` (mecha), `Gear` (equip, rune, mainan), `Progress` (resonansi, inti energi, elemen, potensi), `Tasks`, `Shop`, `Welfare` (email, sign-in), `Tower`, `Misc` |
+| `mod/lua/Offline/` | `Boot` (pintu masuk), `Server` (server palsu), `Save`, lalu per fitur: `Battle`, `Carrier` (mecha), `Gear` (equip, rune, mainan), `Progress` (resonansi, inti energi, elemen, potensi), `Tasks`, `Shop`, `Welfare` (email, sign-in), `Tower`, `Misc` (fitur kecil) |
 | `test/` | simulator: menjalankan script asli game dengan LuaJIT, UI dan engine dipalsukan |
 | `tools/` | bongkar arsip game, baca tabel config, analisis APK |
 
 ## Status
 
 Sudah jalan **di simulator**: game baru, gacha, diamond dan koin unlimited, battle boss stage, tower,
-tugas (utama, harian, pencapaian), toko, AFK, email, sign-in, mecha, equip, rune, mainan,
-resonansi, inti energi, elemen, potensi,
-fitur online dikunci dengan pesan.
+tugas (utama, harian, pencapaian), toko, AFK, email, sign-in, mecha, equip, rune, mainan, naik bintang,
+resonansi, inti energi, elemen, potensi, koleksi, ikatan hero, buku hero, tukar gold, ganti nama, kunci hero.
 
-Belum: artefak, koleksi, beberapa layar naik bintang, city event,
-ekspedisi, arena, tes ulang semua menu, dan **pembuatan APK**.
+Dikunci dengan pesan "belum tersedia" (daftar `PENDING` di `Server.lua`): event kota, ekspedisi, hero campaign,
+cerita hero, polar march, arena, artefak, pet, wish recruit, titan core, roda undian dan mini game.
+
+Dikunci karena butuh pemain lain atau uang asli: guild, chat, teman, lintas server, ranking, top-up.
+
+Sisa error `crawl_all` (16) muncul saat tombol ditekan dengan data palsu simulator; belum dipastikan satu per satu.
 
 Belum pernah dicoba di HP sama sekali.
 
@@ -49,7 +52,7 @@ python3 -I tools/add_hook.py work mod/lua
 cd test && luajit battle.lua
 ```
 
-Tes lain: `gear`, `progress`, `tasks`, `shop`, `mail`, `tower`, `hero_screen`, dan `crawl_all` (buka semua menu,
+Tes lain: `gear`, `progress`, `misc`, `starup`, `tasks`, `shop`, `mail`, `tower`, `hero_screen`, dan `crawl_all` (buka semua menu,
 `luajit crawl_all.lua 2000 0`).
 
 ## Rencana APK

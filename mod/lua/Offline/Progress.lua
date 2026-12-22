@@ -22,11 +22,7 @@ return function(api)
         end
     end
 
-    local function addAttr(total, attrId)
-        local a = tonumber(attrId) and tonumber(attrId) > 0 and cfg("BaseAttr", tonumber(attrId))
-        if not a then return end
-        for _, key in ipairs({ "hp", "atk", "def" }) do total[key] = (total[key] or 0) + (tonumber(a[key]) or 0) end
-    end
+    local addAttr = api.addAttr
 
     ---------------------------------------------------------------- resonance
     -- slotted heroes borrow the level of the sixth strongest hero outside the slots
@@ -290,10 +286,7 @@ return function(api)
     end
 
     ---------------------------------------------------------------- hero stats
-    local gearBonus = api.gearBonus
-    function api.gearBonus(h, r)
-        if gearBonus then gearBonus(h, r) end
-        local total = {}
+    api.statSources[#api.statSources + 1] = function(h, total)
         local core = state().core
         for lv = 1, core.lv do
             for position = 1, (lv < core.lv and 5 or #core.active) do
@@ -305,8 +298,9 @@ return function(api)
             end
         end
         for _, p in ipairs(potentialRows(h)) do addAttr(total, p.row.attr) end
-        for _, key in ipairs({ "hp", "atk", "def" }) do r[key] = (tonumber(r[key]) or 0) + (total[key] or 0) end
-        r.power = math.floor((tonumber(r.power) or 0)
-            + (total.atk or 0) * 3 + (total.def or 0) * 2 + (total.hp or 0) / 5)
+        local base = cfg("BaseHero", h.baseId)
+        local l = base and state().league[base.camp]
+        local row = l and cfg("BaseLeagueUp", base.camp * 10000 + l.lv)
+        if row then addAttr(total, row.attrId) end
     end
 end

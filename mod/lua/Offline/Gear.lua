@@ -24,13 +24,7 @@ return function(api)
     end
 
     ---------------------------------------------------------------- attributes
-    local function addAttr(total, attrId, times)
-        local a = attrId and tonumber(attrId) and tonumber(attrId) > 0 and cfg("BaseAttr", tonumber(attrId))
-        if not a then return end
-        for _, key in ipairs({ "hp", "atk", "def", "hpR", "atkR", "defR", "hpR1", "atkR1", "defR1" }) do
-            total[key] = (total[key] or 0) + (tonumber(a[key]) or 0) * (times or 1)
-        end
-    end
+    local addAttr = api.addAttr
 
     local function refineRow(g, star) return cfg("BaseEquipStar", g.equipId * 100 + star + 1) end
 
@@ -92,8 +86,7 @@ return function(api)
     end
 
     ---------------------------------------------------------------- hero stats
-    function api.gearBonus(h, r)
-        local total = {}
+    api.statSources[#api.statSources + 1] = function(h, total, r)
         local function add(a) for k, v in pairs(a) do total[k] = (total[k] or 0) + v end end
         for pos = 1, 6 do r["equip" .. pos] = 0 end
         for kind in pairs(KINDS) do
@@ -108,12 +101,6 @@ return function(api)
         for _, g in pairs(G().toy) do
             if g.heroId == h.id then add(gearAttr("toy", g)) end
         end
-        for _, key in ipairs({ "hp", "atk", "def" }) do
-            local percent = (total[key .. "R"] or 0) + (total[key .. "R1"] or 0)
-            r[key] = math.floor(((tonumber(r[key]) or 0) + (total[key] or 0)) * (1 + percent / 10000))
-        end
-        r.power = math.floor((tonumber(r.power) or 0)
-            + (total.atk or 0) * 3 + (total.def or 0) * 2 + (total.hp or 0) / 5)
     end
 
     ---------------------------------------------------------------- receiving

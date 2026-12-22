@@ -143,7 +143,8 @@ HandlerLogin.GetFission = function() end
 local checkOpen = RoleSystemOpenModel.CheckSystemOpen
 RoleSystemOpenModel.CheckSystemOpen = function(systemId, showTips, ...)
     if Server.LOCKED[systemId] then
-        local text = "Fitur ini butuh server online, tidak tersedia di mode offline"
+        local text = Server.PENDING[systemId] and "Mode ini belum tersedia di versi offline"
+            or "Fitur ini butuh server online, tidak tersedia di mode offline"
         if showTips then GlobalFunc.ShowTipWin(text) end
         return false, text, {}
     end
@@ -161,12 +162,15 @@ for name in string.gmatch([[ChatMain ChatPlayerInfo WndChatOption WndChatFace Wn
     WndChampionBattleMain WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do
     ONLINE_ONLY[name] = true
 end
+local PENDING_WINDOWS = { WndCityEventMain = true, WndCityWeeklyMain = true }
+for name in pairs(PENDING_WINDOWS) do ONLINE_ONLY[name] = true end
 local quietUntil = os.time() + 15     -- automatic popups right after login stay silent
 local function blocked(windName)
     if not ONLINE_ONLY[windName] then return false end
     OfflineLog("blocked online window " .. windName)
     if os.time() > quietUntil then
-        GlobalFunc.ShowTipWin("Fitur ini butuh server online, tidak tersedia di mode offline")
+        GlobalFunc.ShowTipWin(PENDING_WINDOWS[windName] and "Mode ini belum tersedia di versi offline"
+            or "Fitur ini butuh server online, tidak tersedia di mode offline")
     end
     return true
 end
