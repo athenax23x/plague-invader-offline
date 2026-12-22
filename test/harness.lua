@@ -66,12 +66,28 @@ addTree(SP .. "/cfg/assets/code/luaframework/lua")
 local function loader(name)
     local key = name:lower():gsub("%.lua$", ""):gsub("%.", "/")
     local path = index[key]
-    if key:find("basei18n/basei18n") then path = index["configs/luatxt/basei18n"] end
+    -- the texts are split over several files: BaseI18n_en, BaseI18n_1_en and so on
+    local part = key:match("basei18n/basei18n_?(%d*)")
+    if part then path = index["configs/luatxt/basei18n" .. (part ~= "" and "_" .. part or "")] end
     if not path then return "\n\tharness: no file for " .. name end
     local f = io.open(path, "rb")
     local src = f:read("*a")
     f:close()
     if src:sub(1, 3) == "\239\187\191" then src = src:sub(4) end
+    -- Only the key, Chinese and English are kept, like the game's own file for one language: a few of the other
+    -- languages have quotes that do not load.
+    if part then
+        src = src:gsub('(\n%s*{)("[^\n]*)', function(head, row)
+            local at = 0
+            for _ = 1, 3 do
+                at = row:find('"', at + 1, true) + 1
+                while row:sub(at, at) ~= '"' do
+                    at = row:find('["\\]', row:sub(at, at) == "\\" and at + 2 or at + 1)
+                end
+            end
+            return head .. row:sub(1, at) .. "},"
+        end)
+    end
     local chunk, err = loadstring(src, "@" .. (path:sub(1, #SP) == SP and path:sub(#SP + 2) or path:sub(#REPO + 2)))
     if not chunk then error(err) end
     return chunk
