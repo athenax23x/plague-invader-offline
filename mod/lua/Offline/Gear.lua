@@ -143,15 +143,20 @@ return function(api)
 
     local function fail(name, msg) send(name, 0, { msg = msg or "tidak bisa" }) end
 
-    local function changed(kind, ids, heroes)
-        api.markDirty()
-        push(kind, 3, listOf(kind, ids))
+    -- heroes are sent before the reply: the client compares old and new power when it arrives
+    local function pushHeroes(heroes)
         local list = {}
         for heroId in pairs(heroes) do
             local h = api.save().heroes[heroId]
             if h then list[#list + 1] = api.heroRecord(h) end
         end
         if #list > 0 then ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = list }) end
+    end
+
+    local function changed(kind, ids, heroes)
+        api.markDirty()
+        pushHeroes(heroes)
+        push(kind, 3, listOf(kind, ids))
     end
 
     ---------------------------------------------------------------- wearing
@@ -215,8 +220,8 @@ return function(api)
         end
 
         H[prefix .. "DressOneKey"] = function(p)
-            local ids, heroes = {}, {}
             local heroId = tonumber(p.heroId)
+            local ids, heroes = {}, { [heroId] = true }
             for slot = info.first, info.last do
                 local g = bestFree(kind, slot, heroId)
                 if g and g.heroId ~= heroId then wear(kind, g.id, heroId, ids, heroes) end
@@ -226,8 +231,8 @@ return function(api)
         end
 
         H[prefix .. "DressOneKeyNew"] = function(p)
-            local ids, heroes = {}, {}
             local heroId = tonumber(p.heroId)
+            local ids, heroes = {}, { [heroId] = true }
             for id in tostring(p.runeIds or ""):gmatch("%d+") do wear(kind, tonumber(id), heroId, ids, heroes) end
             changed(kind, ids, heroes)
             ok(prefix .. "DressOneKeyNew", { heroId = heroId })
@@ -255,8 +260,10 @@ return function(api)
             if whole or g.starExp >= need then g.star, g.starExp = (g.star or 0) + 1, 0 end
             local heroes = {}
             if g.heroId ~= 0 then heroes[g.heroId] = true end
+            api.markDirty()
+            pushHeroes(heroes)
             ok(name, { [info.name == "Rune" and "roleRune" or "roleEquip"] = record(kind, g) })
-            changed(kind, { g.id }, heroes)
+            push(kind, 3, { record(kind, g) })
         end
         H[prefix .. "Refine"] = function(p) refine(prefix .. "Refine", p, false) end
         H[prefix .. "RefineNext"] = function(p) refine(prefix .. "RefineNext", p, true) end

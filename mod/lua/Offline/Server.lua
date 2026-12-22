@@ -135,13 +135,15 @@ local function addHero(baseId, star, lv)
     return h
 end
 
-local gearBonus
+local gearBonus, heroLevel
 local function heroRecord(h)
     local e = HeroEntity.New()
     -- CreatMaxById formats big stats as text ("12K"); the record needs plain numbers.
     local convert = StringUtils.ConvertNum
     StringUtils.ConvertNum = function(n) return math.floor(tonumber(n) or 0) end
-    local built, err = pcall(e.CreatMaxById, e, h.baseId, { star = h.star, lv = h.lv, onlyId = h.id })
+    local lv, ownLv = h.lv, 0
+    if heroLevel then lv, ownLv = heroLevel(h) end
+    local built, err = pcall(e.CreatMaxById, e, h.baseId, { star = h.star, lv = lv, onlyId = h.id })
     StringUtils.ConvertNum = convert
     if not built then
         olog("hero build error " .. tostring(err))
@@ -156,6 +158,7 @@ local function heroRecord(h)
     r.ownerId = ROLE_ID
     r.key = ROLE_ID
     r.lock = h.lock or 0
+    r.resonateLv = ownLv
     if gearBonus then gearBonus(h, r) end
     return r
 end
@@ -693,11 +696,11 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Tower", "Offline/Misc" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end
-gearBonus = api.gearBonus
+gearBonus, heroLevel = api.gearBonus, api.heroLevel
 
 ---------------------------------------------------------------- plumbing
 local function newSave()

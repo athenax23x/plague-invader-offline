@@ -18,7 +18,7 @@ Tanpa file ini APK tidak bisa dibangun dan simulator tidak bisa jalan:
 
 | Folder | Isi |
 |---|---|
-| `mod/lua/Offline/` | `Boot` (pintu masuk), `Server` (server palsu), `Save`, lalu per fitur: `Battle`, `Carrier` (mecha), `Gear` (equip, rune, mainan), `Tasks`, `Shop`, `Welfare` (email, sign-in), `Tower`, `Misc` |
+| `mod/lua/Offline/` | `Boot` (pintu masuk), `Server` (server palsu), `Save`, lalu per fitur: `Battle`, `Carrier` (mecha), `Gear` (equip, rune, mainan), `Progress` (resonansi, inti energi, elemen, potensi), `Tasks`, `Shop`, `Welfare` (email, sign-in), `Tower`, `Misc` |
 | `test/` | simulator: menjalankan script asli game dengan LuaJIT, UI dan engine dipalsukan |
 | `tools/` | bongkar arsip game, baca tabel config, analisis APK |
 
@@ -26,9 +26,10 @@ Tanpa file ini APK tidak bisa dibangun dan simulator tidak bisa jalan:
 
 Sudah jalan **di simulator**: game baru, gacha, diamond dan koin unlimited, battle boss stage, tower,
 tugas (utama, harian, pencapaian), toko, AFK, email, sign-in, mecha, equip, rune, mainan,
+resonansi, inti energi, elemen, potensi,
 fitur online dikunci dengan pesan.
 
-Belum: resonansi, elemen, potensi, artefak, koleksi, beberapa layar naik bintang, city event,
+Belum: artefak, koleksi, beberapa layar naik bintang, city event,
 ekspedisi, arena, tes ulang semua menu, dan **pembuatan APK**.
 
 Belum pernah dicoba di HP sama sekali.
@@ -48,7 +49,7 @@ python3 -I tools/add_hook.py work mod/lua
 cd test && luajit battle.lua
 ```
 
-Tes lain: `gear`, `tasks`, `shop`, `mail`, `tower`, `hero_screen`, dan `crawl_all` (buka semua menu,
+Tes lain: `gear`, `progress`, `tasks`, `shop`, `mail`, `tower`, `hero_screen`, dan `crawl_all` (buka semua menu,
 `luajit crawl_all.lua 2000 0`).
 
 ## Rencana APK
