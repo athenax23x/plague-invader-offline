@@ -21,7 +21,8 @@ end)
 
 -- 1. MainTask #8 (type 255, honorCore) -> ActivateCore
 step("activate core", function() HandlerCore.SendActivateCore() end)
-check("honorCore counted after ActivateCore", (S.stats.honorCore or 0) == 1, S.stats.honorCore)
+-- one press lights every node that can be paid for, and each one counts
+check("honorCore counted after ActivateCore", (S.stats.honorCore or 0) == 5, S.stats.honorCore)
 S.tasks.mainId = 8
 step("check main task 8", function() HandlerServer.SendClientCall(netEventIDs.ProtoID_UpdateMainTask) end)
 local m8 = DataMgr.Get(TaskData):GetTaskEntityMain()
