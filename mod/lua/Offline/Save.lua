@@ -44,13 +44,16 @@ local function readFile(p)
     return s
 end
 
+-- what counts as a save; anything less starts a new game
+local function usable(t) return type(t) == "table" and type(t.heroes) == "table" end
+
 local function parse(s)
     if not s or s == "" then return nil end
     local chunk = loadstring("return " .. s)
     if not chunk then return nil end
     setfenv(chunk, {})
     local ok, t = pcall(chunk)
-    if ok and type(t) == "table" and type(t.heroes) == "table" then return t end     -- anything less starts a new game
+    if ok and usable(t) then return t end
     return nil
 end
 
@@ -67,6 +70,7 @@ end
 
 -- The file named by `current` is never removed or overwritten before another file holds a complete record.
 function Save.Write(data)
+    if not usable(data) then return false end
     if current == nil then Save.Load() end
     if current == tmp then
         if not os.rename(tmp, path) then return false end

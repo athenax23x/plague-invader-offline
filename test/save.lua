@@ -117,6 +117,21 @@ for _, how in ipairs({ "killed", "failed" }) do
     end)
 end
 
+-- data that could not be loaded again is refused and changes nothing
+for _, wrong in ipairs({ false, "text", {}, { v = 71 }, { heroes = false, v = 71 }, { heroes = "", v = 71 } }) do
+    put(P, record(3)) put(P .. ".tmp", nil) put(P .. ".bak", record(2)) put(P .. ".bad", nil)
+    local save = start()
+    save.Load()
+    for try = 1, 3 do
+        local good, wrote = pcall(save.Write, wrong)
+        local f = real.open(P .. ".bak", "rb")
+        local kept = f and f:read("*a") == record(2)
+        if f then f:close() end
+        expect("refused", good and wrote == false and value(start().Load()) == 3 and kept, type(wrong) .. " heroes " .. type(type(wrong) == "table" and wrong.heroes) .. ", try " .. try)
+    end
+    expect("write after a refusal", save.Write({ heroes = {}, v = 4 }) and value(start().Load()) == 4, type(wrong))
+end
+
 -- what is written comes back
 local save = start()
 local odd = { heroes = { [101] = { id = 101, name = "a\"b\\c\nd\0e" } }, v = 1.5, on = true, deep = { { { 7 } } } }
