@@ -55,15 +55,21 @@ cd test && luajit battle.lua
 Tes lain: `gear`, `progress`, `misc`, `starup`, `tasks`, `shop`, `mail`, `tower`, `hero_screen`, dan `crawl_all` (buka semua menu,
 `luajit crawl_all.lua 2000 0`).
 
-## Rencana APK
+## APK
 
-Game: `com.anotherworld.android` 1.0.38 (56), Unity 2021.3.28f1 IL2CPP arm64, script ToLua.
+`tools/build_apk.sh WORK_DIR OUT_DIR` menghasilkan dua file **belum ditandatangani**. Yang diubah:
 
-1. `assets/gameconfig.json`: `"version":"kayou"` supaya cek update (servernya mati) dilewati.
-2. Script di `Android/data/com.anotherworld.android/files/code/luaframework/lua/` menimpa script bawaan.
-3. Tambah class `offline/ModInstaller` (Java ke smali), dipanggil di `com.base.GameApplication.onCreate`
-   setelah `ApplicationHolder.onCreate`. Tiap launch menyalin `assets/offline_mod/**` ke folder di atas,
-   tanpa menghapus file lain (save ada di `offline_save.lua`).
-4. `ModInstaller` juga menyalin log ke `Download/PlagueOffline/` (MediaStore) untuk lapor bug.
-5. Semua split (base, abi, density) ditandatangani ulang dengan kunci yang sama (MT Manager),
-   game asli di-uninstall dulu, lalu install sekaligus pakai SAI.
+- `assets/gameconfig.json`: versi `kayou`, supaya cek update ke server mati dilewati.
+- `classes.dex` + `classes3.dex`: saat game dibuka, `android/offline/ModInstaller.java` menyalin mod ke
+  `Android/data/com.anotherworld.android/files/code/luaframework/lua/` dan menulis log ke `Download/PlagueOffline/`.
+- `libil2cpp.so` (`tools/patch_loader.py`, 8 instruksi). Aslinya script biasa **selalu** diambil dari bundle dan
+  folder override baru didaftarkan saat restart. Setelah patch, folder itu dicek dulu, lalu balik ke bundle.
+
+Yang dibutuhkan di `WORK_DIR`: `apk/` (dua APK asli), `jars/` (smali 2.5.2 + library), `build/m2/`
+(`com.google.android:android:4.1.1.4`, `com.jakewharton.android.repackaged:dalvik-dx:9.0.0_r3`), ditambah paket
+`zipalign`.
+
+Pasang: tandatangani semua split dengan satu kunci yang sama (MT Manager), hapus game asli, pasang bareng (SAI).
+Save ada di `offline_save.lua` di folder data game, jadi ikut hilang kalau game dihapus.
+
+Belum pernah dicoba di HP.
