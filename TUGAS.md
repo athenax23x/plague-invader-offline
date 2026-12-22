@@ -22,8 +22,9 @@ File: `Gear.lua`, `Progress.lua`, `Carrier.lua`, `Misc.lua`, `Shop.lua`, `Tasks.
 - [x] Event tugas yang hilang di `Progress.lua` & `Gear.lua` (`honorCore`/MainTask #8, `institute`/MainTask #28, `recast`/Achievement #170001) + `test/task_events.lua`
 - [x] Wish recruit (`178`, `mod/lua/Offline/WishRecruit.lua`) + `test/wish_recruit.lua` (`WishSummonInfo` terjawab di `login_ui`)
 - [x] Roda undian biasa & senior (`86, 87`, `mod/lua/Offline/Turnable.lua`) + `test/turnable.lua`
-- [ ] Artefak, pet, hero return, titan core (105, 107, 108, 180, 185)
-- [ ] Mini game lainnya (99, 78, 118, 119, 124, 130, 131, 138, 151, 153, 155)
+- [x] Invading Titan (`118`, `mod/lua/Offline/Giant.lua`) + `test/giant.lua` (membuka `MainTask #30`, `DailyTask #10008`, `type = 238`)
+- [ ] Artefak, pet, hero return, titan core (105, 107, 108, 180, 185) — catatan: `BasePet` tidak ada di client build ini; `SecretTreasure` (collectibles) sudah ada di `Misc.lua`
+- [ ] Mini game lainnya (99, 78, 119, 124, 130, 131, 138, 151, 153, 155)
 
 ## Hasil triase `crawl_all` (`835e375`, 21 item)
 
@@ -72,7 +73,7 @@ File mentah yang dibutuhkan untuk tes dan build ada di daftar README, bagian "Fi
   - `Rank.lua`: di `ProtoID_GetRankInfo`, guard `p.rankType` bila `nil`/tidak valid agar tidak memicu error [11] (`rankdata.lua.txt:17`).
   - `jump:WndCampTower` (`handlerjumpto.lua.txt:345`, error [1]): cek apakah `CampTowerModel.GetIsOpenByCamp(0)` perlu dukungan `openCamp` saat hari tertentu.
   - `BaseSystem` berstatus `OPEN` di luar `PENDING`/`LOCKED`/checklist: `52` (Gift/Integral Shop), `53` (Activity), `84` (Honor Trophy), `129` (Resonance Core), `132`, `143` (7-Day Login), `183`, `190` (Awakening), `191`, `192`. (`84`, `129`, `190` sudah ditangani `Progress.lua`; sisanya perlu diputuskan apakah masuk `PENDING` atau diimplementasikan.)
-- Event `titan` (`type = 238`, MainTask #30, DailyTask #10008) masih menunggu fitur `118` (`PENDING`); `community` (`type = 274`, Achievement #9002–9007) bersifat sosial/offline.
+- Event `titan` (`type = 238`, MainTask #30, DailyTask #10008) kini dipicu oleh `Giant.lua` (`118`); `community` (`type = 274`, Achievement #9002–9007) bersifat sosial/offline.
 - [x] Fix warning `mecha stats: carriermodel.lua.txt:1178` di `Carrier.lua` (fallback `bNot_AddHero=true` saat `HeroData` belum siap) + `test/carrier.lua`
 - Kemampuan mecha, mode 2x/3x dan auto dites dengan fight sungguhan di simulator: `test/fights.lua` (semua mode) dan
   `test/mecha.lua`. Fight baru harus lewat `api.startBattle` supaya nomor fight-nya selalu baru; nomor yang sama
