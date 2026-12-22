@@ -8,6 +8,7 @@ Snapshot [8d679e5](https://github.com/athenax23x/plague-invader-offline/commit/8
 
 | ID | Priority and state | Symptom | Read this first | Done when |
 | --- | --- | --- | --- | --- |
+| PI-18 | P0 · IN QA | The campaign cannot go on until a side quest or new feature has been tried | `Tasks.lua` · `mainRecord` · `test/campaign_not_held.lua` | A feature quest leaves the quest bar after one visit, the campaign quest is back, and the reward can still be collected later. |
 | PI-01 | P0 · READY | A failed child process can leave the runner green | [Runner](CODEMAP.md#runner) · `test/run_all.sh:4–13` | Healthy control succeeds. Each injected failure stops a false pass and identifies the case. |
 | PI-02 | P0 · READY | A usable backup can be ignored or lost | [Save](CODEMAP.md#save) · `Save.lua:45–74` | An existing valid save survives each tested interruption. Reload and a later write both work. |
 | PI-03 | P1 · READY | A 34,000-second timer fires after one frame | [Timers](CODEMAP.md#timers) · `test/harness.lua:151–164,188–206` | Early, due, repeat, cancellation and day rollover cases pass without removing the timer under test. |
