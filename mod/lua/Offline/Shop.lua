@@ -5,6 +5,7 @@ return function(api)
     local byType
 
     local function rowsFor(shopType)
+        if api.eventShops and api.eventShops[shopType] then return api.eventShops[shopType] end
         if not byType then
             byType = {}
             local t = ConfigMgr.Get(ConfigData.BaseShop)
@@ -62,6 +63,7 @@ return function(api)
     end
 
     local function shop(shopType)
+        if api.eventShops and api.eventShops[shopType] then return { items = stock(shopType), refreshTimes = 0 } end   -- always full
         local S = api.save()
         S.shop = S.shop or {}
         local s, today = S.shop[shopType], os.date("%Y%m%d")
@@ -86,6 +88,10 @@ return function(api)
 
     -- Sent at login. The shop window puts shops it has no goods for at the end of its tabs, and then opens the wrong one.
     function api.allShops()
+        if api.openEventShops then
+            local good, why = pcall(api.openEventShops)
+            if not good then api.olog("event shop failed: " .. tostring(why)) end
+        end
         local list, seen, data = {}, {}, DataMgr.Get(ShopData)
         local function put(shopType)
             local system = data.shopTabOpenMap[shopType]
@@ -128,6 +134,14 @@ return function(api)
         for i, shopId in ipairs(ids) do
             local row = cfg("BaseShop", tonumber(shopId))
             local n = math.max(math.floor(tonumber(numbers[i]) or 1), 1)
+            if row and cfg("BaseItem", row.itemID).type == ITEM_TYPE.Hero then      -- heroes above the limit would be lost
+                local heroes = 0
+                for _ in pairs(S.heroes) do heroes = heroes + 1 end
+                if heroes + n * row.itemNum > HeroModel.MaxHaveNum() then
+                    send("ProtoID_ShopBuy", 0, { msg = "tempat hero penuh" })
+                    return
+                end
+            end
             if row then
                 for _, item in ipairs(shop(row.shopType).items) do
                     if item.shopId == row.id then
