@@ -35,8 +35,9 @@ Dikunci karena butuh pemain lain atau uang asli: guild, chat, teman, lintas serv
 
 Sisa error `crawl_all` (16) muncul saat tombol ditekan dengan data palsu simulator; belum dipastikan satu per satu.
 
-Build 1 sudah dicoba di HP: terpasang, mesin game dan Lua jalan, tapi layarnya hitam. Penyebabnya belum
-diketahui. Build 2 mencatat jendela, paket, dan error (lihat `mod/lua/Offline/Diag.lua`) dan punya tombol LOG.
+Build 2 sudah dicoba di HP: login jalan dan menu utama terbuka, tapi tertahan di adegan tutorial yang
+kosong (dugaan kuat penyebab layar hitam). Build 3 memperbaikinya, belum dites di HP. Log dibuat oleh
+`mod/lua/Offline/Diag.lua` dan tombol LOG.
 
 ## Menjalankan simulator
 
@@ -72,7 +73,5 @@ Yang dibutuhkan di `WORK_DIR`: `apk/` (dua APK asli), `jars/` (smali 2.5.2 + lib
 
 Pasang: tandatangani semua split dengan satu kunci yang sama (MT Manager), hapus game asli, pasang bareng (SAI).
 Save ada di `offline_save.lua` di folder data game, jadi ikut hilang kalau game dihapus.
-
-Build 1 layarnya hitam di HP, sedang dicari penyebabnya lewat log build 2.
 
 Semua tes simulator sekaligus: `test/run_all.sh WORK_DIR "$PWD/test"`.

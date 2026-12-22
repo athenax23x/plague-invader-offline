@@ -184,6 +184,7 @@ end
 
 ---------------------------------------------------------------- offline comforts
 HandlerRookieGuideMain.isOpenGuide = false
+PlayerPrefsModel.GetGuideForce = function() return 100000 end
 HeroModel.MaxHaveNum = function() return Server.HERO_CAP end
 ServerModel.ReConnectTime = 1000000000
 HandlerMessage.ShowTimeOutTips = function() end

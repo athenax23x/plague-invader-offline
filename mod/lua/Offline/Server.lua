@@ -548,6 +548,8 @@ function H.ProtoID_Tick() ok("ProtoID_Tick", {}) end
 
 function H.ProtoID_EnterGame()
     ok("ProtoID_EnterGame", { role = roleRecord() })
+    -- never requested: without it the main menu stays in its empty tutorial scene
+    H.ProtoID_GetGuideInfo()
     ok("ProtoID_PushChapterInfo", { roleCheckPoint = chapterRecord() })
     ok("ProtoID_RoleFormation", { roleFormationList = formationList() })
     ok("ProtoID_BaseVersionDifference", { dataList = versionList() })
