@@ -263,14 +263,15 @@ return function(api)
             send("ProtoID_GetRoleFormation", 0, { msg = "tim tidak ada" })
             return
         end
-        local heroes = {}
+        local heroes, power = {}, 0
         for id in string.gmatch(tostring(f.heroListStr), "(%d+),%d+") do
             local r = S.heroes[tonumber(id)] and api.heroRecord(S.heroes[tonumber(id)])
-            if r then heroes[#heroes + 1] = r end
+            if r then heroes[#heroes + 1], power = r, power + (r.power or 0) end
         end
         local formation = api.formationRecord(f)
         formation.type, formation.roleId = wanted, api.ROLE_ID
-        ok("ProtoID_GetRoleFormation", { formation = formation, heroList = heroes, roleInfo = api.roleRecord() })
+        ok("ProtoID_GetRoleFormation", { formation = formation, heroList = heroes, roleInfo = api.roleRecord(),
+            power = power })
     end
 
     -- yesterday's place is paid by mail on the first login of a new day

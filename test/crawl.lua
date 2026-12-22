@@ -442,10 +442,50 @@ function live()
     end
     local CACHED = { GetChild = true, GetController = true, GetTransition = true, GetChildAt = true, GetControllerAt = true }
     local POINTS = { LocalToGlobal = true, GlobalToLocal = true, LocalToRoot = true, RootToLocal = true, TransformPoint = true }
+    -- the shared tab bar (ComTabSelectedMenu): a tab opens its page when it is chosen by the window or by the player
+    local function chooseTab(bar, index)
+        local tab = rawget(bar, "__tabs")[index]
+        if not tab then return end
+        if tab.systemType and not RoleSystemOpenModel.CheckSystemOpenByType(tab.systemType, true) then return end
+        if tab.checkClick and not tab.checkClick(index) then return end
+        if type(tab.clickChkFun) == "function" and not tab.clickChkFun(tab.iTag) then return end
+        rawset(bar, "__tab", index)
+        if tab.clickFun then tab.clickFun(tab.iTag or 0) end
+    end
+    local function tabOf(bar, tag)
+        for i, tab in ipairs(rawget(bar, "__tabs") or {}) do if tab.iTag == tag then return i end end
+    end
     local plainCall = mockMT.__call
     mockMT.__call = function(t, a, b, c, d)
         local name = rawget(t, "__name")
         local method = name:match("([%w_]+)$")
+        if isMock(a) and method == "CreateMenu" then
+            local open, closed = {}, {}
+            for i, tab in ipairs(b or {}) do
+                tab.sort = tab.sort or i
+                local good = not tab.systemType or RoleSystemOpenModel.CheckSystemOpenByType(tab.systemType, false, nil, { tab.RedPointId })
+                if good and tab.chkFun then good = tab.chkFun(tab.iTag) end
+                local list = good and open or closed
+                list[#list + 1] = tab
+            end
+            table.sort(open, function(x, y) return x.sort < y.sort end)
+            table.sort(closed, function(x, y) return x.sort < y.sort end)
+            for _, tab in ipairs(closed) do open[#open + 1] = tab end
+            rawset(a, "__tabs", open)
+            for i, tab in ipairs(open) do
+                if i <= 14 then
+                    events[#events + 1] = { window = CURRENT, owner = OWNER, label = name .. ".tab" .. i, event = "onClick",
+                        fn = function() if rawget(a, "__tabs") == open then chooseTab(a, i) end end }
+                end
+            end
+            if (tonumber(c) or 0) > 0 then chooseTab(a, c) end
+            return
+        end
+        if isMock(a) and rawget(a, "__tabs") then
+            if method == "SelectByTag" then local i = tabOf(a, b) if i then chooseTab(a, i) end return end
+            if method == "SelectByIndex" then chooseTab(a, b) return end
+            if method == "GetSelectItemId" then return rawget(a, "__tab") or 0 end
+        end
         if CACHED[method] and type(a) == "table" and b ~= nil then
             local items = method == "GetChildAt" and rawget(a, "__items")
             if items and items[b + 1] then return items[b + 1] end

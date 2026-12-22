@@ -1,6 +1,7 @@
 -- Live crawl: the main screen, every shortcut, and every window, tab and button that can be reached from there.
 -- arguments: early|late, how many windows, how often each, how many traces
 dofile("crawl.lua")
+if os.getenv("AUDIT") then dofile("audit.lua") end
 TRACE = os.getenv("TRACE")
 local late = arg[1] ~= "early"
 login(function(S)
@@ -45,3 +46,4 @@ crawlLive({ "WndMainUI" }, tonumber(arg[2]) or 400, tonumber(arg[3]) or 2, funct
 end)
 crawlReport(tonumber(arg[4]) or 0)
 io.write("windows: ", table.concat(OPENED_NAMES, " "), "\n")
+if auditReport then auditReport() end

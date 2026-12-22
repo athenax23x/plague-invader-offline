@@ -209,7 +209,7 @@ return function(api)
     end
 
     ---------------------------------------------------------------- collection
-    local function treasureRecord(id) return { id = id, star = state().treasure[id] or 0, roleId = api.ROLE_ID } end
+    local function treasureRecord(id) return { id = id, star = state().treasure[id] or 0, roleId = api.ROLE_ID, redDot = 0 } end
 
     local function treasureList()
         local list = {}

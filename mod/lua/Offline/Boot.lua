@@ -213,6 +213,25 @@ local broadcastRed = RedPointSys.Broadcast
 RedPointSys.Broadcast = function(self, id, ...)
     if id ~= nil then return broadcastRed(self, id, ...) end
 end
+-- every hero whose level page was opened is looked up again when gold changes, even after it was dismantled
+local levelCost = HeroModel.GetHeroUpgradeNeedItem
+HeroModel.GetHeroUpgradeNeedItem = function(hero)
+    return hero and levelCost(hero) or {}
+end
+-- four pieces of the collection have a text the page cannot read: more parts than values
+local pieceText = SecretTreasureModel.GetUpgradeBuffAndCampAttrData
+SecretTreasureModel.GetUpgradeBuffAndCampAttrData = function(...)
+    local data = pieceText(...)
+    if data and data.buff and data.buffValue then
+        local parts, values = StringUtils.Split(data.buff, "|") or {}, StringUtils.Split(tostring(data.buffValue), "#") or {}
+        if #parts > #values and #values > 0 then
+            local names = {}
+            for name in data.buff:gsub("#.*", ""):gmatch("[^|]+") do names[#names + 1] = name end
+            data.buff = table.concat(names, ", ") .. " &[color=#{0}]+{1}[/color]"
+        end
+    end
+    return data
+end
 
 Server.Init()
 local diag, why = pcall(require, "Offline/Diag")
