@@ -57,7 +57,10 @@ return function(api)
         if not base or h.star <= base.star then return fail("ProtoID_HeroRollBack") end
         local rewards = asRewards(HeroModel.GetCostToLevel(h.lv - 1))
         for id, n in tostring(h.upStarExpend or ""):gmatch("(%d+),(%d+)") do
-            rewards[#rewards + 1] = { a = tonumber(id), b = tonumber(n) }
+            local itemId, count = tonumber(id), tonumber(n)
+            if itemId and count and count > 0 and cfg("BaseItem", itemId) then
+                rewards[#rewards + 1] = { a = itemId, b = count }
+            end
         end
         api.undress(h.id)
         h.lv, h.star, h.upStarExpend = 1, base.star, nil
