@@ -1,0 +1,10 @@
+# game files and anything generated from them never go into git
+work/
+*.apk
+*.7z
+*.xapk
+mod/lua/GuildBattle/
+test/data/
+test/errors.txt
+__pycache__/
+*.pkl

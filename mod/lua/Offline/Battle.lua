@@ -1,0 +1,106 @@
+-- Builds the battle the game asks for: the player's team against the stage monsters.
+return function(api)
+    local ok, cfg = api.ok, api.cfg
+    local DefineEnum = require("Battle/DefineEnum")
+
+    local function builder() return DataMgr.Get(BattleData) end
+
+    local function teamUnits(teamType, zoneType, list)
+        local S = api.save()
+        local f = S.formations[teamType]
+        if not f or not tostring(f.heroListStr):find("%d") then f = S.formations[100] end
+        for id, pos in string.gmatch(tostring(f and f.heroListStr or ""), "(%d+),(%d+)") do
+            local h = S.heroes[tonumber(id)]
+            local r = h and api.heroRecord(h)
+            if r then
+                local u = builder():HeroCfgToHeroInfo(h.baseId, 1, tonumber(pos),
+                    { hp = r.hp, maxHp = r.hp, atk = r.atk, def = r.def }, false,
+                    { r.skill1, r.skill2, r.skill3, r.skill4 })
+                u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, h.star, h.lv
+                u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
+                list[#list + 1] = u
+            end
+        end
+    end
+
+    -- the commander's vehicle, or a placeholder before the vehicle is unlocked
+    local function leaderUnit(zoneType, list)
+        local unit
+        if RoleSystemOpenModel.CheckSystemOpenByType(106, false, false) then
+            local fine, heroId = pcall(CarrierModel.GetCarrierSkin_HeroId)
+            if fine and heroId and cfg("BaseHero", heroId) then
+                local me = api.carrierRecord and api.carrierRecord() or {}
+                local stats = (me.atk or 0) > 0 and { hp = me.hp, maxHp = me.hp, atk = me.atk, def = me.def }
+                unit = builder():HeroCfgToHeroInfo(heroId, 1, 6, stats or nil)
+                unit.objType = DefineEnum.EUnitType.Carrier
+            end
+        end
+        unit = unit or { id = 0, side = 1, clientPos = 6, objType = DefineEnum.EUnitType.NoCarrier,
+            speed = LEADER_SPEED * 0.01, attrInfo = {}, skillIds = {} }
+        unit.objId, unit.waveNum, unit.realWaveNum, unit.isPos, unit.iType = #list + 1, 1, 1, 0, zoneType
+        list[#list + 1] = unit
+    end
+
+    local function monsterUnit(heroId, quality, form, pos)
+        local u = builder():HeroCfgToHeroInfo(heroId, 2, pos)
+        local boss = quality == DefineEnum.EMonsterQuality.Boss
+        local a = u.attrInfo
+        local hp = math.floor(a.hp * (form.hpParam or 1) * (boss and form.bossparam or 1))
+        a.hp, a.maxHp = math.max(hp, 1), math.max(hp, 1)
+        a.atk = math.floor(a.atk * (form.atkParam or 1) * (boss and form.atkBossParam or 1))
+        a.def = math.floor(a.def * (form.defParam or 1) * (boss and form.defBossParam or 1))
+        a.crit, a.defCrit = form.crit or 0, form.critDefense or 0
+        a.dodge, a.hit = form.doge or 0, form.hit or 0
+        u.monsterType, u.objType = quality, DefineEnum.EUnitType.Hero
+        return u
+    end
+
+    -- same layout as the game's own test battles: one group per refresh point
+    local function monsters(zone, list)
+        for k, id in ipairs(StringUtils.SplitToNumber(zone.refreshLogic, "#")) do
+            local spawn, formationId, count = nil, id, nil
+            if zone.type == 2 or zone.type == 3 then
+                spawn = cfg("BaseMonsterrefresh", id)
+                formationId, count = spawn and spawn.monsterFormation or 0, spawn and spawn.monsterNum
+            end
+            local form = formationId > 0 and cfg("BaseMonsterFormation", formationId)
+            if form then
+                local slots = MonsterModel.GetMonsterInfo(formationId, true)
+                for i = 1, (count or #slots) do
+                    local slot = slots[(i - 1) % math.max(#slots, 1) + 1]
+                    if not slot or not cfg("BaseHero", slot.id) then break end
+                    local u = monsterUnit(slot.id, slot.quality, form, slot.clientPos)
+                    u.objId, u.iType = #list + 1, zone.type
+                    u.waveNum, u.realWaveNum = spawn and spawn.belongId or 1, spawn and k or 1
+                    u.isPos = spawn and spawn.refreshType == 2 and 1 or 0
+                    if spawn then
+                        local scope = tonumber(tostring(spawn.refreshScopeParam):match("^[%d%.]+")) or 0
+                        local function jitter()
+                            if u.isPos ~= 1 then return 0 end
+                            return (math.random() * 2 - 1) * scope
+                        end
+                        u.posX, u.posY = tonumber(spawn.posX) + jitter(), tonumber(spawn.posY) + jitter()
+                    end
+                    list[#list + 1] = u
+                end
+            end
+        end
+    end
+
+    -- returns false when the stage tables have nothing to fight
+    function api.startBattle(fightType, zoneId, teamType)
+        local zone = cfg("BaseInstanceZone", zoneId)
+        if not zone then
+            api.olog("no battle zone " .. tostring(zoneId))
+            return false
+        end
+        local list = {}
+        teamUnits(teamType or 100, zone.type, list)
+        leaderUnit(zone.type, list)
+        monsters(zone, list)
+        ok("ProtoID_GoToBattle", { battleHeros = list, formationId = zoneId, fightType = fightType,
+            index = 1, maxIndex = 1, bfId = fightType, isBack = 0, battleVerify = 0, battleVerifyLog = 0,
+            formationBuffList = {} })
+        return true
+    end
+end

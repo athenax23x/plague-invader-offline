@@ -1,0 +1,793 @@
+-- Fake game server for offline play. Replies are built here and delivered on the
+-- next frame through MinaClientLua.OnNetPacket, the same way real packets are.
+local Save = require("Offline/Save")
+
+local Server = {}
+
+local BIG = 999999999          -- diamonds, gold and every other currency
+local ROLE_ID = 100001
+local VIP = 12
+local HERO_CAP = 1000
+local FORMATION_STAGE = 100    -- FORMATION_LOG_TYPE.Attack
+local STARTERS = { 10001, 10002, 20001, 20002 }
+
+Server.HERO_CAP = HERO_CAP
+
+local S                        -- save table
+local queue = {}
+local dirty = false
+local unknownSeen = {}
+
+local function olog(msg)
+    if OfflineLog then OfflineLog(msg) end
+end
+
+local function copy(v)
+    if type(v) ~= "table" then return v end
+    local t = {}
+    for k, x in pairs(v) do t[k] = copy(x) end
+    return t
+end
+
+local function send(name, retcode, result)
+    local id = netEventIDs[name]
+    if id == nil then
+        olog("unknown reply name " .. tostring(name))
+        return
+    end
+    queue[#queue + 1] = { id = id, retcode = retcode or 1, result = result or {} }
+end
+
+local function ok(name, result) send(name, 1, result) end
+
+local function cfg(name, id)
+    local t = ConfigMgr.Get(ConfigData[name])
+    if not t then return nil end
+    return t:GetById(id)
+end
+
+local function markDirty() dirty = true end
+
+-- Lifetime action counters; task modules listen to them.
+local onEvent, onRequest = {}, {}
+local function event(key, n)
+    S.stats = S.stats or {}
+    S.stats[key] = (S.stats[key] or 0) + (n or 1)
+    for _, fn in ipairs(onEvent) do fn(key, n or 1) end
+    markDirty()
+end
+
+local function split(str)
+    local list = {}
+    for n in string.gmatch(tostring(str or ""), "%d+") do list[#list + 1] = tonumber(n) end
+    return list
+end
+
+---------------------------------------------------------------- feature unlocks
+-- Features that need other players, real money or a third party SDK stay locked.
+local LOCKED = {}
+for _, t in ipairs({ 20, 51, 60, 61, 62, 63, 64, 65, 72, 73, 77, 80, 98, 100, 101, 103, 109,
+    133, 171, 172, 173, 182, 184,                                   -- other players
+    56, 76, 125, 135, 139, 140, 141, 142, 147, 166, 174, 176, 177 }) do  -- money / SDK
+    LOCKED[t * 100] = true
+end
+Server.LOCKED = LOCKED
+
+-- Same rules as ConditionModel.CheckIsOpen, evaluated from the save.
+local function conditionMet(conditionId, depth)
+    local c = cfg("BaseCondition", conditionId)
+    if not c then return false end
+    if c.exid ~= 0 and (depth or 0) < 10 and not conditionMet(c.exid, (depth or 0) + 1) then return false end
+    local t, need = c.type, c.param1
+    if t == 1 then return S.roleLevel >= need end
+    if t == 2 then return S.chapter.curChapter * 1000 + S.chapter.curFloor >= need end
+    if t == 31 then return math.floor((os.time() - S.regTime / 1000) / 86400) + 1 >= need end
+    if t == 25 then return VIP >= need end
+    if t == 42 then return (S.carrier and S.carrier.level or 0) >= need end
+    if t == 251 then return (S.carrier and S.carrier.evolveRank or 0) >= need end
+    return false
+end
+
+local function openIds()
+    local list = {}
+    local systems = ConfigMgr.Get(ConfigData.BaseSystem)
+    for i = 1, systems:GetCount() do
+        local row = systems:GetByIndex(i)
+        if row and not LOCKED[row.id] then
+            local met = true
+            for _, id in ipairs(split(row.condition)) do
+                if not conditionMet(id) then met = false break end
+            end
+            if met then list[#list + 1] = row.id end
+        end
+    end
+    return list
+end
+
+local sentOpen
+local function systemOpenRecord(list)
+    local read = {}
+    for _, id in ipairs(list) do
+        if S.readSystems[id] then read[#read + 1] = id end
+    end
+    local open = table.concat(list, ",")
+    return { openSystemIdListStr = open, drawSystemIdListStr = open, readSystemIdListStr = table.concat(read, ",") }
+end
+
+local function pushOpen(force)
+    local list = openIds()
+    local key = table.concat(list, ",")
+    if force or key ~= sentOpen then
+        sentOpen = key
+        ok("ProtoID_PushRoleSystemOpen", { roleSystemOpen = systemOpenRecord(list) })
+    end
+end
+Server.PushOpen = pushOpen
+
+---------------------------------------------------------------- heroes
+local function addHero(baseId, star, lv)
+    local base = cfg("BaseHero", baseId)
+    if not base then return nil end
+    S.nextHeroId = S.nextHeroId + 1
+    local h = { id = S.nextHeroId, baseId = baseId, star = star or base.star, lv = lv or 1, lock = 0 }
+    S.heroes[h.id] = h
+    markDirty()
+    return h
+end
+
+local gearBonus
+local function heroRecord(h)
+    local e = HeroEntity.New()
+    -- CreatMaxById formats big stats as text ("12K"); the record needs plain numbers.
+    local convert = StringUtils.ConvertNum
+    StringUtils.ConvertNum = function(n) return math.floor(tonumber(n) or 0) end
+    local built, err = pcall(e.CreatMaxById, e, h.baseId, { star = h.star, lv = h.lv, onlyId = h.id })
+    StringUtils.ConvertNum = convert
+    if not built then
+        olog("hero build error " .. tostring(err))
+        return nil
+    end
+    local r = e.raw
+    if not r or not r.baseId then
+        olog("cannot build hero " .. tostring(h.baseId) .. " star " .. tostring(h.star))
+        return nil
+    end
+    r = copy(r)
+    r.ownerId = ROLE_ID
+    r.key = ROLE_ID
+    r.lock = h.lock or 0
+    if gearBonus then gearBonus(h, r) end
+    return r
+end
+
+local function heroList(ids)
+    local list = {}
+    if ids then
+        for _, id in ipairs(ids) do
+            local r = S.heroes[id] and heroRecord(S.heroes[id])
+            if r then list[#list + 1] = r end
+        end
+    else
+        for _, h in pairs(S.heroes) do
+            local r = heroRecord(h)
+            if r then list[#list + 1] = r end
+        end
+    end
+    return list
+end
+
+local function heroCount()
+    local n = 0
+    for _ in pairs(S.heroes) do n = n + 1 end
+    return n
+end
+
+local function removeHeroes(ids)
+    local removed = {}
+    for _, id in ipairs(ids) do
+        if S.heroes[id] then
+            S.heroes[id] = nil
+            removed[#removed + 1] = id
+        end
+    end
+    if #removed > 0 then
+        markDirty()
+        ok("ProtoID_PushHeroRefresh", { type = 2, roleHeroList = removed })
+    end
+    return removed
+end
+
+---------------------------------------------------------------- items
+-- Wallet items never run out: the built-in money types plus every shop coin.
+local currencies
+local function currencySet()
+    if currencies then return currencies end
+    currencies = {}
+    for _, v in pairs(MONEY_TYPE) do currencies[v] = true end
+    for _, source in ipairs({ { "BaseShop", "cointype" }, { "BaseShopRefresh", "refreshItemId" } }) do
+        local t = ConfigMgr.Get(ConfigData[source[1]])
+        for i = 1, t:GetCount() do
+            local row = t:GetByIndex(i)
+            local id = row and tonumber(row[source[2]])
+            if id and id > 0 then currencies[id] = true end
+        end
+    end
+    return currencies
+end
+
+local function isCurrency(itemId)
+    return currencySet()[itemId] == true
+end
+
+local function itemRecord(itemId, count)
+    local base = cfg("BaseItem", itemId)
+    local money = isCurrency(itemId)
+    return { id = money and -itemId or (10000000 + itemId), itemId = itemId, count = count,
+        itemType = money and 0 or (base and base.type or 0), recycleTime = 0, roleId = ROLE_ID }
+end
+
+local function itemList()
+    local list, seen = {}, {}
+    for id in pairs(currencySet()) do
+        seen[id] = true
+        list[#list + 1] = itemRecord(id, BIG)
+    end
+    for itemId, count in pairs(S.items) do
+        if not seen[itemId] and count > 0 then list[#list + 1] = itemRecord(itemId, count) end
+    end
+    return list
+end
+
+-- Adds rewards ({a=itemId,b=count}) to the save and pushes what changed.
+local grantByType = {}         -- item types that become their own records
+local function grant(rewards)
+    local newHeroes, changed = {}, {}
+    for _, r in ipairs(rewards) do
+        local base = cfg("BaseItem", r.a)
+        if isCurrency(r.a) then
+            -- currencies never run out
+        elseif base and base.type == ITEM_TYPE.Hero then
+            for _ = 1, r.b do
+                if heroCount() < HERO_CAP then
+                    local h = addHero(base.effectValue2)
+                    if h then newHeroes[#newHeroes + 1] = h.id end
+                end
+            end
+        elseif base and grantByType[base.type] then
+            grantByType[base.type](base, r.b)
+        elseif base then
+            S.items[r.a] = (S.items[r.a] or 0) + r.b
+            changed[r.a] = true
+            markDirty()
+        end
+    end
+    if #newHeroes > 0 then
+        ok("ProtoID_PushHeroRefresh", { type = 1, roleHeroList = heroList(newHeroes) })
+    end
+    local items = {}
+    for itemId in pairs(changed) do items[#items + 1] = itemRecord(itemId, S.items[itemId]) end
+    if #items > 0 then ok("ProtoID_PushItemInfo", { type = 3, roleItems = items }) end
+end
+
+local function giftRewards(giftId)
+    local rewards, guard = {}, 0
+    giftId = tonumber(giftId) or 0
+    while giftId > 0 and guard < 20 do
+        guard = guard + 1
+        local g = cfg("BaseGift", giftId)
+        if not g then break end
+        for i = 1, 5 do
+            local item, num, ratio = tonumber(g["item" .. i]) or 0, tonumber(g["minNum" .. i]) or 0,
+                tonumber(g["ratio" .. i]) or 0
+            if item > 0 and num > 0 and ratio > 0 and math.random(10000) <= ratio then
+                rewards[#rewards + 1] = { a = item, b = num }
+            end
+        end
+        giftId = tonumber(g.exId) or 0
+    end
+    return rewards
+end
+
+---------------------------------------------------------------- role
+local function roleRecord()
+    local t = os.time() * 1000
+    return { id = ROLE_ID, userId = ROLE_ID, serId = 1, name = S.roleName, level = S.roleLevel, exp = 0,
+        diamond = BIG, coin = BIG, payDiamond = 0, payMoney = 0, publicExp = 0, vipLv = VIP, vipPoint = 0,
+        sex = 1, power = 0, maxPower = 0, heroPower = 0, headFrame = 0, icon = 10011, image = 0,
+        regTime = S.regTime, lastLoginTime = t, lastLogoutTime = t - 60000, quality = 0, baseRoleId = 1,
+        guildId = 0, guildName = "", isFirstPay = 0, rechargeGiftState = 0, showFirstCount = 0,
+        timeEnergy = 0, heroPoint = 0, language = 1, currencyCode = "", designation = 0, arrayIndex = 0,
+        key = ROLE_ID, isRobot = 0, isDisableSendMsg = 0, disabledMsgTime = 0, showVip = 1 }
+end
+
+---------------------------------------------------------------- formation, chapter, afk
+-- The game sends lists with a trailing separator but cannot parse one back.
+local function trim(str)
+    return (string.gsub(str or "", "[;,]+$", ""))
+end
+
+local function formationRecord(f)
+    return { type = f.type, heroListStr = trim(f.heroListStr), carrierListStr = trim(f.carrierListStr),
+        supportHeroListStr = trim(f.supportHeroListStr), hideHeroStr = trim(f.hideHeroStr),
+        autoHidePosStr = "", coachListStr = "", leaderPos = 6, shape = 1, power = 0 }
+end
+
+local function formationList()
+    local list = {}
+    for _, f in pairs(S.formations) do list[#list + 1] = formationRecord(f) end
+    return list
+end
+
+local function chapterRecord()
+    return { id = ROLE_ID, curChapter = S.chapter.curChapter, curFloor = S.chapter.curFloor,
+        drawChapterBoxListStr = S.chapter.drawChapterBoxListStr, lastPassTime = os.time() * 1000,
+        waveNum = 0, key = ROLE_ID, arrayIndex = 0 }
+end
+
+local function hangRecord()
+    return { hangBeginTime = S.hangBegin, hangEndTime = S.hangBegin + 12 * 3600, quickHangTimes = 0,
+        deductionReward = "" }
+end
+
+-- AFK income is what the checkpoint and commander level tables give per hour.
+local function afkRewards(seconds)
+    local hours = math.min(math.max(seconds, 0), 12 * 3600) / 3600
+    local total, order = {}, {}
+    local function add(ids, nums)
+        local n = split(nums)
+        for i, id in ipairs(split(ids)) do
+            if not total[id] then order[#order + 1] = id end
+            total[id] = (total[id] or 0) + (n[i] or 0)
+        end
+    end
+    local cp = ChapterModel.GetCheckPointByCAndF(S.chapter.curChapter, math.max(S.chapter.curFloor, 1))
+    if cp then add(cp.hourGiftId, cp.hourGiftNum) end
+    local lv = cfg("BaseRoleLevel", S.roleLevel)
+    if lv then add(lv.hourGiftId, lv.hourGiftNum) end
+    local rewards = {}
+    for _, id in ipairs(order) do
+        local n = math.floor(total[id] * hours)
+        if n > 0 then rewards[#rewards + 1] = { a = id, b = n } end
+    end
+    return rewards
+end
+
+local function timeZoneString()
+    local now = os.time()
+    local utc, loc = os.date("!*t", now), os.date("*t", now)
+    loc.isdst = false
+    local diff = os.difftime(os.time(loc), os.time(utc))
+    local sign = diff >= 0 and "+" or "-"
+    diff = math.abs(diff)
+    return string.format("%s%02d%02d", sign, math.floor(diff / 3600), math.floor(diff % 3600 / 60))
+end
+
+---------------------------------------------------------------- gacha
+local pool
+
+local function buildPool()
+    pool = {}
+    local items = ConfigMgr.Get(ConfigData.BaseItem)
+    for i = 1, items:GetCount() do
+        local it = items:GetByIndex(i)
+        if it and it.type == ITEM_TYPE.Hero and it.id >= 100000 and it.id < 200000 then
+            local h = cfg("BaseHero", it.effectValue2)
+            if h and it.id == h.id + 100000 and h.officialHero == 1 and h.illustratedOrder > 0 then
+                pool[#pool + 1] = { itemId = it.id, heroId = h.id, quality = h.quality, camp = h.camp }
+            end
+        end
+    end
+    olog("gacha pool size " .. #pool)
+end
+
+local function pick(quality, camp)
+    local list = {}
+    for _, e in ipairs(pool) do
+        if e.quality == quality and (camp == 0 or e.camp == camp) then list[#list + 1] = e end
+    end
+    if #list == 0 then
+        for _, e in ipairs(pool) do
+            if e.quality == quality then list[#list + 1] = e end
+        end
+    end
+    if #list == 0 then list = pool end
+    return list[math.random(#list)]
+end
+
+local function drawInfo()
+    local now = os.time() * 1000
+    return { id = ROLE_ID, curCamp = S.curCamp, openCampList = "1,2,3,4", campCnt = 0, campResetTime = now,
+        dailyCountResetTime = now, diamondCnt = 0, firstTenReset = 0, friendCnt = 0,
+        highLastResetTime = now, normalLastResetTime = now }
+end
+
+local function drawCounters()
+    local list = {}
+    for funcType, c in pairs(S.drawCount) do
+        list[#list + 1] = { id = funcType, funcType = funcType, roleId = ROLE_ID,
+            totalCount = c.total, dayCount = c.day, updateTime = os.time() * 1000 }
+    end
+    return list
+end
+
+local function countDraw(funcType, n)
+    local today = os.date("%Y%m%d")
+    if S.drawDay ~= today then
+        S.drawDay = today
+        for _, c in pairs(S.drawCount) do c.day = 0 end
+    end
+    local c = S.drawCount[funcType] or { total = 0, day = 0 }
+    c.total, c.day = c.total + n, c.day + n
+    S.drawCount[funcType] = c
+end
+
+local function draw(protoName, baseId)
+    local r = cfg("BaseRecruit", tonumber(baseId))
+    if not r then
+        send(protoName, 0, { msg = "banner tidak dikenal" })
+        return
+    end
+    if r.case == DRAWCARD_CASE.CatchEgg then
+        send(protoName, 0, { msg = "gacha pet belum didukung" })
+        return
+    end
+    if not pool then buildPool() end
+    local n = (r.time and r.time > 0) and r.time or 1
+    if heroCount() + n > HERO_CAP then
+        send(protoName, 0, { msg = "hero sudah penuh" })
+        return
+    end
+    local camp = 0
+    if r.case == 3 then camp = (r.camp and r.camp > 0) and r.camp or S.curCamp end
+    local top, mid = 10, 40
+    if r.case == 2 then top, mid = 3, 22 end
+    local rewards, ids, gotTop = {}, {}, false
+    for i = 1, n do
+        local roll = math.random() * 100
+        local quality = roll < top and 8 or (roll < top + mid and 6 or 4)
+        if n >= 10 and i == n and not gotTop and r.case ~= 2 then quality = 8 end
+        if quality == 8 then gotTop = true end
+        local e = pick(quality, camp)
+        local h = addHero(e.heroId)
+        if h then
+            ids[#ids + 1] = h.id
+            rewards[#rewards + 1] = { a = e.itemId, b = 1 }
+        end
+    end
+    countDraw(r.funcType, n)
+    event("draw", n)
+    ok("ProtoID_PushHeroRefresh", { type = 1, roleHeroList = heroList(ids) })
+    ok("ProtoID_PushRoleAttr", { diamond = BIG, coin = BIG })
+    ok("ProtoID_PushRoleDrawCardInfo", { roleRecruit = drawInfo(), roleRecruitFunc = drawCounters() })
+    ok(protoName, { rewards = rewards, fixRewards = {}, lvRewards = {}, resolveRewardList = {},
+        roleRecruit = drawInfo() })
+end
+
+---------------------------------------------------------------- handlers
+local function versionList()
+    return { { id = 20000, beginServerId = 1, endServerId = 999999, des = "offline", itemNotShow = "0",
+        campAmount = 5, key = 0 } }
+end
+
+local H = {}
+
+function H.ProtoID_Login() ok("ProtoID_Login", {}) end
+function H.ProtoID_ReLogin() ok("ProtoID_ReLogin", {}) end
+function H.ProtoID_Tick() ok("ProtoID_Tick", {}) end
+
+function H.ProtoID_EnterGame()
+    ok("ProtoID_EnterGame", { role = roleRecord() })
+    ok("ProtoID_PushChapterInfo", { roleCheckPoint = chapterRecord() })
+    ok("ProtoID_RoleFormation", { roleFormationList = formationList() })
+    ok("ProtoID_BaseVersionDifference", { dataList = versionList() })
+    ok("ProtoID_PushShopAllInfo", { roleShopInfoList = {} })
+    ok("ProtoID_PushRoleDrawCardInfo", { roleRecruit = drawInfo(), roleRecruitFunc = drawCounters() })
+    ok("ProtoID_PushHangUpInfo", { roleHang = hangRecord() })
+    -- what an existing save already unlocked does not pop up again
+    if not S.readSystems then
+        S.readSystems = {}
+        for _, id in ipairs(openIds()) do S.readSystems[id] = true end
+        markDirty()
+    end
+    pushOpen(true)
+    for _, fn in ipairs(Server.Api.onEnterGame) do
+        local good, err = pcall(fn)
+        if not good then olog("enter game hook failed: " .. tostring(err)) end
+    end
+end
+
+function H.ProtoID_SendReadSystemOpen(p)
+    for _, id in ipairs(split(p.readIdStr)) do S.readSystems[id] = true end
+    markDirty()
+    ok("ProtoID_SendReadSystemOpen", { roleSystemOpen = systemOpenRecord(openIds()) })
+end
+
+function H.GetSystemNow()
+    ok("GetSystemNow", { now = os.time() * 1000, timeZone = timeZoneString(), isdst = false })
+end
+
+function H.ProtoID_GetPaymentList()
+    ok("ProtoID_GetPaymentList", { group = {}, paymentList = {}, payTimes = {}, generateStateOrderList = {} })
+end
+
+function H.ProtoID_ActivityInfoList()
+    ok("ProtoID_ActivityInfoList", { activities = {}, redDotInfos = {}, activityEntryTypeList = {},
+        conditionChangeList = {}, activitytargettype = {}, baseLangType = {} })
+end
+
+function H.ProtoID_GetSeverOpenList() ok("ProtoID_GetSeverOpenList", { openHeroList = {} }) end
+function H.ProtoID_GetHeroList() ok("ProtoID_GetHeroList", { heroList = heroList() }) end
+function H.ProtoID_GetAllRune() ok("ProtoID_GetAllRune", { roleRuneList = {} }) end
+function H.ProtoID_GetAllEquip() ok("ProtoID_GetAllEquip", { roleEquipList = {} }) end
+function H.ProtoID_GetRoleToyList() ok("ProtoID_GetRoleToyList", { roleToyList = {} }) end
+function H.ProtoID_ItemList() ok("ProtoID_ItemList", { roleItems = itemList(), roleUseItems = {} }) end
+function H.ProtoID_RoleFormation() ok("ProtoID_RoleFormation", { roleFormationList = formationList() }) end
+function H.ProtoID_PushChapterInfo() ok("ProtoID_PushChapterInfo", { roleCheckPoint = chapterRecord() }) end
+function H.ProtoID_BaseVersionDifference() ok("ProtoID_BaseVersionDifference", { dataList = versionList() }) end
+function H.ProtoID_SetGuideStep() ok("ProtoID_SetGuideStep", {}) end
+function H.ProtoID_GetGuideInfo()
+    ok("ProtoID_GetGuideInfo", { roleGuide = { index = 100000, completeGuideList = {} } })
+end
+
+function H.ProtoID_PushRoleDrawCardInfo()
+    ok("ProtoID_PushRoleDrawCardInfo", { roleRecruit = drawInfo(), roleRecruitFunc = drawCounters() })
+end
+function H.ProtoID_InitDrawCardInfo()
+    ok("ProtoID_InitDrawCardInfo", { roleRecruit = drawInfo(), roleRecruitFunc = drawCounters() })
+end
+function H.ProtoID_DrawCard(p) draw("ProtoID_DrawCard", p.baseId) end
+function H.ProtoID_DrawCardFirst(p) draw("ProtoID_DrawCardFirst", p.baseId) end
+function H.ProtoID_DrawCardFirstEnd()
+    ok("ProtoID_DrawCardFirstEnd", { rewards = {}, fixRewards = {}, lvRewards = {} })
+end
+function H.ProtoID_SetCamp(p)
+    S.curCamp = tonumber(p.camp) or tonumber(p.curCamp) or S.curCamp
+    markDirty()
+    ok("ProtoID_SetCamp", { roleRecruit = drawInfo() })
+end
+
+local function saveFormation(p)
+    local t = tonumber(p.type) or FORMATION_STAGE
+    local f = { type = t, heroListStr = p.heroList or "", carrierListStr = p.carrierList or "",
+        supportHeroListStr = p.supportHeroList or "", hideHeroStr = p.hideHeroStr or "" }
+    S.formations[t] = f
+    markDirty()
+    return formationRecord(f)
+end
+function H.ProtoID_SetRoleFormation(p)
+    local f = saveFormation(p)
+    ok("ProtoID_SetRoleFormation", { formation = f, fightType = tonumber(p.fightType) or 0 })
+end
+function H.ProtoID_SetFormationOnly(p)
+    ok("ProtoID_SetFormationOnly", { formation = saveFormation(p) })
+end
+
+local pendingBoss
+function H.ProtoID_ChallengeCheckPointBoss(p)
+    local cp = cfg("BaseCheckPoint", tonumber(p.checkPointId))
+    pendingBoss = cp and cp.id
+    ok("ProtoID_ChallengeCheckPointBoss", { eventId = 0 })
+    if cp then Server.Api.startBattle(BattleType.EBoss, cp.formationId, FORMATION_STAGE) end
+end
+function H.ProtoID_CheckPointRefreshMonster() ok("ProtoID_CheckPointRefreshMonster", {}) end
+function H.ProtoID_CheckPointKillMonsterTeam()
+    ok("ProtoID_CheckPointKillMonsterTeam", { passCheckPoint = 0, roleCheckPoint = {}, rewardList = {},
+        exRewardList = {} })
+end
+
+function H.ProtoID_ChallengeBossResult(p)
+    local win = p.isWin == true or tonumber(p.isWin) == 1
+    local cp = cfg("BaseCheckPoint", tonumber(p.checkPointId))
+    local rewards, passChapter = {}, 0
+    if win and cp then
+        local chapter = cfg("BaseChapter", cp.chapter)
+        local first = cp.chapter > S.chapter.curChapter
+            or (cp.chapter == S.chapter.curChapter and cp.floor > S.chapter.curFloor)
+        if first then
+            S.chapter.curChapter, S.chapter.curFloor = cp.chapter, cp.floor
+            S.roleLevel = S.roleLevel + 1
+            rewards = giftRewards(cp.passReward)
+            markDirty()
+            ok("ProtoID_PushRoleAttr", { level = S.roleLevel })
+            pushOpen()
+        end
+        if chapter and cp.floor >= chapter.pointNum then passChapter = 1 end
+        grant(rewards)
+    end
+    ok("ProtoID_ChallengeBossResult", { isWin = win, roleCheckPoint = chapterRecord(), rewardList = rewards,
+        exRewardList = {}, isPassChapter = passChapter, eventId = 0 })
+end
+
+function H.ProtoID_ReceiveChapterBox(p)
+    local chapter = cfg("BaseChapter", tonumber(p.baseId))
+    local taken = {}
+    for _, id in ipairs(split(S.chapter.drawChapterBoxListStr)) do taken[id] = true end
+    local rewards = {}
+    if chapter and not taken[chapter.id] then
+        local list = split(S.chapter.drawChapterBoxListStr)
+        list[#list + 1] = chapter.id
+        S.chapter.drawChapterBoxListStr = table.concat(list, ",")
+        rewards = giftRewards(chapter.reward)
+        markDirty()
+        grant(rewards)
+    end
+    ok("ProtoID_ReceiveChapterBox", { roleCheckPoint = chapterRecord(), rewardList = rewards })
+end
+
+local function collectAfk(name)
+    local rewards = afkRewards(name == "ProtoID_ChapterQuickly" and 2 * 3600 or (os.time() - S.hangBegin))
+    if name == "ProtoID_ChapterReward" then
+        S.hangBegin = os.time()
+        markDirty()
+    end
+    grant(rewards)
+    event(name == "ProtoID_ChapterReward" and "afk" or "quickAfk")
+    ok(name, { roleHang = hangRecord(), rewardList = rewards, activityRewardList = {} })
+end
+function H.ProtoID_ChapterReward() collectAfk("ProtoID_ChapterReward") end
+function H.ProtoID_ChapterQuickly() collectAfk("ProtoID_ChapterQuickly") end
+
+function H.ProtoID_HeroLvUp(p)
+    local h = S.heroes[tonumber(p.heroId)]
+    if not h then send("ProtoID_HeroLvUp", 0, { msg = "hero tidak ada" }) return end
+    h.lv = math.max(tonumber(p.level) or (h.lv + 1), 1)
+    markDirty()
+    ok("ProtoID_HeroLvUp", { roleHero = heroRecord(h) })
+end
+
+function H.ProtoID_HeroStarUp(p)
+    local h = S.heroes[split(p.heroIdList)[1] or 0]
+    local base = h and cfg("BaseHero", h.baseId)
+    if not h or not base or h.star >= base.maxStar or not cfg("BaseHeroStar", h.baseId * 100 + h.star + 1) then
+        send("ProtoID_HeroStarUp", 0, { msg = "bintang sudah maksimal" })
+        return
+    end
+    local used = {}
+    for _, id in ipairs(split(p.useHeroIdList)) do
+        if id ~= 0 and id ~= h.id then used[#used + 1] = id end
+    end
+    removeHeroes(used)
+    h.star = h.star + 1
+    markDirty()
+    ok("ProtoID_HeroStarUp", { roleHeroList = { heroRecord(h) }, backRewardList = {}, roleEquipList = {},
+        roleRuneList = {}, roleToyList = {} })
+end
+
+function H.ProtoID_HeroBreak(p)
+    local ids = split(p.heroIdList)
+    removeHeroes(ids)
+    event("dismiss", #ids)
+    ok("ProtoID_HeroBreak", { resolveRewardList = {}, baseEqupList = {} })
+end
+
+function H.ProtoID_CalcSingleHeroAttr(p)
+    local h = S.heroes[tonumber(p.heroId)]
+    ok("ProtoID_CalcSingleHeroAttr", { roleHero = h and heroRecord(h) or nil })
+end
+
+-- battle results arrive as one request; modules register per battle type
+local battles = {}
+function H.ProtoID_BattleEnd(p)
+    local handler = battles[tonumber(p.fightType) or -1]
+    if handler then
+        handler(p, p.isWin == true or tonumber(p.isWin) == 1)
+    else
+        olog("battle result not handled, type " .. tostring(p.fightType))
+        send("ProtoID_BattleEnd", 0, { msg = "" })
+    end
+end
+
+---------------------------------------------------------------- feature modules
+local api = {
+    grantByType = grantByType,
+    battles = battles,
+    H = H, ok = ok, send = send, cfg = cfg, markDirty = markDirty, olog = olog, split = split, copy = copy,
+    grant = grant, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
+    heroRecord = heroRecord, addHero = addHero, pushOpen = pushOpen, roleRecord = roleRecord,
+    BIG = BIG, ROLE_ID = ROLE_ID, VIP = VIP, onEnterGame = {},
+    event = event, onEvent = onEvent, onRequest = onRequest, locked = LOCKED, grantRewards = grant,
+    save = function() return S end,
+}
+Server.Api = api
+battles[BattleType.EBoss] = function(_, isWin)
+    H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
+    pendingBoss = nil
+end
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Tower", "Offline/Misc" }) do
+    local good, err = pcall(function() require(name)(api) end)
+    if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
+end
+gearBonus = api.gearBonus
+
+---------------------------------------------------------------- plumbing
+local function newSave()
+    local now = os.time()
+    S = { version = 1, nextHeroId = 100, heroes = {}, formations = {}, items = {}, roleName = "Commander",
+        roleLevel = 1, regTime = now * 1000, curCamp = 1, hangBegin = now, drawCount = {}, drawDay = "",
+        chapter = { curChapter = 1, curFloor = 0, drawChapterBoxListStr = "" } }
+    local slots = {}
+    for i, baseId in ipairs(STARTERS) do
+        local h = addHero(baseId)
+        if h then slots[#slots + 1] = h.id .. "," .. i .. ";" end
+    end
+    S.formations[FORMATION_STAGE] = { type = FORMATION_STAGE, heroListStr = table.concat(slots) }
+    dirty = true
+end
+
+function Server.Init()
+    math.randomseed(os.time())
+    S = Save.Load()
+    if not S or not S.heroes then
+        olog("new game")
+        newSave()
+    else
+        olog("save loaded")
+    end
+end
+
+local nameById
+
+-- Called by the fake socket for every request the game sends.
+function Server.OnRequest(id, ...)
+    if not nameById then
+        nameById = {}
+        for name, v in pairs(netEventIDs) do nameById[v] = name end
+    end
+    if not S then Server.Init() end
+    local p, n = {}, select("#", ...)
+    for i = 1, n, 2 do
+        local k, v = select(i, ...)
+        if k ~= nil then p[k] = v end
+    end
+    local name = nameById[id] or tostring(id)
+    local handler = H[name]
+    if handler then
+        local good, err = pcall(handler, p)
+        if good then
+            for _, fn in ipairs(onRequest) do
+                local fine, problem = pcall(fn, name, p)
+                if not fine then olog("after " .. name .. ": " .. tostring(problem)) end
+            end
+        end
+        if not good then
+            olog("handler " .. name .. " failed: " .. tostring(err))
+            queue[#queue + 1] = { id = id, retcode = 0, result = { msg = "offline error" } }
+        end
+    else
+        if not unknownSeen[name] then
+            unknownSeen[name] = true
+            olog("not implemented: " .. name)
+        end
+        queue[#queue + 1] = { id = id, retcode = 0, result = { msg = "" } }
+    end
+end
+
+function Server.Later(fn)
+    queue[#queue + 1] = { fn = fn }
+end
+
+function Server.Pump()
+    if #queue == 0 then
+        if dirty and S then
+            dirty = false
+            Save.Write(S)
+        end
+        return
+    end
+    local batch = queue
+    queue = {}
+    for _, m in ipairs(batch) do
+        local good, err
+        if m.fn then
+            good, err = pcall(m.fn)
+        else
+            good, err = pcall(MinaClientLua.OnNetPacket, 0, m.id, m.retcode, m.result)
+        end
+        if not good then olog("delivery of " .. tostring(m.id) .. " failed: " .. tostring(err)) end
+    end
+end
+
+function Server.Data() return S end
+function Server.Pending() return #queue end
+
+return Server

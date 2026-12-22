@@ -1,0 +1,32 @@
+dofile("lib.lua")
+login()
+local Server = package.loaded["Offline/Server"]
+local S = Server.Data()
+local heroId = next(S.heroes)
+local function hero() return DataMgr.Get(HeroData):GetHeroEntityById(heroId) end
+local function atk() return hero().raw.atk end
+local before = atk()
+Server.Api.grant({ { a = 1102100, b = 6 }, { a = 1502000, b = 8 }, { a = 3004010, b = 2 } })
+frames(10)
+local ed = DataMgr.Get(EquipData)
+local function ids(kind) local t = {} for id in pairs(S.gear[kind]) do t[#t+1] = id end table.sort(t) return t end
+local r, e, t = ids("rune"), ids("equip"), ids("toy")
+print("got", #r, #e, #t, "client rune", ed:GetRuneEntityById(r[1]) ~= nil, "ring", ed:GetRingEntityById(e[1]) ~= nil)
+step("merge rune", function() HandlerRune.SendRuneUpLv(tostring(r[1]), "1") end)
+step("merge ring", function() HandlerEquip.SendEquipUpLv(e[1].."#", e[2].."#"..e[3].."#"..e[4].."#"..e[5]..",", "", "") end)
+r, e = ids("rune"), ids("equip")
+print("after merge", #r, #e)
+step("dress rune", function() HandlerRune.SendRuneDressOneKey(heroId) end)
+step("dress ring", function() local S5 = e[1]; HandlerEquip.SendEquipDress(S5, heroId, 5) end)
+step("toy", function() HandlerToy.SendToyWear(t[1], heroId) end)
+step("toy star", function() HandlerToy.SendToyUpStar(t[1], t[2]) end)
+print("atk", before, "->", atk(), "slots", hero():Equip(1), hero():Equip(2), hero():Equip(5), hero():Equip(6))
+for i = 1, 3 do step("refine", function() HandlerRune.SendRuneRefine(hero():Equip(1)) end) end
+step("one key", function() local n = EquipModel.GetOneKeyUpRune(hero()); HandlerRune.SendRuneDressOneKeyNew(heroId, table.concat(n, "#")) end)
+step("refine next", function() HandlerRune.SendRuneRefineNext(hero():Equip(1)) end)
+print("atk after refine", atk(), S.gear.rune[hero():Equip(1)].star, S.gear.rune[hero():Equip(1)].starExp)
+step("off rune", function() HandlerRune.SendRuneTakeOffOneKey(heroId) end)
+step("off ring", function() HandlerEquip.SendEquipTakeOff(hero():Equip(5)) end)
+step("off toy", function() HandlerToy.SendToyTakeOff(t[1]) end)
+print("atk bare", atk(), "slots", hero():Equip(1), hero():Equip(5), "waiting", next(ServerModel.CacheCountMap or {}))
+report("gear")

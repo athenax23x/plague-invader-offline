@@ -1,0 +1,190 @@
+-- Offline mod entry point. Loaded once, after all game scripts.
+if rawget(_G, "OfflineBooted") then return true end
+OfflineBooted = true
+
+local LOG = UnityEngine.Application.persistentDataPath .. "/offline_log.txt"
+do
+    local f = io.open(LOG, "w")
+    if f then
+        f:write("offline mod start\n")
+        f:close()
+    end
+end
+local lines = 0
+function OfflineLog(msg)
+    lines = lines + 1
+    if lines > 3000 then return end
+    local f = io.open(LOG, "a")
+    if f then
+        f:write(os.date("%H:%M:%S "), tostring(msg), "\n")
+        f:close()
+    end
+    pcall(logError, "[OFFLINE] " .. tostring(msg))
+end
+
+-- The game runs event handlers inside coroutines and drops their errors; keep them.
+local rawResume = coroutine.resume
+local function check(co, okay, ...)
+    if not okay then
+        OfflineLog("lua error: " .. tostring((...)) .. "\n" .. debug.traceback(co))
+    end
+    return okay, ...
+end
+coroutine.resume = function(co, ...)
+    return check(co, rawResume(co, ...))
+end
+
+local Server = require("Offline/Server")
+
+---------------------------------------------------------------- fake network
+local app = { ResetDnotClearCache = false }
+function app:SendClientCall(tcpIndex, id, ...) Server.OnRequest(id, ...) end
+function app:ConnectServer() Server.Later(function() MinaClientLua.OnConnectState(true) end) end
+function app:Close() end
+function app:IsConnecting() return false end
+-- which waiting request a reply answers (the C# client keeps this table natively)
+function app:RemoveLoadingIndex(tcpIndex, id)
+    local waiting = ServerModel and ServerModel.CacheCountMap or {}
+    if waiting[id] then return id end
+    for request in pairs(waiting) do
+        for _, reply in ipairs(LoadingNetEventIDs and LoadingNetEventIDs[request] or {}) do
+            if reply == id then return request end
+        end
+    end
+    return id
+end
+function app:RemoveLoadingAll() end
+function app:SendClientCallLose() return true end
+function app:SendClientCallReConnect() end
+function app:SendRequestToCache() end
+function app:ClearRequestCache() end
+function app:ClearMinaClientCache() end
+function app:CheckCIsBack() return true end
+
+local function createHTTPRequest(data, callback)
+    return {
+        Start = function()
+            Server.Later(function()
+                callback({ Error = nil, GetResponseText = function() return "{\"code\":0}" end })
+            end)
+        end
+    }
+end
+
+local realMina = Mina
+Mina = setmetatable({ MinaClient = { app = app, CreateHTTPRequest = createHTTPRequest } },
+    { __index = realMina })
+
+UpdateBeat:Add(function() Server.Pump() end)
+
+---------------------------------------------------------------- login without account server or SDK
+AccountSDK.IsLogin = function() return true end
+HandlerLogin.IsReleaseChannel = function() return false end
+HandlerLogin.IsDebugChannel = function() return false end
+HandlerLogin.IsGM = function() return false end
+HandlerLogin.IsPayFree = function() return false end
+
+HandlerLogin.RequestGetServerList = function()
+    local data = DataMgr.Get(ServerData)
+    data:InitServerData({
+        recommendSerId = 1,
+        server_list = { { ServerID = 1, name = "Offline", ip = "127.0.0.1", port = 1, hport = 1,
+            scope = "offline", state = 1, group = 1, opentime = 0, merge_id = 0 } },
+        server_group = { { id = 1, sort = 1, name = "Offline" } },
+        myServers = { { serverid = 1 } },
+    })
+    data:SetMyServerInfo()
+    WindEvent.Broadcast(HandlerLogin.WND_EVENT_GET_SERVER_LIST)
+end
+HandlerLogin.RequestLoginInfo = function() HandlerLogin.RequestGetServerList() end
+
+HandlerLogin.RequestLoginAccount = function()
+    MinaClientLua.sdkAccountId = "offline"
+    MinaClientLua.sdkAccountPwd = "offline"
+    MinaClientLua.accountid = 1
+    MinaClientLua.token = "offline"
+    HandlerLogin.isLoginAccount = true
+    NetLoader.ShowLoadingHttp("LoginGameServer")
+    HandlerLogin.LoginGameServer()
+end
+HandlerLogin.RequestRegisterAccount = HandlerLogin.RequestLoginAccount
+
+HandlerLogin.LoginGameServer = function()
+    MinaClientLua.SetLoginServer("127.0.0.1", 1, 1, "offline", 1)
+    MinaClientLua.ConnectServer()
+end
+
+MinaClientLua.OnConnectState = function(isSuccess)
+    NetLoader.HideLoadingHttp("connect_server")
+    NetLoader.HideLoadingHttp("LoginGameServer")
+    if isSuccess then
+        NetLoader.ShowLoadingHttp("netEventIDs.ProtoID_Login")
+        HandlerServer.SendClientCall(netEventIDs.ProtoID_Login, "accountid", 1, "serId", 1)
+    end
+end
+MinaClientLua.OnDisconnected = function() end
+
+HandlerLogin.LoginRequest = function()
+    NetLoader.ShowLoadingHttp("netEventIDs.ProtoID_EnterGame")
+    HandlerServer.SendClientCall(netEventIDs.ProtoID_EnterGame, "os", 2)
+end
+
+-- web calls to the old company servers answer empty instead of hanging
+GameRequest.ctor = function(self, url, method, params, callFunc)
+    local body = "{\"code\":0}"
+    if tostring(url):find("announcement") then body = "{\"code\":0,\"announcements\":[]}" end
+    Server.Later(function()
+        if callFunc then callFunc(nil, body) end
+    end)
+end
+HandlerLogin.GetFission = function() end
+
+---------------------------------------------------------------- locked features
+local checkOpen = RoleSystemOpenModel.CheckSystemOpen
+RoleSystemOpenModel.CheckSystemOpen = function(systemId, showTips, ...)
+    if Server.LOCKED[systemId] then
+        local text = "Fitur ini butuh server online, tidak tersedia di mode offline"
+        if showTips then GlobalFunc.ShowTipWin(text) end
+        return false, text, {}
+    end
+    return checkOpen(systemId, showTips, ...)
+end
+
+-- windows that need other players, real money or the company's web pages
+local ONLINE_ONLY = {}
+OfflineBlockedWindows = ONLINE_ONLY
+for name in string.gmatch([[ChatMain ChatPlayerInfo WndChatOption WndChatFace WndVipMain WndVipPrivileges
+    WndVipLevelUp WndFirstCharge WndContinueRecharge WndDayRechargeIntegral WndDailyRecharge WndDailyPay
+    WndMonthFundShop WndBuyDailyGift DrechargeMain WndCommunity WndSVIPQRCode WndInvite WndUseInviteCode
+    WndGiftCode WndFriendMain WndFriendManage WndRankMain WndRankListMain WndPanelRank WndRankActivity
+    WndPeopleRankActivity WndMergeActivityRank WndWarOderMain WndWarOderBuy WndWarOderExp WndChampionMain
+    WndChampionBattleMain WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do
+    ONLINE_ONLY[name] = true
+end
+local quietUntil = os.time() + 15     -- automatic popups right after login stay silent
+local function blocked(windName)
+    if not ONLINE_ONLY[windName] then return false end
+    OfflineLog("blocked online window " .. windName)
+    if os.time() > quietUntil then
+        GlobalFunc.ShowTipWin("Fitur ini butuh server online, tidak tersedia di mode offline")
+    end
+    return true
+end
+for _, fn in ipairs({ "ShowWind", "CreatWind", "PopupShowWind" }) do
+    local original = UIWindManage[fn]
+    UIWindManage[fn] = function(windName, ...)
+        if blocked(windName) then return end
+        return original(windName, ...)
+    end
+end
+
+---------------------------------------------------------------- offline comforts
+HandlerRookieGuideMain.isOpenGuide = false
+HeroModel.MaxHaveNum = function() return Server.HERO_CAP end
+ServerModel.ReConnectTime = 1000000000
+HandlerMessage.ShowTimeOutTips = function() end
+
+Server.Init()
+OfflineLog("offline mod ready")
+
+return true
