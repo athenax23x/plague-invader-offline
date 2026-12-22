@@ -1,0 +1,397 @@
+-- Titan Core / Carrier Nuclear (system 185): 60-cell board and bag grids, draw, merge, move, swap, decompose.
+return function(api)
+    local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
+    local BOARD, BAG = 0, 1
+    local COLS, TOTAL, START_UNLOCK = 6, 60, 12
+    local ROWS = TOTAL / COLS
+
+    local function newGrid()
+        local g = {}
+        for i = 0, TOTAL - 1 do
+            g[i + 1] = { id = i, state = i < START_UNLOCK and 1 or 0, coreId = 0 }
+        end
+        return g
+    end
+
+    local function state()
+        local S = api.save()
+        if not S.nuclear then
+            S.nuclear = { nextId = 1, cores = {}, [BOARD] = newGrid(), [BAG] = newGrid() }
+        end
+        return S.nuclear
+    end
+
+    local lvCache
+    local function coreLvRow(coreType, lv)
+        if not lvCache then
+            lvCache = {}
+            local t = ConfigMgr.Get(ConfigData.BaseCoreLv)
+            for i = 1, t:GetCount() do
+                local r = t:GetByIndex(i)
+                if r then
+                    lvCache[r.coreType] = lvCache[r.coreType] or {}
+                    lvCache[r.coreType][r.coreLv] = r
+                end
+            end
+        end
+        return lvCache[coreType] and lvCache[coreType][lv]
+    end
+
+    local function holdCells(cellType, cellId)
+        if not cellId or cellId < 0 or cellId >= TOTAL then return nil end
+        local row, col = math.floor(cellId / COLS), cellId % COLS
+        if cellType == 1 then
+            return { cellId }
+        elseif cellType == 2 then
+            if col >= COLS - 1 then return nil end
+            return { cellId, cellId + 1 }
+        elseif cellType == 3 then
+            if row >= ROWS - 1 then return nil end
+            return { cellId, cellId + COLS }
+        elseif cellType == 4 then
+            if col >= COLS - 1 or row >= ROWS - 1 then return nil end
+            return { cellId, cellId + 1, cellId + COLS, cellId + COLS + 1 }
+        end
+        return nil
+    end
+
+    local function canPlace(grid, cellType, cellId, ignoreIds)
+        local cells = holdCells(cellType, cellId)
+        if not cells then return nil end
+        for _, id in ipairs(cells) do
+            local cell = grid[id + 1]
+            if not cell or cell.state == 0 then return nil end
+            if cell.state == 2 and not (ignoreIds and ignoreIds[cell.coreId]) then return nil end
+        end
+        return cells
+    end
+
+    local function findSpot(grid, cellType)
+        for id = 0, TOTAL - 1 do
+            local cells = canPlace(grid, cellType, id)
+            if cells then return id, cells end
+        end
+        return nil
+    end
+
+    local function setCells(grid, cells, occupied, coreId)
+        local changed = {}
+        for _, id in ipairs(cells or {}) do
+            local cell = grid[id + 1]
+            if cell then
+                cell.state = occupied and 2 or 1
+                cell.coreId = occupied and coreId or 0
+                changed[#changed + 1] = api.copy(cell)
+            end
+        end
+        return changed
+    end
+
+    local function clearCoreCells(grid, c)
+        local cells = holdCells(c.cellType, c.cellId)
+        return setCells(grid, cells, false, 0)
+    end
+
+    local function mergeChanges(a, b)
+        local seen, out = {}, {}
+        for _, list in ipairs({ a, b }) do
+            for _, cell in ipairs(list or {}) do
+                if not seen[cell.id] then
+                    seen[cell.id] = true
+                    out[#out + 1] = cell
+                end
+            end
+        end
+        return out
+    end
+
+    local function corePower(c)
+        local row = coreLvRow(c.type, c.lv)
+        if not row then return 0 end
+        local power = 0
+        for _, field in ipairs({ row.heroAttr, row.vehicleAttr }) do
+            for id in tostring(field or ""):gmatch("%d+") do
+                local attr = cfg("BaseAttr", tonumber(id))
+                if attr and attr.power then power = power + attr.power end
+            end
+        end
+        for id in tostring(row.SkillsId or ""):gmatch("%d+") do
+            local skill = cfg("BaseSkills", tonumber(id))
+            if skill and skill.power then power = power + skill.power end
+        end
+        return math.floor(power)
+    end
+
+    local function coreRecord(c)
+        return {
+            id = c.id,
+            position = c.position,
+            cellId = c.cellId,
+            cellType = c.cellType,
+            type = c.type,
+            lv = c.lv,
+            coreLvId = c.coreLvId,
+            exp = c.exp or 0,
+            power = corePower(c),
+        }
+    end
+
+    local function coreList(n)
+        local out = {}
+        for _, c in pairs(n.cores) do out[#out + 1] = coreRecord(c) end
+        table.sort(out, function(a, b) return a.id < b.id end)
+        return out
+    end
+
+    local function effectiveList(n)
+        local best = {}
+        for _, c in pairs(n.cores) do
+            if c.position == BOARD then
+                if not best[c.type] or c.lv > best[c.type].lv then best[c.type] = c end
+            end
+        end
+        local out = {}
+        for _, c in pairs(best) do out[#out + 1] = coreRecord(c) end
+        table.sort(out, function(a, b) return a.type < b.type end)
+        return out
+    end
+
+    local function pushEffective(n)
+        ok("ProtoID_CoreEffectiveList", { list = effectiveList(n) })
+    end
+
+    local function parseRewards(str)
+        local out = {}
+        for item, count in tostring(str or ""):gmatch("(%d+)#(%d+)") do
+            out[#out + 1] = { a = tonumber(item), b = tonumber(count) }
+        end
+        return out
+    end
+
+    local function rollCoreType()
+        local r = math.random(100)
+        local targetQ = r <= 70 and 6 or (r <= 95 and 8 or 10)
+        local pool = {}
+        local t = ConfigMgr.Get(ConfigData.BaseCoreType)
+        for i = 1, t:GetCount() do
+            local row = t:GetByIndex(i)
+            if row and row.quality == targetQ then pool[#pool + 1] = row end
+        end
+        if #pool == 0 then
+            for i = 1, t:GetCount() do
+                local row = t:GetByIndex(i)
+                if row then pool[#pool + 1] = row end
+            end
+        end
+        return pool[math.random(#pool)]
+    end
+
+    local function parseMovePairs(raw)
+        local out = {}
+        if type(raw) == "table" then
+            for k, v in pairs(raw) do
+                local cellId, coreId = tonumber(k), tonumber(v)
+                if cellId and coreId then out[#out + 1] = { coreId = coreId, cellId = cellId } end
+            end
+        elseif raw ~= nil then
+            for id, cell in tostring(raw):gmatch("(%d+)[,:](%d+)") do
+                out[#out + 1] = { coreId = tonumber(id), cellId = tonumber(cell) }
+            end
+        end
+        return out
+    end
+
+    function H.ProtoID_TitanCoreOpenTime()
+        ok("ProtoID_TitanCoreOpenTime", { gdOpenUtc = os.time() - 86400 })
+    end
+
+    function H.ProtoID_GetTitanCoreInfo()
+        local n = state()
+        ok("ProtoID_GetTitanCoreInfo", {
+            core = coreList(n),
+            corePlates = api.copy(n[BOARD]),
+            coreBags = api.copy(n[BAG]),
+        })
+    end
+
+    function H.ProtoID_CoreEffectiveList()
+        pushEffective(state())
+    end
+
+    function H.ProtoID_TitanCorePrizeDraw(p)
+        local n = state()
+        local recruitId = tonumber(p.baseId) or 30010101
+        local recruit = cfg("BaseRecruit", recruitId)
+        if not recruit or recruit.case ~= 3001 then
+            return send("ProtoID_TitanCorePrizeDraw", 0, { msg = "tidak bisa" })
+        end
+        local typeRow = rollCoreType()
+        local lvRow = typeRow and coreLvRow(typeRow.id, 1)
+        if not typeRow or not lvRow then
+            return send("ProtoID_TitanCorePrizeDraw", 0, { msg = "tidak bisa" })
+        end
+        local pos, cellId, cells = BOARD, findSpot(n[BOARD], typeRow.cellType)
+        if not cellId then
+            pos = BAG
+            cellId, cells = findSpot(n[BAG], typeRow.cellType)
+        end
+        if not cellId then
+            return send("ProtoID_TitanCorePrizeDraw", 1610, { msg = "ruang penuh" })
+        end
+        if not api.pay(recruit.coinType, recruit.coinNum) then
+            return send("ProtoID_TitanCorePrizeDraw", 0, { msg = "bahan kurang" })
+        end
+        local core = {
+            id = n.nextId,
+            position = pos,
+            cellId = cellId,
+            cellType = typeRow.cellType,
+            type = typeRow.id,
+            lv = 1,
+            coreLvId = lvRow.id,
+            exp = 0,
+        }
+        n.nextId = n.nextId + 1
+        n.cores[core.id] = core
+        setCells(n[pos], cells, true, core.id)
+        api.markDirty()
+        ok("ProtoID_PushCoreUpdate", { core = coreRecord(core) })
+        pushEffective(n)
+        ok("ProtoID_TitanCorePrizeDraw", {})
+    end
+
+    function H.ProtoID_TitanCoreLevelUp(p)
+        local n = state()
+        local c = n.cores[tonumber(p.coreId)]
+        local u = n.cores[tonumber(p.useCoreId)]
+        local pos = tonumber(p.position) or (c and c.position) or BOARD
+        if not c or not u or c.id == u.id or c.position ~= pos or u.position ~= pos then
+            return send("ProtoID_TitanCoreLevelUp", 0, { msg = "tidak bisa" })
+        end
+        local typeRow = cfg("BaseCoreType", c.type)
+        local nextLv = coreLvRow(c.type, c.lv + 1)
+        if not typeRow or c.type ~= u.type or c.lv ~= u.lv or c.lv >= (typeRow.maxLevel or 1) or not nextLv then
+            return send("ProtoID_TitanCoreLevelUp", 0, { msg = "tidak cocok" })
+        end
+        local freed = clearCoreCells(n[pos], u)
+        n.cores[u.id] = nil
+        c.lv = c.lv + 1
+        c.coreLvId = nextLv.id
+        api.markDirty()
+        local payload = {
+            position = pos,
+            roleTitanCore = coreRecord(c),
+            delId = u.id,
+        }
+        if pos == BOARD then payload.plateList = freed else payload.bagList = freed end
+        ok("ProtoID_TitanCoreLevelUp", payload)
+        pushEffective(n)
+    end
+
+    function H.ProtoID_TitanCoreDestroy(p)
+        local n = state()
+        local c = n.cores[tonumber(p.id)]
+        if not c then return send("ProtoID_TitanCoreDestroy", 0, { msg = "tidak ditemukan" }) end
+        local lvRow = coreLvRow(c.type, c.lv)
+        local rewards = lvRow and parseRewards(lvRow.decompose) or {}
+        local pos = c.position
+        local freed = clearCoreCells(n[pos], c)
+        n.cores[c.id] = nil
+        if #rewards > 0 then api.grant(rewards) end
+        api.markDirty()
+        ok("ProtoID_TitanCoreDestroy", {
+            position = pos,
+            coreId = c.id,
+            plateList = freed,
+            rewardList = rewards,
+        })
+        pushEffective(n)
+    end
+
+    function H.ProtoID_TitanCoreMove(p)
+        local n = state()
+        local pos = tonumber(p.position) or BOARD
+        local grid = n[pos]
+        if not grid then return send("ProtoID_TitanCoreMove", 0, { msg = "tidak bisa" }) end
+        local moves = parseMovePairs(p.param)
+        if #moves == 0 then return send("ProtoID_TitanCoreMove", 0, { msg = "tidak bisa" }) end
+        local moving = {}
+        for _, m in ipairs(moves) do
+            local c = n.cores[m.coreId]
+            if not c or c.position ~= pos then return send("ProtoID_TitanCoreMove", 0, { msg = "tidak bisa" }) end
+            moving[c.id] = true
+        end
+        local targets = {}
+        for _, m in ipairs(moves) do
+            local c = n.cores[m.coreId]
+            local cells = canPlace(grid, c.cellType, m.cellId, moving)
+            if not cells then return send("ProtoID_TitanCoreMove", 0, { msg = "posisi tidak valid" }) end
+            targets[#targets + 1] = { core = c, cellId = m.cellId, cells = cells }
+        end
+        local changed = {}
+        for _, t in ipairs(targets) do
+            changed = mergeChanges(changed, clearCoreCells(grid, t.core))
+        end
+        local updated = {}
+        for _, t in ipairs(targets) do
+            t.core.cellId = t.cellId
+            changed = mergeChanges(changed, setCells(grid, t.cells, true, t.core.id))
+            updated[#updated + 1] = coreRecord(t.core)
+        end
+        api.markDirty()
+        ok("ProtoID_TitanCoreMove", { position = pos, list = changed, roleTitanCores = updated })
+    end
+
+    function H.ProtoID_TitanCorePutBag(p)
+        local n = state()
+        local c = n.cores[tonumber(p.id)]
+        if not c or c.position ~= BOARD then return send("ProtoID_TitanCorePutBag", 0, { msg = "tidak ditemukan" }) end
+        local cellId, cells = findSpot(n[BAG], c.cellType)
+        if not cellId then return send("ProtoID_TitanCorePutBag", 1610, { msg = "tas penuh" }) end
+        local boardChanged = clearCoreCells(n[BOARD], c)
+        c.position, c.cellId = BAG, cellId
+        local bagChanged = setCells(n[BAG], cells, true, c.id)
+        api.markDirty()
+        ok("ProtoID_TitanCorePutBag", {
+            plateList = boardChanged,
+            bag = bagChanged,
+            core = coreRecord(c),
+        })
+        pushEffective(n)
+    end
+
+    function H.ProtoID_TitanCorePutPlate(p)
+        local n = state()
+        local c = n.cores[tonumber(p.id)]
+        if not c or c.position ~= BAG then return send("ProtoID_TitanCorePutPlate", 0, { msg = "tidak ditemukan" }) end
+        local cellId, cells = findSpot(n[BOARD], c.cellType)
+        if not cellId then return send("ProtoID_TitanCorePutPlate", 1610, { msg = "papan penuh" }) end
+        local bagChanged = clearCoreCells(n[BAG], c)
+        c.position, c.cellId = BOARD, cellId
+        local boardChanged = setCells(n[BOARD], cells, true, c.id)
+        api.markDirty()
+        ok("ProtoID_TitanCorePutPlate", {
+            corePlates = boardChanged,
+            coreBags = bagChanged,
+            core = coreRecord(c),
+        })
+        pushEffective(n)
+    end
+
+    function H.ProtoID_TitanCoreUnlock(p)
+        local n = state()
+        local pos = tonumber(p.type or p.position) or BOARD
+        local grid = n[pos]
+        if not grid then return send("ProtoID_TitanCoreUnlock", 0, { msg = "tidak bisa" }) end
+        local list = {}
+        for i = 1, TOTAL do
+            if grid[i].state == 0 then
+                grid[i].state = 1
+                list[#list + 1] = api.copy(grid[i])
+                break
+            end
+        end
+        if #list > 0 then api.markDirty() end
+        ok("ProtoID_TitanCoreUnlock", { type = pos, list = list })
+    end
+end

@@ -28,7 +28,7 @@ File: `Gear.lua`, `Progress.lua`, `Carrier.lua`, `Misc.lua`, `Shop.lua`, `Tasks.
 - [x] Map Event (`151`, `mod/lua/Offline/MapEvent.lua`) + `test/map_event.lua`
 - [x] Audit 12 sisa `PENDING` (`78, 99, 105, 107, 108, 119, 130, 131, 153, 155, 180, 185`): tabel status di bawah
 - [x] Smoke test UI langsung (`test/new_modules_ui.lua`) untuk 6 modul baru: semua 5 jendela utama terbuka tanpa error
-- [ ] Titan Core / `CarrierNuclear` (`185`) — prioritas implementasi utama (config & handler lengkap)
+- [x] Titan Core / `CarrierNuclear` (`185`, `mod/lua/Offline/CarrierNuclear.lua`) + `test/carrier_nuclear.lua` (60 sel board/bag, draw, merge, move, destroy, putBag/putPlate, unlock, `WndCarrierNuclear` terbuka tanpa error)
 - [ ] Arcade `MiniGame` / Lucky Turn (`153`) — config & handler lengkap (`handlerhappytown.lua.txt`)
 
 ## Audit sisa `PENDING` (setelah `90be3b2`)
@@ -36,7 +36,7 @@ File: `Gear.lua`, `Progress.lua`, `Carrier.lua`, `Misc.lua`, `Shop.lua`, `Tasks.
 | ID | Sistem | Bukti di file game & repo | Status |
 |---|---|---|---|
 | `180` | `HeroReturn` | `ProtoID_HeroRollBack` **sudah ada** di `Misc.lua:54-66` (belum ada tes khusus & masih ada di `PENDING`) | Sudah diimplementasikan — perlu tes & dibuka Claude/sesi berikut |
-| `185` | `CarrierNuclear` | `handlercarriernuclear.lua.txt` (12 ProtoID) + `BaseCoreType`/`BaseCoreLv`/`BaseCoreShow`/`BaseNuclearEnergyLevel`, dipakai `CarrierModel.GetCarrierAttr` | **Siap diimplementasikan** |
+| `185` | `CarrierNuclear` | `mod/lua/Offline/CarrierNuclear.lua` + `test/carrier_nuclear.lua` | **Selesai** |
 | `153` | `MiniGame` | `handlerhappytown.lua.txt` (`NotifyMiniGameOpen`, `MiniGameChallengeInfo`, `MiniGameLuckTurn`) + `BaseMiniGame*` | **Siap diimplementasikan** |
 | `155` | `OnlineGifts` | `handleronlinegifts.lua.txt` ada, tapi bergantung jadwal event `ActivityData` (`ActivityModel.ActivityType.OnlineGifts`) | Tertahan jadwal live event (tetap `PENDING`) |
 | `105` | `Artifact` | UI ada (`ui/artifact/*`), tetapi modul `HandlerArtifact` **tidak ada** di build klien ini | Handler hilang di build (tetap `PENDING`) |
