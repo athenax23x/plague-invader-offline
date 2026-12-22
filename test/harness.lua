@@ -185,16 +185,27 @@ SceneManager.LoadSceneWithCallBack = function(self, scene, cb) SCENE_CALLBACK = 
 WINDOWS = {}
 UIWindManage.ShowWind = function(name) WINDOWS[#WINDOWS + 1] = name; return mock("wnd." .. name) end
 
-function frames(n)
+-- The clock the scripts see: the real one plus the time that passed in frames.
+local realTime, realDate, ahead = os.time, os.date, 0
+os.time = function(t) if t then return realTime(t) end return realTime() + ahead end
+os.date = function(format, t) return realDate(format or "%c", t or os.time()) end
+
+-- Lets n frames pass, each one second long or as long as given: frames(1, 86400) is a day. Clock and timers move together;
+-- a timer waits for its interval, so a delay up to a second is due in the next frame.
+function frames(n, seconds)
+    seconds = seconds or 1
     local Server = package.loaded["Offline/Server"]
     for _ = 1, n or 1 do
+        ahead = ahead + seconds
         Server.Pump()
         local due = {}
         for i, t in ipairs(TIMERS) do due[i] = t end
         for _, t in ipairs(due) do
             -- endless timers (rep 0) only run when a test asks for them
             if t.rep > 0 or ENDLESS_TIMERS then
-                if not t.removed then
+                t.waited = (t.waited or 0) + seconds
+                if not t.removed and t.waited >= (tonumber(t.interval) or 0) then
+                    t.waited = 0
                     if t.rep == 1 then fgui.remove_timer(t.func, t.obj) end
                     if t.rep > 1 then t.rep = t.rep - 1 end
                     local good, err = pcall(t.func, t.obj)

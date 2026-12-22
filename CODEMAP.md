@@ -12,7 +12,7 @@
 
 ## Timers
 
-**PI-03 · A delayed action fires immediately.** Read `test/harness.lua:151–164` and `:188–206` for interval storage and dispatch in `frames`. Use one synthetic timer. For the HappyTown case, look at `test/mini_game.lua:17,56` for timer removal. Only inspect `MiniGame.lua:74–90` if the requested callback is still wrong after the scheduler is isolated.
+**PI-03 · A delayed action fires immediately.** Read `fgui.add_timer` and `frames` in `test/harness.lua`. A frame lasts one second by default and `frames(n, seconds)` passes longer ones, with the clock and the timers moving together. The regression is `test/timers.lua`, including the HappyTown midnight timer. Only inspect `MiniGame.lua:74–90` if the requested callback is still wrong after the scheduler is isolated.
 
 ## Progress
 
