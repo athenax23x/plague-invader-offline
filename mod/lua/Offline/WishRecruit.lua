@@ -1,7 +1,7 @@
 -- Permanent Wish Recruit (system 178): pick two wish heroes and draw 1x or 5x with pity.
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
-    local unreleased = require("Offline/Unreleased").heroes
+    local Unreleased = require("Offline/Unreleased")
     local MAX_PITY = 40
     local FILLERS = {
         { a = 16, b = 200 },
@@ -27,7 +27,7 @@ return function(api)
             local t = ConfigMgr.Get(ConfigData.BaseHero)
             for i = 1, t:GetCount() do
                 local r = t:GetByIndex(i)
-                if r and r.star == 5 and r.quality == 8 and r.camp >= 1 and r.camp <= 5 and not unreleased[r.id]
+                if r and r.star == 5 and r.quality == 8 and r.camp >= 1 and r.camp <= 5 and Unreleased.item(r.itemId) == r.itemId
                     and r.itemId ~= 0 and not seen[r.itemId] and cfg("BaseItem", r.itemId) then
                     seen[r.itemId] = true
                     poolCache[#poolCache + 1] = r.id
