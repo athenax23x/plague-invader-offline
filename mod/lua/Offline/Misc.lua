@@ -110,7 +110,7 @@ return function(api)
         used[kind] = used[kind] + 1
         api.markDirty()
         api.event("exchange")
-        ok("ProtoID_MoneyExchange", { roleMoneyExchange = exchangeRecord(), money = row["money" .. kind], isHit = false })
+        ok("ProtoID_MoneyExchange", { roleMoneyExchange = exchangeRecord(), money = math.floor(row["money" .. kind] * (1 + api.buffValue(6))), isHit = false })
     end
 
     ---------------------------------------------------------------- hero bonds
@@ -176,11 +176,15 @@ return function(api)
         end
         own.skillLv = (own.skillLv or 0) + 1
         api.markDirty()
+        api.refreshHeroes()
         ok("ProtoID_UpFetterSkillLv", { roleFetter = (fetterRecord(row)) })
     end
 
     api.onRequest[#api.onRequest + 1] = function(name)
-        if name ~= "ProtoID_RoleFetterInfo" and noteStars() then H.ProtoID_RoleFetterInfo() end
+        if name ~= "ProtoID_RoleFetterInfo" and noteStars() then
+            H.ProtoID_RoleFetterInfo()
+            api.refreshHeroes()
+        end
     end
 
     ---------------------------------------------------------------- hero book
@@ -228,6 +232,7 @@ return function(api)
             state().treasure[id] = 1
             count = count - 1
             H.ProtoID_SecretTreasureList()
+            api.refreshBuffs()
             ok("ProtoID_ActiveSecretTreasure", { roleSecretTreasure = treasureRecord(id) })
         end
         api.addItem(item.id, count)
@@ -247,6 +252,7 @@ return function(api)
         state().treasure[id] = star + 1
         api.markDirty()
         H.ProtoID_SecretTreasureList()
+        api.refreshBuffs()
         ok("ProtoID_UpgradeSecretTreasure", { roleSecretTreasure = treasureRecord(id) })
     end
 
@@ -278,25 +284,68 @@ return function(api)
         return fetterRows
     end
 
-    api.statSources[#api.statSources + 1] = function(h, total)
-        local base = cfg("BaseHero", h.baseId)
-        for id, star in pairs(state().treasure) do
-            local row = cfg("BaseSecretTreasureStar", id * 100 + star)
-            if row then
-                api.addAttr(total, row.attr)
-                for camp in tostring(row.camp):gmatch("%d+") do
-                    if base and tonumber(camp) == base.camp then api.addAttr(total, row.campAttr) end
-                end
-            end
-        end
+    api.accountSources[#api.accountSources + 1] = function(total)
         for _, row in ipairs(getFetterRows()) do
             local score, known = fetterRecord(row)
             if known > 0 then
                 local best
                 local needs, attrs = api.split(row.integral), api.split(row.attrId)
                 for i, need in ipairs(needs) do if score.integer >= need then best = attrs[i] end end
-                api.addAttr(total, best)
+                api.addAttr(total, best, 1, RoleBuffModel.BuffType.FetterAttrUpPercent)
             end
+        end
+    end
+
+    local bondOf
+    local function bondSkill(baseId)
+        if not bondOf then
+            bondOf = {}
+            for _, row in ipairs(getFetterRows()) do
+                for text in tostring(row.heroId):gmatch("%d+") do bondOf[tonumber(text)] = bondOf[tonumber(text)] or row.id end
+            end
+        end
+        local own = bondOf[baseId] and state().fetter[bondOf[baseId]]
+        local row = own and cfg("BaseFetterSkill", bondOf[baseId] * 100 + (own.skillLv or 0))
+        return row and cfg("BaseSkills", row.skillId)
+    end
+
+    -- skills that treasures give to every hero of a camp
+    local function treasureSkills(camp)
+        local out = {}
+        for id, star in pairs(state().treasure) do
+            local row = cfg("BaseSecretTreasureStar", id * 100 + star)
+            local buff = row and cfg("BaseBuff", row.buffId1)
+            for part in tostring(buff and buff.itemList or ""):gmatch("%d+") do
+                local p = cfg("BaseBuffPart", tonumber(part))
+                local skill = p and p.type == BUFFPART_TYPE.skill and p.camp == camp and cfg("BaseSkills", p.param1)
+                if skill then out[#out + 1] = skill end
+            end
+        end
+        return out
+    end
+
+    api.skillSources[#api.skillSources + 1] = function(h)
+        local bond, out = bondSkill(h.baseId), {}
+        for _, skill in ipairs(treasureSkills(cfg("BaseHero", h.baseId).camp)) do out[#out + 1] = skill.id end
+        if bond then out[#out + 1] = bond.id end
+        return out
+    end
+
+    api.statSources[#api.statSources + 1] = function(h, total)
+        local base, bond = cfg("BaseHero", h.baseId), bondSkill(h.baseId)
+        if bond then total.powerInit = (total.powerInit or 0) + bond.power end
+        for id, star in pairs(state().treasure) do
+            local row = cfg("BaseSecretTreasureStar", id * 100 + star)
+            if row then
+                api.addAttr(total, row.attr)
+                for _, camp in ipairs(api.split(row.camp)) do
+                    if camp == base.camp then api.addAttr(total, row.campAttr) end
+                end
+            end
+        end
+        for _, skill in ipairs(treasureSkills(base.camp)) do
+            total.powerInit = (total.powerInit or 0) + skill.power
+            total.powerPercentEnd = (total.powerPercentEnd or 0) + skill.powerPercent / 10000
         end
     end
 

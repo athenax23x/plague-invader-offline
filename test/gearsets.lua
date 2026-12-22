@@ -65,9 +65,13 @@ step("ascend with cards", function() HandlerRune.SendRuneUpStar(tostring(first),
 check("two set stars, one card left", ed:GetRuneEntityById(first):SetStar() == 2 and BagModel.GetHaveNum(250) == 1)
 step("ascend without material", function() HandlerRune.SendRuneUpStar(tostring(first), "", "") end)
 check("nothing happens without material", S.gear.rune[first].setStar == 2)
+local shows = {}
+for _, m in ipairs(ed:GetRuneEntityById(first):GetRefineCostMaterial()) do shows[#shows + 1] = m.id .. "x" .. m.num end
+table.sort(shows)
+check("the reset screen lists one piece and two cards", table.concat(shows, " ") == "1114001x1 250x2" )
 local before = n(S.gear.rune)
 step("reset the piece", function() HandlerRune.SendRuneRebirth(first) end)
-check("the three pieces and the parts come back", n(S.gear.rune) == before + 3 and S.gear.rune[first].setStar == 0)
+check("the piece, the cards and the parts come back", n(S.gear.rune) == before + 1 and BagModel.GetHaveNum(250) == 3 and S.gear.rune[first].setStar == 0)
 
 -- watches
 A.grant({ { a = 1502000, b = 1 }, { a = 1510000 + 0, b = 0 }, { a = 46, b = 5000 }, { a = 51, b = 40 } })

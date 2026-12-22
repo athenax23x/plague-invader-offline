@@ -125,12 +125,28 @@ local function stateNames(script)
     return names
 end
 
+-- computed properties: "local _get = tolua.initget(Class)  _get.name = function(self) ... end"
+tolua.initget = function(cls)
+    if not rawget(cls, "__getters") then rawset(cls, "__getters", {}) end
+    return rawget(cls, "__getters")
+end
+tolua.getpeer = function(obj) return obj end
+StartCoroutine = function(fn)
+    local good, err = xpcall(fn, debug.traceback)
+    if not good then record("coroutine", err) end
+    return 1
+end
+StopCoroutine = function() end
+WaitForSeconds = function() end
+
 local function newInstance(cls, name, script)
     local state = stateNames(script)
     local inst = {}
     setmetatable(inst, { __index = function(t, k)
         local v = classLookup(cls, k)
         if v ~= nil then return v end
+        local getters = classLookup(cls, "__getters")
+        if getters and getters[k] then return getters[k](t) end
         if type(k) ~= "string" or state[k] then return nil end
         if k == "numItems" then return 0 end
         if NUM[k] then return NUM[k] end

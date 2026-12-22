@@ -25,25 +25,42 @@ return function(api)
     local addAttr = api.addAttr
 
     ---------------------------------------------------------------- resonance
-    -- slotted heroes borrow the level of the sixth strongest hero outside the slots
+    -- Heroes in a slot borrow the level of the fifth strongest hero. Once five heroes are level 240 the shared
+    -- level can be raised further by itself ("high"): those five take the five extra slots and share it too.
+    local HIGH_FROM = 240
+
     local function slotOf(heroId)
         for id, slot in pairs(state().slots) do
             if slot.heroId == heroId then return id end
         end
     end
 
-    local function sharedLevel()
-        local levels, inSlot = {}, {}
-        for _, slot in pairs(state().slots) do inSlot[slot.heroId] = true end
-        for id, h in pairs(api.save().heroes) do
-            if not inSlot[id] then levels[#levels + 1] = h.lv end
-        end
-        table.sort(levels, function(a, b) return a > b end)
-        return levels[math.min(#levels, 6)] or 1
+    local function strongest()
+        local list = {}
+        for _, h in pairs(api.save().heroes) do list[#list + 1] = h end
+        table.sort(list, function(a, b)
+            if a.lv ~= b.lv then return a.lv > b.lv end
+            if a.star ~= b.star then return a.star > b.star end
+            return a.id < b.id
+        end)
+        return list
     end
 
+    local function sharedLevel()
+        local list = strongest()
+        local h = list[math.min(#list, ResonanceModel.GetMaxNum())]
+        return h and h.lv or 1
+    end
+
+    local function highRow() return cfg("BaseHonorResonance", 100000 + state().high.lv * 10 + state().high.small) end
+
+    -- level shown, own level when the shown one is borrowed, and the BaseAttr row of a high level
     function api.heroLevel(h)
         if slotOf(h.id) then
+            if state().high then
+                local row = highRow()
+                return state().high.lv, h.lv, row and row.attrId
+            end
             local shared = sharedLevel()
             if shared > h.lv then return shared, h.lv end
         end
@@ -79,8 +96,7 @@ return function(api)
     end
 
     local function refreshSlotted(before, skipHeroId)
-        local after = sharedLevel()
-        if after == before then return end
+        if before and (state().high or sharedLevel() == before) then return end
         local list, heroes = {}, api.save().heroes
         for _, slot in pairs(state().slots) do
             if slot.heroId ~= 0 and slot.heroId ~= skipHeroId and heroes[slot.heroId] then
@@ -117,14 +133,87 @@ return function(api)
             changeRuneList = {}, changeEquipList = {} })
     end
 
-    local high = { lv = 0, arrayIndex = 0, smallGrade = 0 }
-    function H.ProtoID_ResonanceHigh() ok("ProtoID_ResonanceHigh", { roleHonorResonace = high }) end
-    function H.ProtoID_GetResonanceTrophy()
-        ok("ProtoID_GetResonanceTrophy", { lv = 0, roleHonorEnergyList = {} })
+    ------------------------------------------------------------ shared level above 240
+    local function highRecord()
+        local high = state().high or { lv = 0, small = 0 }
+        return { lv = high.lv, arrayIndex = 0, smallGrade = high.small }
     end
-    function H.ProtoID_GetResonanceGem() ok("ProtoID_GetResonanceGem", { lv = 0 }) end
+
+    local function startHigh()
+        if state().high or sharedLevel() < HIGH_FROM then return end
+        local list = strongest()
+        if #list < ResonanceModel.GetMaxNum() then return end
+        state().high = { lv = HIGH_FROM, small = 0 }
+        local places = ConfigMgr.Get(ConfigData.BaseGradeCrystal):GetCount()
+        for i = 1, 5 do
+            local old = slotOf(list[i].id)
+            if old then state().slots[old].heroId = 0 end
+            state().slots[places - 5 + i] = { heroId = list[i].id }
+        end
+        api.markDirty()
+        H.ProtoID_GetResonanceInfo()
+        H.ProtoID_ResonanceHigh()
+        refreshSlotted()
+        api.pushOpen()
+    end
+    api.onRequest[#api.onRequest + 1] = function(name)
+        if name == "ProtoID_HeroLvUp" then startHigh() end
+    end
+
+    function H.ProtoID_ResonanceHigh() ok("ProtoID_ResonanceHigh", { roleHonorResonace = highRecord() }) end
+
+    function H.ProtoID_ResonanceHighUpLv()
+        local high, rule, stars = state().high, cfg("BaseGameConfig", GameConfigModel.HighResona), 0
+        if not high then return fail("ProtoID_ResonanceHighUpLv") end
+        for _, h in pairs(api.save().heroes) do if h.star >= rule.param1 then stars = stars + 1 end end
+        if high.lv >= math.min(rule.param3 + rule.param2 * stars, rule.param4) then
+            return fail("ProtoID_ResonanceHighUpLv", "sudah maksimal")
+        end
+        local row = highRow()
+        if not api.pay(row.materialId, row.materialCount) then return fail("ProtoID_ResonanceHighUpLv", "bahan kurang") end
+        high.small = high.small + 1
+        if high.small > 9 then high.lv, high.small = high.lv + 1, 0 end
+        api.markDirty()
+        refreshSlotted()
+        ok("ProtoID_ResonanceHighUpLv", { roleHonorResonance = highRecord() })
+    end
+
+    ------------------------------------------------------------ trophy and gem: stats for every hero
+    local function trophyLevel() return state().trophy or 1 end
+    local function gemLevel() return state().gem or 0 end
+
+    function H.ProtoID_GetResonanceTrophy()
+        ok("ProtoID_GetResonanceTrophy", { lv = trophyLevel(), roleHonorEnergyList = {} })
+    end
+
+    function H.ProtoID_UpResonanceTrophy()
+        local row = cfg("BaseHonorTrophy", 10000 + trophyLevel())
+        if not cfg("BaseHonorTrophy", 10001 + trophyLevel()) then return fail("ProtoID_UpResonanceTrophy", "sudah maksimal") end
+        if not api.pay(row.materialId, row.materialCount) then return fail("ProtoID_UpResonanceTrophy", "bahan kurang") end
+        state().trophy = trophyLevel() + 1
+        api.markDirty()
+        api.refreshHeroes()
+        ok("ProtoID_UpResonanceTrophy", { lv = trophyLevel() })
+    end
+
+    function H.ProtoID_GetResonanceGem() ok("ProtoID_GetResonanceGem", { lv = gemLevel() }) end
+
+    function H.ProtoID_UpResonanceGem(p)
+        local up = 0
+        for _ = 1, math.max(tonumber(p.num) or 1, 1) do
+            local row = cfg("BaseHonorGem", 10000 + gemLevel())
+            if not cfg("BaseHonorGem", 10001 + gemLevel()) or not api.pay(row.materialId, row.materialCount) then break end
+            state().gem = gemLevel() + 1
+            up = up + 1
+        end
+        if up == 0 then return fail("ProtoID_UpResonanceGem", "sudah maksimal") end
+        api.markDirty()
+        api.refreshHeroes()
+        ok("ProtoID_UpResonanceGem", { lv = gemLevel() })
+    end
+
     function H.ProtoID_UseResonanceEnergyList()
-        ok("ProtoID_UseResonanceEnergyList", { roleHonorEnergyList = {} })
+        ok("ProtoID_UseResonanceEnergyList", { roleHonorEnergyList = {}, itemId = 36, count = 0 })
     end
 
     ---------------------------------------------------------------- energy core
@@ -144,9 +233,11 @@ return function(api)
         local position = #core.active + 1
         local row = position <= 5 and coreRow(core.lv, position)
         if not row then return fail("ProtoID_ActivateCore", "sudah maksimal") end
+        if not api.pay(row.materialId, row.materialCount) then return fail("ProtoID_ActivateCore", "bahan kurang") end
         core.active[position] = row.id
         if position == 5 and coreRow(core.lv + 1, 1) then core.lv, core.active = core.lv + 1, {} end
         api.markDirty()
+        api.refreshHeroes()
         ok("ProtoID_ActivateCore", coreRecord())
     end
 
@@ -194,6 +285,7 @@ return function(api)
         l.lv = nextLv
         api.markDirty()
         api.event("faction")
+        api.refreshHeroes(camp)
         ok("ProtoID_UpLeagueLevel", { roleLeague = league(camp) })
     end
 
@@ -209,6 +301,7 @@ return function(api)
         end
         l.skill[sort] = nextLv
         api.markDirty()
+        api.refreshHeroes(camp)
         ok("ProtoID_UpLeagueSkill", { roleLeague = league(camp) })
     end
 
@@ -305,25 +398,83 @@ return function(api)
         if not h then return fail("ProtoID_PotentialChangeSkills") end
         own.skill = tonumber(p.skillsId)
         api.markDirty()
+        ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = { api.heroRecord(h) } })
         ok("ProtoID_PotentialChangeSkills", { rolePotential = potentialRecord(h.id, row, own) })
     end
 
+    -- potentials count from a certain star on; the sixth one (awakening) has its own rule
+    local function workingPotentials(h)
+        local base, out = cfg("BaseHero", h.baseId), {}
+        local rule = cfg("BaseGameConfig", GameConfigModel.Potential)
+        local wake = cfg("BaseGameConfig", GameConfigModel.Awakening)
+        local canGrow = RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType.PotentialSystem, false, false)
+            and base.quality1 >= rule.param2 and h.star >= rule.param1
+        local canWake = RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType.Awakening, false, false)
+            and base.quality1 >= wake.param2 and base.openAwake == 1
+        if not canGrow and not canWake then return out end
+        for _, p in ipairs(potentialRows(h)) do
+            local kind = cfg("BasePotentialType", p.row.group)
+            local skill = potentialRecord(h.id, p.row, p.own).skillsId
+            if p.row.sort == 6 then
+                if canWake then out[#out + 1] = { attr = p.row.attr, skill = p.row.wakeTimes >= 1 and skill or nil } end
+            elseif canGrow and kind then
+                out[#out + 1] = kind.type == 1 and { attr = p.row.attr } or { skill = kind.type == 2 and skill or nil }
+            end
+        end
+        return out
+    end
+
+    local function leagueSkills(camp, last)
+        local out = {}
+        for sort, lv in pairs((state().league[camp] or { skill = {} }).skill) do
+            local row = lv > 0 and sort <= last and cfg("BaseLeagueSkill", camp * 10000 + sort * 100 + lv)
+            if row and cfg("BaseSkills", row.skillId) then out[#out + 1] = row.skillId end
+        end
+        return out
+    end
+
+    api.skillSources[#api.skillSources + 1] = function(h)
+        local out = leagueSkills(cfg("BaseHero", h.baseId).camp, 4)
+        for _, p in ipairs(workingPotentials(h)) do out[#out + 1] = p.skill end
+        return out
+    end
+
     ---------------------------------------------------------------- hero stats
-    api.statSources[#api.statSources + 1] = function(h, total)
+    api.accountSources[#api.accountSources + 1] = function(total)
         local core = state().core
         for lv = 1, core.lv do
             for position = 1, (lv < core.lv and 5 or #core.active) do
                 local row = coreRow(lv, position)
-                if row then
-                    addAttr(total, row.attrId1)
-                    addAttr(total, row.attrId2)
-                end
+                if row then addAttr(total, row.attrId1) end
             end
         end
-        for _, p in ipairs(potentialRows(h)) do addAttr(total, p.row.attr) end
-        local base = cfg("BaseHero", h.baseId)
-        local l = base and state().league[base.camp]
-        local row = l and cfg("BaseLeagueUp", base.camp * 10000 + l.lv)
-        if row then addAttr(total, row.attrId) end
+        local trophy, gem = cfg("BaseHonorTrophy", 10000 + trophyLevel()), cfg("BaseHonorGem", 10000 + gemLevel())
+        if trophy then addAttr(total, trophy.attrId, 1, RoleBuffModel.BuffType.ResonanceAttrUpPercent) end
+        if gem then
+            addAttr(total, gem.attrId)
+            addAttr(total, gem.extraAttrId)
+        end
+    end
+
+    api.statSources[#api.statSources + 1] = function(h, total)
+        local BUFF, base = RoleBuffModel.BuffType, cfg("BaseHero", h.baseId)
+        local function strength(skillId)
+            local skill = cfg("BaseSkills", skillId)
+            if not skill then return end
+            total.powerInit = (total.powerInit or 0) + skill.power
+            return skill.powerPercent / 10000
+        end
+        for _, p in ipairs(workingPotentials(h)) do
+            addAttr(total, p.attr)
+            if p.skill then total.powerPercentEnd = (total.powerPercentEnd or 0) + (strength(p.skill) or 0) end
+        end
+        local l = state().league[base.camp]
+        local row = cfg("BaseLeagueUp", base.camp * 10000 + (l and l.lv or 0))
+        if row then addAttr(total, row.attrId, 1, BUFF.ElementAttrUpPercent) end
+        for _, id in ipairs(leagueSkills(base.camp, 4)) do strength(id) end
+        -- the game looks these up by profession, not by camp
+        for _, id in ipairs(leagueSkills(base.profession, 3)) do
+            total.powerPercentEnd = (total.powerPercentEnd or 0) + cfg("BaseSkills", id).powerPercent / 10000
+        end
     end
 end

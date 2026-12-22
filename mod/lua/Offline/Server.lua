@@ -47,7 +47,8 @@ local function cfg(name, id)
 end
 
 local entered = false        -- true once the role was sent to the game
-local function markDirty() dirty = true end
+local accountTotal          -- stats every hero gets; worked out again after a change
+local function markDirty() dirty, accountTotal = true, nil end
 
 -- Lifetime action counters; task modules listen to them.
 local onEvent, onRequest = {}, {}
@@ -93,6 +94,11 @@ local function conditionMet(conditionId, depth)
     if t == 31 then return math.floor((os.time() - S.regTime / 1000) / 86400) + 1 >= need end
     if t == 25 then return VIP >= need end
     if t == 42 then return (S.carrier and S.carrier.level or 0) >= need end
+    if t == 108 then   -- so many heroes of such a level
+        local n = 0
+        for _, h in pairs(S.heroes) do if h.lv >= c.param2 then n = n + 1 end end
+        return n >= need or (S.progress and S.progress.high ~= nil)
+    end
     if t == 251 then return (S.carrier and S.carrier.evolveRank or 0) >= need end
     return false
 end
@@ -146,56 +152,72 @@ local function addHero(baseId, star, lv)
     return h
 end
 
-local SPECIAL_STATS = { "AtkSpeed", "crit", "defCrit", "critDamage", "hit", "dodge", "pDamageReduce", "sDamageReduce", "pDamageAdd",
-    "sDamageAdd", "recoveryRate", "recoveryCutRate", "penetra", "penetrability", "atkSpeedpct", "ignDefpct", "atkErpct",
-    "pvpDamageAdd", "pvpDamageReduce", "pveDamageAdd", "pveDamageReduce", "parry", "rout", "exDamageAdd", "exDamageReduce", "exrecoveryRate" }
+-- Hero stats follow the game's own formula (AttrModel.GetAttrByHeroEntity): every column of BaseAttr is
+-- summed up first, then turned into values; armour pieces are turned into values one by one.
+local statColumns
+local function columns()
+    if not statColumns then
+        statColumns = {}
+        for key in pairs(ConfigMgr.Get(ConfigData.BaseAttr):GetKeyList()) do
+            if key ~= "id" then statColumns[#statColumns + 1] = key end
+        end
+    end
+    return statColumns
+end
 
--- adds a BaseAttr row to a running total; R columns are percent times 100
-local function addAttr(total, attrId, times)
+-- adds a BaseAttr row to a running total; buffType: account bonus on this kind of stats
+local function addAttr(total, attrId, times, buffType)
     local a = (tonumber(attrId) or 0) > 0 and cfg("BaseAttr", tonumber(attrId))
     if not a then return end
-    for _, key in ipairs({ "hp", "atk", "def" }) do
-        local flat = (tonumber(a[key]) or 0) + (tonumber(a[key .. "1"]) or 0) + (tonumber(a[key .. "2"]) or 0)
-        local percent = (tonumber(a[key .. "R"]) or 0) + (tonumber(a[key .. "R1"]) or 0)
-        total[key] = (total[key] or 0) + flat * (times or 1)
-        total[key .. "R"] = (total[key .. "R"] or 0) + percent * (times or 1)
-    end
-    for _, key in ipairs(SPECIAL_STATS) do
-        local value = tonumber(a[key]) or 0
-        if value ~= 0 then total[key] = (total[key] or 0) + value * (times or 1) end
+    for _, key in ipairs(columns()) do
+        local value = (tonumber(a[key]) or 0) * (times or 1)
+        if value ~= 0 then
+            if buffType and value > 0 then value = RoleBuffModel.Get_AttrUpPercent(buffType, key, value) end
+            total[key] = (total[key] or 0) + value
+        end
     end
 end
 
--- functions(hero, total) that add what gear and account progress give to a hero
-local statSources = {}
+-- { hp, atk, def, power } of a running total
+local function statValues(total)
+    local e = AttrEntity.New()
+    e.cfg = total
+    local map = AttrModel.ConverToValue(e)
+    return { hp = map:Find(ATTR_TYPE.Hp) or 0, atk = map:Find(ATTR_TYPE.Atk) or 0, def = map:Find(ATTR_TYPE.Def) or 0,
+        power = map:Find(ATTR_TYPE.Power) or 0 }
+end
+
+-- functions(hero, total, record) that add what gear and account progress give to a hero. They may also add to
+-- total.powerInit, powerExtraEnd, powerPercentEnd (strength of skills), total.pieces (values of worn armour) and
+-- total.special (its other columns).
+local statSources, accountSources, skillSources = {}, {}, {}
+local heroLevel
 local function heroTotal(h, r)
-    local total = {}
+    if not accountTotal then
+        accountTotal = {}
+        for _, fn in ipairs(accountSources) do
+            local good, err = pcall(fn, accountTotal)
+            if not good then olog("account stats: " .. tostring(err)) end
+        end
+    end
+    local lv, ownLv, levelAttr = h.lv, 0, nil
+    if heroLevel then lv, ownLv, levelAttr = heroLevel(h) end
+    local levelRow, star = HeroModel.GetBaseHeroLevelByIdAndLevel(h.baseId, lv), HeroModel.GetBaseHeroStarByIdAndStar(h.baseId, h.star)
+    local total = { pieces = { hp = 0, atk = 0, def = 0, power = 0 }, special = {} }
+    addAttr(total, levelAttr or (levelRow and levelRow.attrId))
+    if star then addAttr(total, star.attr) end
+    for key, value in pairs(accountTotal) do total[key] = (total[key] or 0) + value end
     for _, fn in ipairs(statSources) do
         local good, err = pcall(fn, h, total, r or {})
         if not good then olog("hero stats: " .. tostring(err)) end
     end
-    return total
-end
-local function addStats(h, r)
-    local total = heroTotal(h, r)
-    for _, key in ipairs({ "hp", "atk", "def" }) do
-        local before = tonumber(r[key]) or 0
-        r[key] = math.floor((before + (total[key] or 0)) * (1 + (total[key .. "R"] or 0) / 10000))
-        local weight = key == "hp" and 0.2 or key == "atk" and 3 or 2
-        r.power = math.floor((tonumber(r.power) or 0) + (r[key] - before) * weight)
-    end
+    return total, lv, ownLv
 end
 
-local heroLevel
 local function heroRecord(h)
     local e = HeroEntity.New()
-    -- CreatMaxById formats big stats as text ("12K"); the record needs plain numbers.
-    local convert = StringUtils.ConvertNum
-    StringUtils.ConvertNum = function(n) return math.floor(tonumber(n) or 0) end
-    local lv, ownLv = h.lv, 0
-    if heroLevel then lv, ownLv = heroLevel(h) end
-    local built, err = pcall(e.CreatMaxById, e, h.baseId, { star = h.star, lv = lv, onlyId = h.id })
-    StringUtils.ConvertNum = convert
+    local base = cfg("BaseHero", h.baseId)
+    local built, err = pcall(e.CreatMaxById, e, h.baseId, { star = h.star, lv = h.lv, onlyId = h.id, noAttr = true })
     if not built then
         olog("hero build error " .. tostring(err))
         return nil
@@ -209,9 +231,16 @@ local function heroRecord(h)
     r.ownerId = ROLE_ID
     r.key = ROLE_ID
     r.lock = h.lock or 0
-    r.resonateLv = ownLv
     r.upStarExpend = h.upStarExpend or ""
-    addStats(h, r)
+    local total, lv, ownLv = heroTotal(h, r)
+    r.heroLv, r.resonateLv = lv, ownLv
+    local pieces = total.pieces
+    total.pieces, total.special = nil, nil
+    total.hpInit, total.atkInit, total.defInit = base.hp, base.atk, base.def
+    total.AtkSpeed = (total.AtkSpeed or 0) + base.atkSpeed
+    local values = statValues(total)
+    r.hp, r.atk, r.def = values.hp + pieces.hp, values.atk + pieces.atk, values.def + pieces.def
+    r.power = values.power + math.floor(pieces.power * (1 + (total.powerPercentEnd or 0)) + 0.5)
     return r
 end
 
@@ -229,6 +258,46 @@ local function heroList(ids)
         end
     end
     return list
+end
+
+-- skills a hero has in a fight besides its own four
+local function extraSkills(h)
+    local out = Server.Api.gearSkills(h.id)
+    for _, fn in ipairs(skillSources) do
+        for _, id in pairs(fn(h)) do
+            if cfg("BaseSkills", id) then out[#out + 1] = id end
+        end
+    end
+    return out
+end
+
+-- after a change that touches every hero (or every hero of a camp): the main team goes out with the reply,
+-- the others follow a few per frame
+local stale = {}
+local function refreshHeroes(camp)
+    accountTotal = nil
+    local team = {}
+    for id in tostring(S.formations[100] and S.formations[100].heroListStr or ""):gmatch("(%d+),") do team[tonumber(id)] = true end
+    local now = {}
+    for id, h in pairs(S.heroes) do
+        local base = not camp or cfg("BaseHero", h.baseId)
+        if not camp or (base and base.camp == camp) then
+            if team[id] then now[#now + 1] = id else stale[id] = true end
+        end
+    end
+    if #now > 0 then ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = heroList(now) }) end
+end
+
+local function refreshSome()
+    local ids = {}
+    for id in pairs(stale) do
+        ids[#ids + 1] = id
+        if #ids == 4 then break end
+    end
+    if #ids == 0 then return end
+    for _, id in ipairs(ids) do stale[id] = nil end
+    local list = heroList(ids)
+    if #list > 0 then ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = list }) end
 end
 
 local function heroCount()
@@ -529,8 +598,9 @@ local function afkRewards(seconds)
     local lv = cfg("BaseRoleLevel", S.roleLevel)
     if lv then add(lv.hourGiftId, lv.hourGiftNum) end
     local rewards = {}
+    local bonus = { [MONEY_TYPE.Gold] = 2, [MONEY_TYPE.Hero_Exp] = 3, [MONEY_TYPE.Role_Exp] = 4 }   -- buff types
     for _, id in ipairs(order) do
-        local n = math.floor(total[id] * hours)
+        local n = math.floor(total[id] * hours * (1 + (bonus[id] and Server.Api.buffValue(bonus[id]) or 0)))
         if n > 0 then rewards[#rewards + 1] = { a = id, b = n } end
     end
     return rewards
@@ -620,7 +690,7 @@ local function draw(protoName, baseId)
     end
     if not pool then buildPool() end
     local n = (r.time and r.time > 0) and r.time or 1
-    if heroCount() + n > HERO_CAP then
+    if heroCount() + n > math.max(HERO_CAP, HeroModel.MaxHaveNum()) then
         send(protoName, 0, { msg = "hero sudah penuh" })
         return
     end
@@ -707,7 +777,10 @@ end
 function H.ProtoID_Notify_Lantern() ok("ProtoID_Notify_Lantern", { LanternInfoList = {} }) end
 
 function H.ProtoID_GetSeverOpenList() ok("ProtoID_GetSeverOpenList", { openHeroList = {} }) end
-function H.ProtoID_GetHeroList() ok("ProtoID_GetHeroList", { heroList = heroList() }) end
+function H.ProtoID_GetHeroList()
+    Server.Api.syncBuffs()
+    ok("ProtoID_GetHeroList", { heroList = heroList() })
+end
 function H.ProtoID_GetAllRune() ok("ProtoID_GetAllRune", { roleRuneList = {} }) end
 function H.ProtoID_GetAllEquip() ok("ProtoID_GetAllEquip", { roleEquipList = {} }) end
 function H.ProtoID_GetRoleToyList() ok("ProtoID_GetRoleToyList", { roleToyList = {} }) end
@@ -944,7 +1017,8 @@ end
 
 ---------------------------------------------------------------- feature modules
 local api = {
-    grantByType = grantByType, addAttr = addAttr, statSources = statSources, heroTotal = heroTotal,
+    grantByType = grantByType, addAttr = addAttr, statSources = statSources, accountSources = accountSources, skillSources = skillSources, extraSkills = extraSkills,
+    refreshHeroes = refreshHeroes, heroTotal = heroTotal, statValues = statValues,
     battles = battles,
     H = H, ok = ok, send = send, cfg = cfg, markDirty = markDirty, olog = olog, split = split, copy = copy,
     grant = grant, afkRewards = afkRewards, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
@@ -959,7 +1033,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Buffs", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end
@@ -1042,6 +1116,8 @@ function Server.Pump()
                 if good and change then ok("ProtoID_PushRoleAttr", change) end
             end
             if not Save.Write(S) then olog("save write failed") end
+        elseif entered then
+            refreshSome()
         end
         return
     end

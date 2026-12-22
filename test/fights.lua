@@ -32,8 +32,8 @@ login(function(S)
                     put("rune", { heroId = hero, equipId = c.equipPool, quality = c.setType, setId = c.id, setStar = 5, starExp = 0 })
                 end
             end
-            for _ = 1, 2 do
-                put("equip", { heroId = hero, equipId = 501, quality = 8, skills = { skills[math.random(#skills)], skills[math.random(#skills)] } })
+            for part = 5, 5 do
+                put("equip", { heroId = hero, equipId = part * 100 + 1, quality = 8, skills = { skills[math.random(#skills)], skills[math.random(#skills)] } })
             end
             local toy = toys[math.random(#toys)]
             put("toy", { heroId = hero, toyId = toy.toyId, star = toy.starLv })

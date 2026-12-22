@@ -159,41 +159,52 @@ return function(api)
     local function refineRow(g, star) return cfg("BaseEquipStar", g.equipId * 100 + star + 1) end
     local function setStarRow(g, star) return cfg("BaseEquipmentSetStar", g.setId * 100 + star) end
 
+    local function toyFits(g)
+        local h, toy = api.save().heroes[g.heroId], cfg("BaseToy", g.toyId)
+        return h and toy and toy.exclusiveHeroId == h.baseId
+    end
+
+    local function skillPower(id)
+        local skill = (id or 0) > 0 and cfg("BaseSkills", id)
+        return skill and skill.power or 0
+    end
+
+    -- sums of BaseAttr columns, and extra strength in powerExtraEnd
     local function gearAttr(kind, g)
         local total = {}
         if kind == "toy" then
             local c = cfg("BaseToyStar", g.toyId * 100 + g.star)
             if c then
                 addAttr(total, c.attr)
-                addAttr(total, c.extraAttr)
+                if toyFits(g) then addAttr(total, c.extraAttr) end
+                total.powerExtraEnd = c.power + skillPower(toyFits(g) and c.extraSkillId or c.skillId)
             end
             return total
         end
-        local c = row(kind, g)
-        if c then addAttr(total, c.attrId) end
-        if kind == "rune" and (g.setId or 0) > 0 then
-            local set, star = cfg("BaseEquipmentSet", g.setId), setStarRow(g, g.setStar or 0)
-            if set then addAttr(total, set.attrId) end
-            if star then addAttr(total, star.attr) end
+        local c, buff = row(kind, g), RoleBuffModel.BuffType[kind == "rune" and "RuneAttrUpPercent" or "WatchAttrUpPercent"]
+        if kind == "equip" or (g.setId or 0) == 0 then
+            if c then addAttr(total, c.attrId, 1, buff) end
+            return total
+        end
+        local set, star = cfg("BaseEquipmentSet", g.setId), setStarRow(g, g.setStar or 0)
+        if set then addAttr(total, set.attrId, 1, buff) end
+        if star then
+            addAttr(total, star.attr, 1, buff)
+            total.powerExtraEnd = star.power
         end
         -- refining: a bit per step, and a bonus for the level reached
-        local from = 0
-        for star = 0, (g.star or 0) do
-            local r = refineRow(g, star)
-            if not r then break end
-            local exp = star < g.star and r.exp or math.max((g.starExp or 0), from)
-            if r.singleExp > 0 then addAttr(total, r.singleAttr, math.floor((exp - from) / r.singleExp)) end
-            if star == g.star then addAttr(total, r.exAttr) end
-            from = r.exp
+        for key, value in pairs(EquipModel.GetAttrByRefineStar(g.equipId, g.star or 0, g.starExp or 0):GetCfg()) do
+            if type(value) == "number" and key ~= "id" then
+                total[key] = (total[key] or 0) + RoleBuffModel.Get_AttrUpPercent(buff, key, value)
+            end
         end
         return total
     end
 
     local function record(kind, g)
-        local a = gearAttr(kind, g)
-        local hp, atk, def = a.hp or 0, a.atk or 0, a.def or 0
+        local v = api.statValues(gearAttr(kind, g))
         local r = { id = g.id, heroId = g.heroId or 0, star = g.star or 0, count = g.count or 1,
-            hp = hp, atk = atk, def = def, power = math.floor(atk * 3 + def * 2 + hp / 5) }
+            hp = v.hp, atk = v.atk, def = v.def, power = v.power }
         if kind == "toy" then
             r.toyId = g.toyId
             return r
@@ -203,7 +214,11 @@ return function(api)
         r.starExp, r.setId, r.setStar, r.starRefineTime, r.refreshCount = g.starExp or 0, g.setId or 0, g.setStar or 0, 0, 0
         r.refineAddHp, r.refineAddAtk, r.refineAddDef, r.refineAddPower = 0, 0, 0, 0
         r.skillListStr, r.lastSkillListStr = table.concat(g.skills or {}, ","), table.concat(g.newSkills or {}, ",")
-        r.upStarItemStr = ""
+        local parts, set = {}, g.ascended and cfg("BaseEquipmentSet", g.setId)
+        for item, n in pairs(set and g.ascended or {}) do
+            if n > 0 then parts[#parts + 1] = (item == "pieces" and set.EquipItem or item) .. "," .. n end
+        end
+        r.upStarItemStr = table.concat(parts, ";")
         return r
     end
 
@@ -231,24 +246,33 @@ return function(api)
     end
 
     ---------------------------------------------------------------- hero stats
+    local HERO_STATS = {}
+    for _, key in ipairs({ "hp", "atk", "def" }) do
+        for _, tail in ipairs({ "", "1", "2", "R", "R1" }) do HERO_STATS[key .. tail] = true end
+    end
+    HERO_STATS.powerExtraEnd = true
+
     api.statSources[#api.statSources + 1] = function(h, total, r)
-        local function add(a) for k, v in pairs(a) do total[k] = (total[k] or 0) + v end end
         for pos = 1, 7 do r["equip" .. pos] = 0 end
-        for kind in pairs(KINDS) do
+        for kind in pairs({ rune = 1, equip = 1, toy = 1 }) do
             for _, g in pairs(G()[kind]) do
                 if g.heroId == h.id then
-                    local c = row(kind, g)
-                    if c then r["equip" .. c.type] = g.id end
-                    add(gearAttr(kind, g))
+                    local c = kind ~= "toy" and row(kind, g)
+                    if kind == "toy" then r.equip7 = g.id elseif c then r["equip" .. c.type] = g.id end
+                    local a = gearAttr(kind, g)
+                    if kind == "rune" then
+                        local v = api.statValues(a)
+                        for key, sum in pairs(total.pieces) do total.pieces[key] = sum + v[key] end
+                    end
+                    -- crit and the like of armour only matter in a fight: the piece's strength has them already
+                    local sums = kind == "rune" and total.special or total
+                    for key, value in pairs(a) do
+                        if kind ~= "rune" or not HERO_STATS[key] then sums[key] = (sums[key] or 0) + value end
+                    end
                 end
             end
         end
-        for _, g in pairs(G().toy) do
-            if g.heroId == h.id then
-                r.equip7 = g.id
-                add(gearAttr("toy", g))
-            end
-        end
+        for _, id in ipairs(api.gearSkills(h.id, true)) do total.pieces.power = total.pieces.power + skillPower(id) end
     end
 
     ---------------------------------------------------------------- receiving
@@ -496,15 +520,15 @@ return function(api)
                 from = r.exp
             end
             for id, n in pairs(spent) do rewards[#rewards + 1] = { a = id, b = n } end
-            for star = 0, (g.setStar or 0) - 1 do
-                local r = setStarRow(g, star)
-                for _ = 1, r and r.setCount or 0 do
-                    local piece = addRune(g.equipId, g.quality, g.setId)
-                    ch.new[#ch.new + 1] = piece.id
-                    back[#back + 1] = record(kind, piece)
-                end
+            for key, n in pairs(g.ascended or {}) do
+                if key ~= "pieces" then rewards[#rewards + 1] = { a = tonumber(key), b = n } end
             end
-            g.star, g.starExp, g.setStar = 0, 0, 0
+            for _ = 1, g.ascended and g.ascended.pieces or 0 do
+                local piece = addRune(g.equipId, g.quality, g.setId)
+                ch.new[#ch.new + 1] = piece.id
+                back[#back + 1] = record(kind, piece)
+            end
+            g.star, g.starExp, g.setStar, g.ascended = 0, 0, 0, nil
             if g.heroId ~= 0 then ch.heroes[g.heroId] = true end
             ch.ids[1] = g.id
             commit(ch)
@@ -610,7 +634,13 @@ return function(api)
         if #pieces + (cards.n or 0) < now.setCount then return fail(name, "bahan kurang") end
         if not api.pay(now.materialId, now.materialCount) then return fail(name, "bahan kurang") end
         cards.n = nil
-        for id, n in pairs(cards) do api.addItem(id, -n) end
+        -- remembered for the reset
+        g.ascended = g.ascended or {}
+        g.ascended.pieces = (g.ascended.pieces or 0) + #pieces
+        for id, n in pairs(cards) do
+            api.addItem(id, -n)
+            g.ascended[tostring(id)] = (g.ascended[tostring(id)] or 0) + n
+        end
         local ch, rewards = change("rune"), {}
         for _, piece in ipairs(pieces) do remove(ch, piece) end
         g.setStar = g.setStar + 1
@@ -657,7 +687,7 @@ return function(api)
 
     ---------------------------------------------------------------- skills from gear in a fight
     -- watches: the better one when both carry the same kind; sets: every step the hero has enough pieces for
-    function api.gearSkills(heroId)
+    function api.gearSkills(heroId, noToys)
         local best, sets, out = {}, {}, {}
         for _, g in pairs(G().equip) do
             for _, id in ipairs(g.heroId == heroId and g.skills or {}) do
@@ -667,11 +697,12 @@ return function(api)
         end
         for _, skill in pairs(best) do out[#out + 1] = skill.id end
         local hero = api.save().heroes[heroId]
-        for _, g in pairs(G().toy) do
+        for _, g in pairs(noToys and {} or G().toy) do
             local c = g.heroId == heroId and cfg("BaseToyStar", g.toyId * 100 + g.star)
             local toy = c and cfg("BaseToy", g.toyId)
-            if c and c.skillId > 0 then out[#out + 1] = c.skillId end
-            if c and c.extraSkillId > 0 and toy.exclusiveHeroId == hero.baseId then out[#out + 1] = c.extraSkillId end
+            local special = c and c.extraSkillId > 0 and toy.exclusiveHeroId == hero.baseId
+            if c and c.skillId > 0 and not special then out[#out + 1] = c.skillId end
+            if special then out[#out + 1] = c.extraSkillId end
         end
         for _, g in pairs(G().rune) do
             local set = g.heroId == heroId and (g.setId or 0) > 0 and cfg("BaseEquipmentSet", g.setId)

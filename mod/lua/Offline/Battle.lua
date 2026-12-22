@@ -15,10 +15,10 @@ return function(api)
     local function addSpecials(u, h)
         local total = api.heroTotal(h)
         for column, name in pairs(SPECIAL) do
-            local value = total[column] or 0
+            local value = (total[column] or 0) + (total.special[column] or 0)
             if value ~= 0 then u.attrInfo[name] = (u.attrInfo[name] or 0) + value end
         end
-        u.atkSpeed = (u.atkSpeed or 0) + (total.AtkSpeed or 0)
+        u.atkSpeed = (u.atkSpeed or 0) + (total.AtkSpeed or 0) + (total.special.AtkSpeed or 0)
     end
 
     -- state(heroId) may give the hero's left life (0-10000) and energy; 0 leaves the hero out
@@ -33,7 +33,7 @@ return function(api)
             if state then life, energy = state(tonumber(id)) end
             if r and life > 0 then
                 local skills = { r.skill1, r.skill2, r.skill3, r.skill4 }
-                for _, skillId in ipairs(api.gearSkills(h.id)) do skills[#skills + 1] = skillId end
+                for _, skillId in ipairs(api.extraSkills(h)) do skills[#skills + 1] = skillId end
                 local u = builder():HeroCfgToHeroInfo(h.baseId, 1, tonumber(pos),
                     { hp = math.max(math.floor(r.hp * life / 10000), 1), maxHp = r.hp, atk = r.atk, def = r.def }, false, skills)
                 addSpecials(u, h)

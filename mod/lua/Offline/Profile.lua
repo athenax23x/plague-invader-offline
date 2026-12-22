@@ -32,12 +32,6 @@ return function(api)
         ok("ProtoID_GetHeadSkinList", { roleItems = list })
     end
 
-    local function pushHeroes()
-        local list = {}
-        for _, h in pairs(api.save().heroes) do list[#list + 1] = api.heroRecord(h) end
-        if #list > 0 then ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = list }) end
-    end
-
     local function raise(name, row)
         if not row or row.upLvItemId == 0 or not api.pay({ { a = row.upLvItemId, b = row.upLvItemCnt } }) then
             return fail(name, "bahan tidak cukup")
@@ -47,7 +41,7 @@ return function(api)
         if p.icon == before then p.icon = row.id end
         if p.frame == before then p.frame = row.id end
         api.markDirty()
-        pushHeroes()
+        api.refreshBuffs()
         ok(name, { roleSkin = skinRecord(row.skinId) })
     end
 
@@ -78,15 +72,13 @@ return function(api)
     function H.ProtoID_ClickRedDotInfo() ok("ProtoID_ClickRedDotInfo", {}) end
 
     -- an unlocked portrait or frame makes every hero a little stronger
-    api.statSources[#api.statSources + 1] = function(_, total)
+    api.buffSources[#api.buffSources + 1] = function()
+        local out = {}
         for key, level in pairs(profile().skins) do
             local row = skinRow(tonumber(key:sub(2)), level)
-            local buff = row and cfg("BaseBuff", row.buffId)
-            for part in tostring(buff and buff.itemList or ""):gmatch("%d+") do
-                local p = cfg("BaseBuffPart", tonumber(part))
-                if p and p.type == 1 then api.addAttr(total, p.param1) end
-            end
+            if row and row.buffId > 0 then out[#out + 1] = row.buffId end
         end
+        return out
     end
 
     ------------------------------------------------------------ album of heroes ever owned
