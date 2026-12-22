@@ -46,6 +46,7 @@ local function cfg(name, id)
     return t:GetById(id)
 end
 
+local entered = false        -- true once the role was sent to the game
 local function markDirty() dirty = true end
 
 -- Lifetime action counters; task modules listen to them.
@@ -75,7 +76,7 @@ end
 -- modes this server does not play yet: closed with their own message instead of breaking
 local PENDING = {}
 for _, t in ipairs({ 24, 26,            -- polar march, arena
-    30, 122, 160,                       -- city events, expedition, polar march shop
+    30,                                 -- city events
     105, 107, 108, 178, 180, 185,       -- artifacts, pets, wish recruit, hero return, titan core
     86, 87, 99, 78, 118, 119, 124, 130, 131, 138, 151, 153, 155 }) do   -- wheels and mini games
     LOCKED[t * 100], PENDING[t * 100] = true, true
@@ -404,11 +405,31 @@ local function giftRewards(giftId)
 end
 
 ---------------------------------------------------------------- role
+-- strength of one formation: its heroes plus the vehicle
+local function teamPower(teamType)
+    local f, power = S.formations[teamType], 0
+    for id in string.gmatch(tostring(f and f.heroListStr or ""), "(%d+),%d+") do
+        local r = S.heroes[tonumber(id)] and heroRecord(S.heroes[tonumber(id)])
+        power = power + (r and tonumber(r.power) or 0)
+    end
+    local fine, vehicle = pcall(function() return Server.Api.carrierRecord().power end)
+    return power, power + (fine and tonumber(vehicle) or 0)
+end
+
+-- the main team's strength; several features open at a certain best strength
+local function updatePower()
+    local heroes, total = teamPower(100)
+    if total == S.power and heroes == S.heroPower then return end
+    S.power, S.heroPower, S.maxPower = total, heroes, math.max(S.maxPower or 0, total)
+    return { power = S.power, heroPower = S.heroPower, maxPower = S.maxPower }
+end
+
 local function roleRecord()
     local t = os.time() * 1000
+    updatePower()
     return { id = ROLE_ID, userId = ROLE_ID, serId = 1, name = S.roleName, level = S.roleLevel, exp = 0,
         diamond = BIG, coin = BIG, payDiamond = 0, payMoney = 0, publicExp = 0, vipLv = VIP, vipPoint = 0,
-        sex = 1, power = 0, maxPower = 0, heroPower = 0, headFrame = 0, icon = 10011, image = 0,
+        sex = 1, power = S.power, maxPower = S.maxPower, heroPower = S.heroPower, headFrame = 0, icon = 10011, image = 0,
         regTime = S.regTime, lastLoginTime = t, lastLogoutTime = t - 60000, quality = 0, baseRoleId = 1,
         guildId = 0, guildName = "", isFirstPay = 0, rechargeGiftState = 0, showFirstCount = 0,
         timeEnergy = 0, heroPoint = 0, language = 1, currencyCode = "", designation = 0, arrayIndex = 0,
@@ -595,6 +616,7 @@ function H.ProtoID_Tick() ok("ProtoID_Tick", {}) end
 
 function H.ProtoID_EnterGame()
     ok("ProtoID_EnterGame", { role = roleRecord() })
+    entered = true
     -- never requested: without it the main menu stays in its empty tutorial scene
     H.ProtoID_GetGuideInfo()
     ok("ProtoID_PushChapterInfo", { roleCheckPoint = chapterRecord() })
@@ -841,6 +863,8 @@ end
 -- battle results arrive as one request; modules register per battle type
 local battles = {}
 function H.ProtoID_BattleEnd(p)
+    -- the player walked out of the fight: nothing is won or lost and the game expects no result
+    if tonumber(p.pause) == 1 then return end
     local handler = battles[tonumber(p.fightType) or -1]
     if handler then
         handler(p, p.isWin == true or tonumber(p.isWin) == 1)
@@ -867,7 +891,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/Welfare", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end
@@ -944,6 +968,11 @@ function Server.Pump()
     if #queue == 0 then
         if dirty and S then
             dirty = false
+            if entered then
+                local good, change = pcall(updatePower)
+                if not good then olog("power: " .. tostring(change)) end
+                if good and change then ok("ProtoID_PushRoleAttr", change) end
+            end
             if not Save.Write(S) then olog("save write failed") end
         end
         return
