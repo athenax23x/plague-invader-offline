@@ -8,7 +8,7 @@
 
 ## Save
 
-**PI-02 · Progress resets or fails to reload.** Begin with `mod/lua/Offline/Save.lua:45–74` (`parse`, `Save.Load`, `Save.Write`). Compare normal data, an empty table, malformed primary data with a valid backup, and a failed final rename. Only if the caller matters, inspect `Server.lua:1057–1065` for initialization or `1109–1119` for dirty-state handling. No dedicated save recovery test was found at this SHA. Use temporary data.
+**PI-02 · Progress resets or fails to reload.** Begin with `mod/lua/Offline/Save.lua:45–74` (`parse`, `Save.Load`, `Save.Write`). Compare normal data, an empty table, malformed primary data with a valid backup, and a failed final rename. Only if the caller matters, inspect `Server.lua:1057–1065` for initialization or `1109–1119` for dirty-state handling. The regressions are `test/save.lua` (every interruption of a write, no game files needed) and the end of `test/misc.lua` (retry and startup). Use temporary data.
 
 ## Timers
 
@@ -34,7 +34,7 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | --- | --- | --- | --- |
 | Startup, login, guide | [Boot.lua:41](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Boot.lua#L41) | `app:SendClientCall` | `login_ui.lua`, `guide.lua` |
 | Request dispatch | [Server.lua:1071](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Server.lua#L1071) | `Server.OnRequest` | `login_ui.lua` |
-| Save and restore | [Save.lua:55](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Save.lua#L55) | `Save.Load` | New regression needed |
+| Save and restore | [Save.lua:55](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Save.lua#L55) | `Save.Load` | `save.lua`, `misc.lua` |
 | Missing diagnostics | [Diag.lua:89](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Diag.lua#L89) | `snapshot` | `login_ui.lua` |
 | Repeated fight or black screen | [Battle.lua:217](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Battle.lua#L217) | `api.startBattle` | `phone_bugs.lua`, `battle.lua`, `fights.lua` |
 | Tower screen or buff | [Tower.lua:134](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Tower.lua#L134) | `ProtoID_RoleCampTowerInfo` | `tower.lua` |

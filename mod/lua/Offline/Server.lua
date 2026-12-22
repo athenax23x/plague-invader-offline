@@ -16,6 +16,7 @@ Server.HERO_CAP = HERO_CAP
 local S                        -- save table
 local queue = {}
 local dirty = false
+local saveWait = 0             -- frames to wait after a failed write
 local unknownSeen = {}
 
 local function olog(msg)
@@ -1108,14 +1109,18 @@ end
 
 function Server.Pump()
     if #queue == 0 then
-        if dirty and S then
+        if saveWait > 0 then saveWait = saveWait - 1 end
+        if dirty and S and saveWait == 0 then
             dirty = false
             if entered then
                 local good, change = pcall(updatePower)
                 if not good then olog("power: " .. tostring(change)) end
                 if good and change then ok("ProtoID_PushRoleAttr", change) end
             end
-            if not Save.Write(S) then olog("save write failed") end
+            if not Save.Write(S) then
+                olog("save write failed")
+                dirty, saveWait = true, 300
+            end
         elseif entered then
             refreshSome()
         end

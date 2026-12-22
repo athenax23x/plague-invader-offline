@@ -28,5 +28,31 @@ step("treasure", function() Server.Api.grant({ { a = 2004010, b = 3 }, { a = 201
 step("treasure up", function() HandlerSecretTreasure.SendUpgradeSecretTreasure(4001) end)
 local t = DataMgr.Get(SecretTreasureData):GetRoleSecretTreasureMap(4001)
 print("treasure star", t and t.star, "left", S.items[2004010])
+---------------------------------------------------------------- a save that failed is tried again without a new change (PI-02)
+do
+  local Save, tries = require("Offline/Save"), 0
+  local realWrite, realLog, noted = Save.Write, OfflineLog, 0
+  -- the failure is wanted here, so it is counted instead of logged
+  OfflineLog = function(msg) if msg == "save write failed" then noted = noted + 1 else realLog(msg) end end
+  Save.Write = function() tries = tries + 1 return false end
+  S.roleName = "Retry"
+  Server.Api.markDirty()
+  frames(30)
+  local early = tries
+  Save.Write = function(data) tries = tries + 1 return realWrite(data) end
+  frames(400)
+  Save.Write, OfflineLog = realWrite, realLog
+  local stored = Save.Load()
+  print((early == 1 and "ok   " or "FAIL ") .. "a failed save is not tried every frame (" .. early .. ")")
+  print((noted == 1 and "ok   " or "FAIL ") .. "the failure is logged (" .. noted .. ")")
+  print((stored and stored.roleName == "Retry" and "ok   " or "FAIL ") .. "a failed save is tried again later (" .. tries .. ")")
+  -- a blank file in front of a good backup must not start a new game
+  local kept = io.open(Save.path, "rb"):read("*a")
+  for name, text in pairs({ [Save.path] = "{}", [Save.path .. ".bak"] = kept }) do
+    local f = io.open(name, "wb") f:write(text) f:close()
+  end
+  Server.Init()
+  print((Server.Data().roleName == "Retry" and "ok   " or "FAIL ") .. "the backup is used when the save is blank (" .. tostring(Server.Data().roleName) .. ")")
+end
 print("waiting", next(ServerModel.CacheCountMap or {}))
 report("misc")
