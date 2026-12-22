@@ -101,5 +101,6 @@ for _, shop in ipairs({ SHOP_TYPE.ChampionStore, SHOP_TYPE.NChampionStore }) do
     local goods = DataMgr.Get(ShopData):GetShopItemListByType(shop) or {}
     expect("shop " .. shop .. " has goods", next(goods) ~= nil, table.len(goods))
 end
+expect("no request is left waiting", next(ServerModel.CacheCountMap) == nil, next(ServerModel.CacheCountMap))
 step("main screen", function() UIWindManage.ShowWind("WndFightMain") frames(30) end)
 report("expedition")

@@ -60,8 +60,8 @@ return function(api)
     end
 
     -- same layout as the game's own test battles: one group per refresh point
-    local function monsters(zone, list)
-        for k, id in ipairs(StringUtils.SplitToNumber(zone.refreshLogic, "#")) do
+    local function monsters(zone, list, formation)
+        for k, id in ipairs(formation and { formation } or StringUtils.SplitToNumber(zone.refreshLogic, "#")) do
             local spawn, formationId, count = nil, id, nil
             if zone.type == 2 or zone.type == 3 then
                 spawn = cfg("BaseMonsterrefresh", id)
@@ -104,6 +104,12 @@ return function(api)
 
     local lastFight
 
+    function api.skipResult(fightType)
+        local fight = lastFight
+        lastFight = nil
+        return fight ~= nil and fight.fightType == fightType and fight.stronger
+    end
+
     -- the skip button: the stronger team wins at once
     function api.H.ProtoID_SkipBattle(p)
         local fight = lastFight
@@ -117,7 +123,7 @@ return function(api)
 
     -- one battle request per round; the game starts fighting when the last round arrives
     -- zoneId and teamType may be lists, one entry per round
-    -- opts: buffs = battle-wide skill ids, state = left life of each hero, enemies = own list of enemies
+    -- opts: buffs = battle-wide skill ids, state = left life of each hero, enemyFormation = other enemies on this map
     function api.startBattle(fightType, zoneId, teamType, opts)
         opts = opts or {}
         local zoneIds = type(zoneId) == "table" and zoneId or { zoneId }
@@ -135,7 +141,7 @@ return function(api)
             local list = {}
             teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
             leaderUnit(zone.type, list)
-            if opts.enemies then opts.enemies(list, zone) else monsters(zone, list) end
+            monsters(zone, list, opts.enemyFormation)
             mine, theirs = mine + strength(list, 1), theirs + strength(list, 2)
             ok("ProtoID_GoToBattle", { battleHeros = list, formationId = zoneIds[i], fightType = fightType,
                 index = i, maxIndex = #zones, bfId = fightType, isBack = 0, battleVerify = 0, battleVerifyLog = 0,

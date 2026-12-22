@@ -87,6 +87,16 @@ return function(api)
         api.markDirty()
     end
 
+    -- other modules send their rewards with this
+    function api.mail(title, content, gift)
+        local list, last = mails(), 0
+        for _, m in ipairs(list) do last = math.max(last, m.id) end
+        table.insert(list, 1, { id = last + 1, title = title, senderName = "Mode Offline", content = content,
+            sendTime = os.time() * 1000, expire = -1, expireTime = -1, type = 1, case = 0, state = 0,
+            receiveTime = 0, titleParamList = "", contentParamList = "", systemJump = "", gift = gift })
+        api.markDirty()
+    end
+
     function H.ProtoID_GetMailList() ok("ProtoID_GetMailList", { mailList = api.copy(mails()) }) end
 
     function H.ProtoID_NotifyNewMail() end
