@@ -1,0 +1,104 @@
+# Code map
+
+**Use one route at a time.** Search for the ticket ID, screen, log fragment or function. Read the first relevant block and the nearest test. Follow one caller or dependency only if the evidence requires it. The linked lines point to [8d679e5](https://github.com/athenax23x/plague-invader-offline/tree/8d679e5ebd1d5b32a037c8b0493c76158ea8c460). On another revision, locate the symbol or test by name before trusting its line number.
+
+## Runner
+
+**PI-01 · Failed test reported as successful.** Read `test/run_all.sh:4–13`. The shell function `run` captures each child result. Lines 8–12 enumerate jobs. Line 13 prints the summaries. Start with a synthetic process that exits 42 and a healthy control in separate temporary directories. No game source, APK or Drive files are needed. If a failure appears only in a crawl, use [Crawl](#crawl).
+
+## Save
+
+**PI-02 · Progress resets or fails to reload.** Begin with `mod/lua/Offline/Save.lua:45–74` (`parse`, `Save.Load`, `Save.Write`). Compare normal data, an empty table, malformed primary data with a valid backup, and a failed final rename. Only if the caller matters, inspect `Server.lua:1057–1065` for initialization or `1109–1119` for dirty-state handling. No dedicated save recovery test was found at this SHA. Use temporary data.
+
+## Timers
+
+**PI-03 · A delayed action fires immediately.** Read `test/harness.lua:151–164` and `:188–206` for interval storage and dispatch in `frames`. Use one synthetic timer. For the HappyTown case, look at `test/mini_game.lua:17,56` for timer removal. Only inspect `MiniGame.lua:74–90` if the requested callback is still wrong after the scheduler is isolated.
+
+## Progress
+
+**PI-04A · Task 42, 51 or daily 10010 stalls.** Begin at `Tasks.lua:28–31` (`COUNTED`) and the nearest assertion in `test/task_events.lua`. Search only the affected event key in `Campaign.lua` or `Expedition.lua`. If an event is emitted, trace `Server.lua:55–61` and the listener in `Tasks.lua:268–271`. The existing tests cover other counters. Add a focused case before assuming the same behavior.
+
+## Ranking
+
+**PI-04B · Rank window fails on missing input.** Read `Rank.lua:96–105` and the valid-input control in `test/profile.lua:77–107`. Compare absent, nonnumeric and valid input. Inspect `standings` only if the failure occurs during list construction. The older crawl entries 11 and 12 may share one cause.
+
+## Crawl
+
+**PI-04C · Inconsistent UI error reports.** Read one trace from the affected case's `errors.txt`. Compare `test/crawl.lua:402–420` with `test/run_all.sh:4–5`. `test/crawl_all.lua` uses generated states. `test/crawl_live.lua` follows reachable UI paths. `test/hero_screen.lua` supplies hero selections. The latter two are separate from the standard runner. Check the mock and screen parameters before opening production code.
+
+## Symptom index
+
+The path prefix is `mod/lua/Offline/`. The last column names related tests under `test/`. A related test is a starting point, not evidence of complete coverage. Use the symbol column for a targeted search in the current branch.
+
+| Symptom | File and line at baseline | Symbol | Related test files |
+| --- | --- | --- | --- |
+| Startup, login, guide | [Boot.lua:41](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Boot.lua#L41) | `app:SendClientCall` | `login_ui.lua`, `guide.lua` |
+| Request dispatch | [Server.lua:1071](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Server.lua#L1071) | `Server.OnRequest` | `login_ui.lua` |
+| Save and restore | [Save.lua:55](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Save.lua#L55) | `Save.Load` | New regression needed |
+| Missing diagnostics | [Diag.lua:89](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Diag.lua#L89) | `snapshot` | `login_ui.lua` |
+| Repeated fight or black screen | [Battle.lua:217](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Battle.lua#L217) | `api.startBattle` | `phone_bugs.lua`, `battle.lua`, `fights.lua` |
+| Tower screen or buff | [Tower.lua:134](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Tower.lua#L134) | `ProtoID_RoleCampTowerInfo` | `tower.lua` |
+| Shared buffs | [Buffs.lua:54](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Buffs.lua#L54) | `ProtoID_RoleBuffList` | `expedition_buffs.lua` |
+| Hero campaign | [Campaign.lua:87](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Campaign.lua#L87) | `ProtoID_HeroBattleAttack` | `campaign.lua` |
+| Hero story | [Campaign.lua:224](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Campaign.lua#L224) | `ProtoID_FightHeroMemoryPoint` | `story.lua` |
+| Expedition | [Expedition.lua:139](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Expedition.lua#L139) | `ProtoID_ExpeditionBattleBegin` | `expedition.lua`, `expedition_buffs.lua` |
+| Arena opponents | [Arena.lua:52](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Arena.lua#L52) | `ProtoID_GetArenaInfo` | `arena.lua` |
+| Polar March | [March.lua:64](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/March.lua#L64) | `ProtoID_ChampionRoleInfo` | `march.lua` |
+| City events | [City.lua:224](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/City.lua#L224) | `ProtoID_BranchInfo` | `city.lua` |
+| Mecha | [Carrier.lua:122](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Carrier.lua#L122) | `ProtoID_PGRoleCarrierList` | `carrier.lua`, `mecha.lua` |
+| Titan Core | [CarrierNuclear.lua:208](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/CarrierNuclear.lua#L208) | `ProtoID_GetTitanCoreInfo` | `carrier_nuclear.lua` |
+| Gear, runes, toys | [Gear.lua:337](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Gear.lua#L337) | `ProtoID_GetAllRune` | `gear.lua`, `gearsets.lua` |
+| Equipment list | [Gear.lua:341](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Gear.lua#L341) | `ProtoID_GetAllEquip` | `gear.lua` |
+| Toy list | [Gear.lua:345](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Gear.lua#L345) | `ProtoID_GetRoleToyList` | `gear.lua` |
+| Resonance and scaling | [Progress.lua:80](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Progress.lua#L80) | `ProtoID_GetResonanceInfo` | `progress.lua`, `resonance.lua`, `stats.lua` |
+| Hero stats | [Server.lua:195](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Server.lua#L195) | `heroTotal` | `stats.lua`, `starup.lua` |
+| Recruitment and faction cards | [Server.lua:651](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Server.lua#L651) | `drawInfo` | `phone_bugs.lua` |
+| Hero lock, reset, return | [Misc.lua:54](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Misc.lua#L54) | `ProtoID_HeroRollBack` | `misc.lua`, `hero_return.lua` |
+| Inventory and gifts | [Bag.lua:116](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Bag.lua#L116) | `ProtoID_UseItemGift` | `bag.lua`, `gifts.lua` |
+| Portraits | [Profile.lua:29](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Profile.lua#L29) | `ProtoID_GetHeadSkinList` | `profile.lua` |
+| Ranking | [Rank.lua:96](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Rank.lua#L96) | `ProtoID_GetRankInfo` | `profile.lua` |
+| Task counters | [Tasks.lua:55](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Tasks.lua#L55) | `raw` | `tasks.lua`, `task_events.lua` |
+| Store or wrong tab | [Shop.lua:104](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Shop.lua#L104) | `ProtoID_PushShopInfo` | `shop.lua`, `shop_tabs.lua` |
+| Mail | [Welfare.lua:100](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Welfare.lua#L100) | `ProtoID_GetMailList` | `mail.lua` |
+| Sign-in | [Welfare.lua:34](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Welfare.lua#L34) | `ProtoID_GetSignInRewardInfo` | `mail.lua` |
+| Wish Recruit | [WishRecruit.lua:82](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/WishRecruit.lua#L82) | `ProtoID_WishSummonInfo` | `wish_recruit.lua` |
+| Wheel | [Turnable.lua:101](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Turnable.lua#L101) | `ProtoID_TurntableInfo` | `turnable.lua` |
+| Invading Titan | [Giant.lua:88](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Giant.lua#L88) | `ProtoID_RoleKyojinInfo` | `giant.lua` |
+| Super Shot | [GodGun.lua:75](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/GodGun.lua#L75) | `ProtoID_RoleSuperShot` | `godgun.lua` |
+| Digital Storm | [DigitalStorm.lua:78](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/DigitalStorm.lua#L78) | `ProtoID_PlayerDigitalStormLevelData` | `digital_storm.lua` |
+| Map event | [MapEvent.lua:48](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/MapEvent.lua#L48) | `ProtoID_RoleSceneEventInfo` | `map_event.lua` |
+| Arcade and Lucky Turn | [MiniGame.lua:74](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/MiniGame.lua#L74) | `ProtoID_NotifyMiniGameOpen` | `mini_game.lua`, `new_modules_ui.lua` |
+
+## Shared boundaries
+
+| Evidence points to | Open first | Expand only when needed |
+| --- | --- | --- |
+| Missing module or screen locked | `Server.lua:1036–1039` for registration or `:68–84` for status | Look for a module load error, then the specific module |
+| Save read failure | `Save.Load` | `Server.Init` if the returned table lacks expected fields |
+| UI callback or frame error | `test/lib.lua` for steps, `test/harness.lua` for mocks | `test/world.lua` only for movement or combat timing |
+| Missing file during simulator setup | `tools/extract.py` and `test/harness.lua:52–80` | Check local input hashes and the failing path before changing a loader |
+| Missing phone logs | `android/offline/LogButton.java:34–88` | `ModInstaller.java:94–169` for log collection and rotation |
+| Android build error | Failing command and matching section of `tools/build_apk.sh` | Open only the tool or source named in the first relevant error |
+
+## Resuming an interrupted session
+
+Use the last handoff as a bookmark. Ask for only the changed lines and the previously failing case. If no SHA, evidence or handoff exists, label that context unknown. Never infer that a test passed from a checkbox.
+
+| Situation | Smallest useful read |
+| --- | --- |
+| Same SHA and inputs | Ticket, last verdict and next unverified step |
+| Patch after failed QA | Diff from reviewed SHA to new head, the failing assertion and changed symbols |
+| Same symptom in a different environment | Runtime versions, input hashes and the first divergent result |
+| Unknown symptom | First actionable stack frame, then a symbol search inside the matching directory |
+| Shared change | Direct callers of the changed symbol and affected tests, expanding only on evidence |
+
+## Narrow lookup examples
+
+```bash
+git diff --name-only "${BASE_SHA:?Set the baseline SHA}" "${HEAD_SHA:?Set the candidate SHA}"
+git diff -U3 "$BASE_SHA" "$HEAD_SHA" -- test/run_all.sh
+git grep -n -F 'function Save.Load' -- mod/lua/Offline/Save.lua
+sed -n '45,74p' mod/lua/Offline/Save.lua
+```
+
+Set BASE_SHA and HEAD_SHA to the two commit IDs before using the diff examples. With a connector, request the same file and line range at the selected SHA. Save the relevant symbol, checked revision and eliminated hypotheses in the handoff. Update only the affected map row when a symbol moves or a test is added. A changed implementation may need a new line anchor. Do not silently repoint historical evidence.
