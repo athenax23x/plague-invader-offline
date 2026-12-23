@@ -71,6 +71,14 @@ mockMT.__call = function(t, a, b, c)
             events[#events + 1] = { window = CURRENT, owner = OWNER, fn = b, self = c, label = name, target = target, event = ev }
         end
     end
+    if method == "SetVirtual" or method == "SetVirtualAndLoop" then rawset(a, "__virtual", true) end
+    if method == "ScrollToView" and type(a) == "table" and type(b) == "number" then
+        -- as FairyGUI does it: only an empty virtual list lets this pass
+        local n = rawget(a, "__numItems")
+        if type(n) == "number" and b >= n and not (n == 0 and rawget(a, "__virtual")) then
+            error("Invalid child index: " .. b .. ">" .. n, 0)
+        end
+    end
     if ZERO[method] then return 0 end
     if method == "IsPlaying" or method == "Equals" then return false end
     if method == "GetSelection" or method == "GetChildren" then
