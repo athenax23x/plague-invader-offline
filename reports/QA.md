@@ -4,6 +4,10 @@
 
 **Scope** · Windows LuaJIT simulator · 1.0.38 (56) · local `85c137b` = GitHub `1678bed` by tree. These are the implementation team's results. Independent review and Android evidence have separate statuses in the register.
 
+## Independent follow-up
+
+[Antigravity report and 48 additional checks](INDEPENDENT-QA.md). Standard suite 67/67. The extra checks found one P2 issue affecting MAIN 49 on old saves. No Android run.
+
 ## Results
 
 - **PASS** 67/67 runner cases. All emitted a readiness marker and passed the runner checks. The four previous per-case exceptions were removed. [Crawler diagnostics](CRAWLER.md) use a separate reporting path.

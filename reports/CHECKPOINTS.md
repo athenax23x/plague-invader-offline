@@ -8,7 +8,7 @@ Last reconciled 23 December 2026. [Start here](../HANDOFF.md) · [QA](QA.md) · 
 | --- | --- | --- |
 | Build 7 source | GitHub backup verified by fetching the branch and comparing its entire tree with the local release. No diff. | Keep the release branch unchanged. |
 | Build 7 package | Unsigned pair in private Drive. Simulator passed 67/67. Phone testing and update over an existing save have not run. | Obtain device evidence before declaring device readiness. |
-| Independent QA, Antigravity High | Assigned against local `85c137b`. No final report incorporated at this checkpoint. | Reconcile independent negative cases and APK verification. |
+| Independent QA, Antigravity High | [Independent results](INDEPENDENT-QA.md) at `85c137b`. Suite 67/67, extra checks 47/48, unsigned packages PASS, Android NOT RUN. | P2 B3.1 confirmed on a simulated Build 6 save. Sent to the campaign investigator for regression and repair. |
 | Campaign, Claude High | Assigned a new player-flow audit and targeted fixes on the same baseline. No later source candidate incorporated at this checkpoint. | See [coverage and open checks](CAMPAIGN.md). Check the latest branches before repeating work. |
 | Idle Survivors comparison, Claude High | [Static report complete](IDLE.md). 10 gameplay systems, 6 event types plus 3 variants and 12 extensions identified. | Revisit after campaign. No server schedules or runtime compatibility verified. |
 

@@ -2,6 +2,10 @@
 
 [Register](CHECKPOINTS.md) · [QA results](QA.md) · [Setup](INPUTS.md)
 
+## Confirmed open issue, P2 B3.1
+
+[Independent QA](INDEPENDENT-QA.md) reproduced a stale counter on a synthetic Build 6 save. MAIN 49 remains incomplete with six existing slots and a cached count of one. The subsequent valid-action tests below do not cover first login. Prioritize a regression for this case, then test absent counts, initial free slots, below-threshold saves, reload and single claim. Check for a newer campaign candidate before editing.
+
 ## First action in the cloud
 
 Check for a follow-up report or branch from the campaign investigator. Reproduce one gap at a time with synthetic saves. Trace the actual quest bar, jump arguments, unlocked state, populated controls, player action, accepted response, progress counter, single reward, next quest, save and relaunch. Verify a denied action, a retry and a repeat claim. Include a negative test where the target window opens empty. Keep the assertion that detects it.
