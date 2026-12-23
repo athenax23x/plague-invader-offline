@@ -43,6 +43,9 @@ return function(api)
         local rewards = api.giftRewards(gift(offer, day))
         bought(offer.id).got["d" .. day] = 1
         api.grant(rewards)
+        for _, r in ipairs(rewards) do
+            if r.a == V_EXP then api.addVipPoint(r.b) end       -- grant takes it for one of the endless currencies
+        end
         api.markDirty()
         ok("ProtoID_ReceiveSecondRechargeGift", { rewardList = rewards, roleFirstRecharge = record(offer) })
     end

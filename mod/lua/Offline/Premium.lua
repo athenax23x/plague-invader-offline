@@ -64,6 +64,8 @@ return function(api)
         api.pushHang()
     end
 
+    api.addVipPoint = addVipPoint
+
     -- V EXP for something that was sold under this pay number
     function api.paid(payId) addVipPoint(prices[payId].vipExp) end
 
