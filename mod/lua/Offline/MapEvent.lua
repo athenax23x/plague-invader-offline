@@ -81,6 +81,7 @@ return function(api)
         table.remove(m.list, idx)
         local row = cfg("BaseSceneEvent", ev.eventId)
         local rewards = (row and row.gift and row.gift > 0) and api.giftRewards(row.gift) or {}
+        rewards = api.perkRewards(api.PERK.Event, rewards)
         if #rewards > 0 then api.grant(rewards) end
         api.markDirty()
         ok("ProtoID_FinishRoleSceneEvent", { id = id, rewardList = rewards })

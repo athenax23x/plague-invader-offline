@@ -182,7 +182,7 @@ local ONLINE_ONLY = {}
 OfflineBlockedWindows = ONLINE_ONLY
 for name in string.gmatch([[ChatMain WndChatOption WndChatFace
     WndVipLevelUp WndFirstCharge WndContinueRecharge WndDayRechargeIntegral WndDailyRecharge WndDailyPay
-    WndMonthFundShop WndBuyDailyGift DrechargeMain WndCommunity WndSVIPQRCode WndInvite WndUseInviteCode
+    WndMonthFundShop WndBuyDailyGift WndCommunity WndSVIPQRCode WndInvite WndUseInviteCode
     WndGiftCode WndFriendMain WndFriendManage WndRankActivity
     WndPeopleRankActivity WndMergeActivityRank WndWarOderMain WndWarOderBuy WndWarOderExp
     WndChampionBattleMain WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do

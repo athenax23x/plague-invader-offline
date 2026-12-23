@@ -72,7 +72,7 @@ end
 local LOCKED = {}
 for _, t in ipairs({ 20, 51, 60, 61, 62, 63, 64, 65, 72, 73, 77, 80, 98, 100, 101, 103, 109,
     133, 171, 172, 173, 182, 184,                                   -- other players
-    56, 76, 125, 135, 139, 140, 141, 142, 147, 166, 174, 176, 177 }) do  -- money / SDK
+    56, 125, 135, 139, 140, 141, 142, 147, 166, 174, 176, 177 }) do  -- money / SDK
     LOCKED[t * 100] = true
 end
 
@@ -944,7 +944,7 @@ local function collectAfk(name)
         S.hangBegin = os.time()
         markDirty()
     end
-    local got = assemble(rewards)
+    local got = assemble(Server.Api.perkRewards(Server.Api.PERK.Afk, rewards))
     event(name == "ProtoID_ChapterReward" and "afk" or "quickAfk")
     ok(name, { roleHang = hangRecord(), rewardList = got, activityRewardList = {} })
 end
@@ -1088,7 +1088,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/MiniGame" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/MiniGame" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end

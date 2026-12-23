@@ -161,6 +161,19 @@ return function(api)
         return result
     end
 
+    -- main tasks whose reward was taken: all before the current one, except those still waiting
+    function api.collectedMainTasks()
+        local t, list, waiting, seen = state(), {}, {}, {}
+        for _, id in ipairs(t.waiting or {}) do waiting[id] = true end
+        local row = cfg("BaseMainTask", 1)
+        while row and row.id ~= t.mainId and not seen[row.id] do
+            seen[row.id] = true
+            if not waiting[row.id] then list[#list + 1] = row.id end
+            row = cfg("BaseMainTask", row.nextTask or 0)
+        end
+        return list
+    end
+
     function H.ProtoID_UpdateMainTask() ok("ProtoID_UpdateMainTask", { roleMainTask = mainRecord() }) end
 
     function H.ProtoID_GetMainTaskReward()
@@ -170,7 +183,7 @@ return function(api)
             send("ProtoID_GetMainTaskReward", 0, { msg = "tugas belum selesai" })
             return
         end
-        local rewards = api.giftRewards(row.reward)
+        local rewards = api.perkRewards(api.PERK.Main, api.giftRewards(row.reward))
         t.lastMainId = row.id
         if row.id == t.mainId then
             t.mainId = row.nextTask or 0

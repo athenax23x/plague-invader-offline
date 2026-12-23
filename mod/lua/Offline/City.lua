@@ -256,7 +256,15 @@ return function(api)
     end
 
     local function reply(event, isWin, rewards, more)
+        local double = api.hasPerk(api.PERK.Event)
         api.grant(rewards)
+        if double then api.grant(rewards) end
+        -- the 777 reels look their prizes up by number, so the second half has its own list there
+        if more and more.luckSevenList then
+            more.deductionRewardList = double and copyRewards(rewards) or {}
+        else
+            rewards = api.perkRewards(api.PERK.Event, rewards)
+        end
         local result = { eventId = event.id, isWin = isWin, isFight = false, subType = 0, rewardList = copyRewards(rewards),
             deductionRewardList = {}, roleDeductionReward = "", roleBranchEvent = record() }
         for key, value in pairs(more or {}) do result[key] = value end
