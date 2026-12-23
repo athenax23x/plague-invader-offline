@@ -43,6 +43,9 @@ for _, old in ipairs({ { "counter 1", 1 }, { "no counter" } }) do
 end
 restart("three slots", 49, function() S.progress.slots, S.resonanceSlots = slots(3, someHero), 1 end)
 check("three slots are not enough", shows(49, 1), seen())
+-- a counter that is higher than what the save really has must not finish it
+restart("three slots, counter 6", 49, function() S.progress.slots, S.resonanceSlots = slots(3, someHero), 6 end)
+check("the counter alone is not enough", shows(49, 1), seen())
 step("one more", function() Server.OnRequest(netEventIDs.ProtoID_ResonanceUnlockPos, "baseId", 4) end)
 check("the fourth one is", shows(49, 2), seen())
 step("collect", function() HandlerTask.SendGetMainTaskReward(49) end)

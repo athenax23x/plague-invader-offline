@@ -66,8 +66,8 @@ return function(api)
         if kind == 41 then return (heroStat("lv", p2)) end
         if kind == 42 then return S.carrier and S.carrier.level or 1 end
         if kind == 43 then return towerBest({ 1, 2, 3, 4, 5 }) end
-        -- the slots themselves: some are open from the start and older saves have no count of them
-        if kind == 45 then return math.max(S.resonanceSlots or 0, api.openSlots()) end
+        -- the slots themselves: some are open from the start, and the count in a save can be missing or wrong
+        if kind == 45 then return api.openSlots() end
         if kind == 104 then local n = 0 for _ in pairs(S.gear and S.gear.toy or {}) do n = n + 1 end return n end
         if kind == 222 then return (heroStat("quality", p2)) end
         if kind == 238 then
