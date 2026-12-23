@@ -80,9 +80,9 @@ local function patchTab(class)
         self.offlineHighest, self.offlineAscend = false, false
         self.offlineTrash = false     -- on the phone a field that was never set is an error, not nil
         ctor(self, ...)
-        safe("button", function() self.offlineTrash = button(self, self, "Buang Hero", 180, 60, 28, openPage) end)
+        safe("button", function() self.offlineTrash = button(self, self, "Buang\nHero", 88, 60, 22, openPage) end)
         safe("ascend", function()
-            self.offlineAscend = button(self, self, "Ascend tertinggi", 228, 60, 25, function()
+            self.offlineAscend = button(self, self, "Top\nAscend", 88, 60, 22, function()
                 self.offlineHighest = not self.offlineHighest
                 paint(self.offlineAscend, self.offlineHighest)
                 self.heroList.numItems = 0
@@ -105,11 +105,10 @@ local function patchTab(class)
         shown(self, ...)
         if self.offlineTrash then
             safe("button place", function()
-                self.offlineTrash.root:SetXY(self.btnLineup.x - 195, self.btnLineup.y - 5)
-                if self.offlineAscend then
-                    self.offlineAscend.root:SetXY(math.max(0, self.btnLineup.x - 435),
-                        self.btnLineup.y - (self.btnLineup.x < 435 and 71 or 5))
-                end
+                -- both beside the line-up button: further left the main screen draws the avatar over them
+                local x, y = self.btnLineup.x - 195, self.btnLineup.y - 5
+                self.offlineTrash.root:SetXY(x, y)
+                if self.offlineAscend then self.offlineAscend.root:SetXY(x + 92, y) end
             end)
         end
     end

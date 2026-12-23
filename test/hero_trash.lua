@@ -30,7 +30,7 @@ local function strict(kind)
 end
 for _, kind in ipairs({ "GGraph", "GTextField" }) do _G[kind] = { New = function() return strict(kind) end } end
 GComponent.New = function() return strict("GComponent") end
-local function label(b) for _, c in ipairs(made[b].kids) do if made[c].kind == "GTextField" then return made[c].v.text end end end
+local function label(b) for _, c in ipairs(made[b].kids) do if made[c].kind == "GTextField" then return (made[c].v.text:gsub("\n", " ")) end end end
 local function button(text) for b, o in pairs(made) do if o.click and label(b) == text then return o end end end
 local function press(text) local b = button(text) if b then b.click() frames(5) end return b ~= nil end
 
@@ -66,6 +66,15 @@ local tab
 open("WndMainUI")
 step("hero tab", function() tab = ComHeroMain.New() tab:OnShown() frames(5) end)
 check("the hero tab has the button", button("Buang Hero") ~= nil)
+-- the main screen draws the player's avatar and its frame over the left of this row; only the place beside the
+-- line-up button is free, whatever the width of the screen
+for _, x in ipairs({ 300, 560, 860 }) do
+    rawset(tab.btnLineup, "x", x) rawset(tab.btnLineup, "y", 150)
+    step("shown with the line-up button at " .. x, function() tab:OnShown() frames(5) end)
+    local d, f = button("Buang Hero").v, (button("Top Ascend") or button("Ascend tertinggi")).v
+    check("filter clear of the avatar, line-up at " .. x, f.x >= x - 195 and f.x + f.width <= x and f.y == d.y, f.x .. "," .. f.y)
+    check("both buttons can be touched, line-up at " .. x, d.x >= x - 195 and (d.x + d.width <= f.x or f.x + f.width <= d.x), d.x .. "+" .. d.width)
+end
 local function roster(base)
     local ids = {}
     for _, e in ipairs(tab.heroEntityList) do
@@ -74,7 +83,7 @@ local function roster(base)
     return ids
 end
 local original = #tab.heroEntityList
-check("ascend toggle available", press("Ascend tertinggi"))
+check("ascend toggle available", press("Top Ascend"))
 check("one best copy per hero, including level ties", #roster(A) == 1 and roster(A)[1] == best
     and #roster(B) == 1 and roster(B)[1] == red2a)
 local sorted = true
@@ -85,7 +94,7 @@ check("highest ascend first", sorted and tab.heroEntityList[1]:Id() == crown)
 tab:OnCampClick(1, PROFESSION.All)
 check("camp survives highest filter", #roster(A) == 1 and #roster(B) == 0)
 tab:OnCampClick(CAMP_TYPE.All, PROFESSION.All)
-press("Ascend tertinggi")
+press("Top Ascend")
 check("restore full roster", #tab.heroEntityList == original and #roster(A) > 1)
 local asked
 local show = UIWindManage.ShowWind
