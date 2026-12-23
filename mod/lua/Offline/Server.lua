@@ -912,6 +912,25 @@ function H.ProtoID_ReceiveChapterBox(p)
     ok("ProtoID_ReceiveChapterBox", { roleCheckPoint = chapterRecord(), rewardList = rewards })
 end
 
+-- AFK pays gear, shards and chips in fragments: full sets in the bag become the whole item, the rest waits for more
+local function assemble()
+    local whole, used = {}, {}
+    for id, count in pairs(S.items) do
+        local base = cfg("BaseItem", id)
+        local need = base and base.type == ITEM_TYPE.Chapter_Chip and base.synthesisItem > 0 and base.synthesisCount or 0
+        if need > 0 and count >= need then
+            whole[#whole + 1] = { a = base.synthesisItem, b = math.floor(count / need) }
+            used[#used + 1] = id
+            S.items[id] = count % need
+        end
+    end
+    if #used > 0 then
+        markDirty()
+        pushItems(used)
+    end
+    return whole
+end
+
 local function collectAfk(name)
     local rewards = afkRewards(name == "ProtoID_ChapterQuickly" and 2 * 3600 or (os.time() - S.hangBegin))
     if name == "ProtoID_ChapterReward" then
@@ -919,8 +938,15 @@ local function collectAfk(name)
         markDirty()
     end
     grant(rewards)
+    local got = assemble()
+    grant(got)
+    -- the window lists whole items only, like its preview
+    for _, r in ipairs(rewards) do
+        local base = cfg("BaseItem", r.a)
+        if base and base.type ~= ITEM_TYPE.Chapter_Chip then got[#got + 1] = r end
+    end
     event(name == "ProtoID_ChapterReward" and "afk" or "quickAfk")
-    ok(name, { roleHang = hangRecord(), rewardList = rewards, activityRewardList = {} })
+    ok(name, { roleHang = hangRecord(), rewardList = got, activityRewardList = {} })
 end
 function H.ProtoID_ChapterReward() collectAfk("ProtoID_ChapterReward") end
 function H.ProtoID_ChapterQuickly() collectAfk("ProtoID_ChapterQuickly") end

@@ -24,6 +24,7 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "campaign_not_held campaign_not_held"
   echo "old_save_quests old_save_quests"
   echo "hero_trash hero_trash"
+  echo "afk_fragments afk_fragments"
   echo "second_watch second_watch"
 })
 jobs="$jobs"$'\nphone_log phone_log'
