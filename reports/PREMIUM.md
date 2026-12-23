@@ -244,7 +244,9 @@ Perks can loop too if the offline version copies the Diamond credit that came wi
 
 ### Decision for the owner, after the campaign work
 
-**Decided by owner (23 December 2026): Keep Diamonds unlimited (`999,999,999`).** Because Diamonds remain unlimited, "buy with Diamonds" acts as a free unlock/claim flow, the 17 Diamond-returning products above do not create finite-currency loops, and no finite-balance save migration is required. Remaining work after campaign: assign Diamond display prices, decide server-side contents for empty/server-only packs, and fix the two Plague client bugs noted above (inverted timed Ad Perk check and condition-pack undefined variable).
+**Decided by owner (23 December 2026): Keep Diamonds unlimited (`999,999,999`).** Because Diamonds remain unlimited, "buy with Diamonds" acts as a free unlock/claim flow, the 17 Diamond-returning products above do not create finite-currency loops, and no finite-balance save migration is required.
+
+**Phase 1 implementation complete & verified in simulator (23 December 2026):** Local branch `feat/premium-diamond-perks` (`a7b4538` → `2ea3513`, tree `40dbcdda`) implements Super Perks (76), Subscribe Perks (135), Monthly Cards (139) + Monthly Card Shop (174), V Levels 13–21 + V Gifts 1–21 + 30–60h AFK cap, Premium Packs Tab 408 (37 goods), and fixes Plague's inverted timed Ad Perk and Event Perk checks. See [PREMIUM-QA-2ea3513.md](PREMIUM-QA-2ea3513.md) (70/70 suite, 48/48 `adv_b7`, 30/30 negative, 19/19 cold reload PASS; Android NOT RUN). Remaining for Phase 2: server-only cash windows/packs without client reward tables (daily/weekly packs, first/cumulative top-up, funds, war orders, Piggy Bank, one-tap packs, event perks, Super Weekly Card) and `comconditiongiftpack.lua:260` (unreachable offline).
 
 ## 10. Unresolved
 
