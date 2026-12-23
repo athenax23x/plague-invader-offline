@@ -158,10 +158,10 @@ local function fight(name, kind, start)
             expect(name .. ": " .. way .. " ends the fight", field:GetBattlefiledID(kind) < 0, field:GetBattlefiledID(kind))
             expect(name .. ": " .. way .. " closes the windows", not shown.WndBattleFighting and not shown.WndBattlePause
                 and not shown.WndBattleSettlement, "")
-            if kind == BattleType.EExpedition and way == "OnBtnCloseClick" then
+            if way == "OnBtnCloseClick" then
                 -- Destroy clears the type-to-zone mapping before the last UI notification.
                 local ok, err = pcall(battleView.PutAwayView, battleView)
-                expect("expedition: late put-away is safe after close", ok, err)
+                expect(name .. ": late put-away is safe after close", ok, err)
             end
         end
     end
