@@ -6,6 +6,8 @@
 
 The owner's first priority is **campaign progression and the side quests it requires**. Check the latest [checkpoint register](reports/CHECKPOINTS.md) before choosing work. Reply to the owner in Indonesian. Write repository reports in English.
 
+**PvP direction (23 December 2026).** The owner gave a master prompt for offline Hero-vs-Hero play. The first deliverable, an audit, is in [reports/PVP-AUDIT-8ca4c74.md](reports/PVP-AUDIT-8ca4c74.md). No gameplay change has been approved yet; wait for the owner's go-ahead on the recommended first fix.
+
 ## Start on the correct source
 
 | GitHub branch | Purpose |
