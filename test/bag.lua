@@ -46,6 +46,26 @@ local function total(rewards)
 end
 local function clear() for id in pairs(api.save().items) do api.save().items[id] = nil end end
 
+-- Item 732 exposes the probability button. Exercise the real item dialog and list renderer.
+step("inspect a random skill book", function()
+    api.grant({ { a = 732, b = 1 } })
+    frames(3)
+    UIWindManage.ShowWind("WndBagPropDetail", { id = 10000732, itemId = 732 })
+    local detail = shown.WndBagPropDetail
+    assert(detail.Ctrl_BtnPro.selectedIndex == 1)
+    detail:OnProClick()
+    local odds = shown.WndGiftProbability
+    local rewards = BagModel.GetAwardListByGiftId(items:GetById(732).effectValue1, 1)
+    local total = 0
+    for _, reward in ipairs(rewards) do total = total + reward:Ratio() end
+    assert(total > 0 and odds.totalProb == total and odds.listReward.numItems == #rewards)
+    local row = odds.listReward:GetChildAt(0)
+    local expected = string.format("%.2f%%", rewards[1]:Ratio() / total * 100)
+    expect("first gift probability", row:GetChild("txtPro").text == expected, expected)
+    UIWindManage.HideWind("WndGiftProbability")
+    UIWindManage.HideWind("WndBagPropDetail")
+end)
+
 -- one example of each kind
 local r, why = use(708, 3)
 expect("random box: 3 candy boxes", r and #r == 1 and r[1]:BaseId() == 707 and total(r) >= 3 and total(r) <= 30, why or total(r))

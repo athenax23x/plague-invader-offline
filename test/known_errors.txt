@@ -1,6 +1,5 @@
 # Errors already present at 8d679e5, accepted by run_all.sh only in the named case and with exactly this text.
 # Listed is not the same as harmless: PI-04C classifies them. Remove a line once its cause is fixed.
 # case|error as logged, without the time
-crawl_all|ERROR in InitWind WndGiftProbability: lua/lua/ui/commonui/wndgiftprobability.lua.txt:20: attempt to index field 'listReward' (a nil value)
 fights_expedition|lua error: lua/lua/ui/battle/wndbattlefighting.lua.txt:1077: attempt to index a nil value
 weak_expedition|lua error: lua/lua/ui/battle/wndbattlefighting.lua.txt:1077: attempt to index a nil value

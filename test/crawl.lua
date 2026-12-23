@@ -101,7 +101,8 @@ local function stateNamesOf(path, into)
         local names = {}
         local f = io.open(path, "rb")
         if f then
-            local src = f:read("*a")
+            -- A commented-out assignment must not hide a FairyGUI child (e.g. listReward).
+            local src = ("\n" .. f:read("*a")):gsub("\n[ \t]*%-%-[^\n]*", "\n")
             for name in src:gmatch("self%.([%a_][%w_]*)%s*=[^=]") do names[name] = true end
             -- "self.x = self.x:GetChild(..)" rebinds a child component, it is not a state field
             for name, again in src:gmatch("self%.([%a_][%w_]*)%s*=%s*self%.([%a_][%w_]*)[:%.%s]") do
@@ -294,6 +295,10 @@ end
 
 local function fire(ev, item)
     if dangerous(ev.label) then return end
+    -- WndBagPropDetail binds this click for every item, but the controller
+    -- only shows it for gifts with a probability list.
+    if ev.window == "WndBagPropDetail" and ev.self and ev.fn == ev.self.OnProClick
+        and ev.self.cfgItem and tonumber(ev.self.cfgItem.effectType3) ~= 1 then return end
     local ctx = Mock("ctx")
     local target = ev.target or Mock("sender")
     local items = rawget(target, "__items")
