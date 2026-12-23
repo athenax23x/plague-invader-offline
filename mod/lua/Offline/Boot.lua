@@ -254,6 +254,20 @@ RedPointSys.Broadcast = function(self, id, ...)
 end
 
 Server.Init()
+-- Expedition settlement clears the zone ID before BattleMgr:Destroy tells
+-- the view to fold its controls. There is no team left to render then.
+local loaded, fighting = pcall(function() return require(uiTable.WndBattleFighting.script) end)
+if loaded and type(fighting) == "table" and type(fighting.PutAwayView) == "function" then
+    local putAway = fighting.PutAwayView
+    function fighting:PutAwayView(...)
+        if self._battleType == BattleType.EExpedition
+            and Battlefield:Instance():GetBattlefiledID(self._battleType) < 0 then return end
+        return putAway(self, ...)
+    end
+else
+    OfflineLog("expedition view setup failed: " .. tostring(fighting))
+end
+
 local trash, reason = pcall(require, "Offline/HeroTrash")
 if not trash then OfflineLog("no hero dismiss button: " .. tostring(reason)) end
 local diag, why = pcall(require, "Offline/Diag")
