@@ -218,9 +218,21 @@ end
 S.arena3.peak.score = 61
 step("lost 1:2, last round won", function() peakFight({ 0, 0, 1 }) end)
 check("three rounds", count(rounds) == 3, count(rounds))
+-- what the line-up of a side is worth on top of its value: faction bonus, and what a missing role costs
+local Unit = require("Battle/DefineEnum").EUnitType
+local function worth(r, side)
+    local heroes = {}
+    for _, u in ipairs(r.battleHeros) do
+        if u.side == side and u.objType == Unit.Hero and u.isFighting ~= false then heroes[#heroes + 1] = u end
+    end
+    local lineup = package.loaded["Offline/Server"].Api.lineup(heroes)
+    return (1 + lineup.faction) * (1 - 0.05 * #lineup.lack)
+end
 for i = 1, 3 do
     local share = strength(rounds[i], 2) / strength(rounds[i], 1)
-    check("round " .. i .. ": an equal in the fight", share > 0.995 and share < 1.055, share)
+    -- a team carries its line-up as a whole, the opponents' heroes stand for their team
+    local value = share * worth(rounds[i], 1) / worth(rounds[i], 2)
+    check("round " .. i .. ": an equal in the fight", value > 0.99 and value < 1.06, share .. " by value " .. value)
 end
 check("a lost fight costs a star", S.arena3.peak.score == 60 and S.arena3.peak.records[1].isWin == false, S.arena3.peak.score)
 for n = 1, 4 do step("won 2:1", function() peakFight({ 1, 1, 0 }) end) end

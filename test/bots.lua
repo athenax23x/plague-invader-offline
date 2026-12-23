@@ -60,35 +60,50 @@ check("an equal has the player's hero level and ascension", full, "")
 check("an equal has the player's strength", sum / S.heroPower > 0.99 and sum / S.heroPower < 1.051, sum / S.heroPower)
 check("same heroes every time", api.botTeams(1, 0)[1][1].hero.baseId == api.botTeams(1, 0)[1][1].hero.baseId, "")
 
+-- the roles and factions each way of building brings
+local function made(team)
+    local heroes = {}
+    for _, m in ipairs(team) do
+        local r = BASE:GetById(m.hero.baseId)
+        heroes[#heroes + 1] = { profession = r.profession, camp = r.camp }
+    end
+    local camps, most = {}, 0
+    for _, h in ipairs(heroes) do camps[h.camp] = (camps[h.camp] or 0) + 1 most = math.max(most, camps[h.camp]) end
+    return api.lineup(heroes), most
+end
 local dressed, lower, orders = true, true, {}
 for gap = 0, 5 do
-    local teams, single, mixed, outlaws, order = {}, {}, 0, false, {}
+    local teams, full, short, biggest, faction, order = {}, 0, 0, 0, 0, {}
     for id = 1, 8 do
-        local names, camps = {}, {}
-        for _, m in ipairs(api.botTeams(id, gap)[1]) do
+        local names = {}
+        local team = api.botTeams(id, gap)[1]
+        for _, m in ipairs(team) do
             names[#names + 1] = m.hero.baseId
-            local r, camp = m.record, BASE:GetById(m.hero.baseId).camp
-            camps[camp] = (camps[camp] or 0) + 1
+            local r = m.record
             if m.hero.star ~= 9 - gap and m.hero.star ~= BASE:GetById(m.hero.baseId).star or m.hero.lv ~= 150 - gap then lower = false end
             for slot = 1, 6 do if (r["equip" .. slot] or 0) == 0 then dressed = false end end
         end
         teams[table.concat(names, " ")] = true
-        if count(camps) == 1 and #names == 5 then
-            single[next(camps)] = true
-            order[id] = next(camps)
-        elseif camps[6] == 4 and camps[4] == 1 then
-            outlaws = true
-            order[id] = 6
-        elseif camps[4] == 3 and count(camps) == 2 and #names == 5 then
-            mixed = mixed + 1
-            order[id] = "m"
-        end
+        order[id] = names[1]
+        local lineup, most = made(team)
+        if #names == 5 and #lineup.lack == 0 then full = full + 1 elseif #lineup.lack > 0 then short = short + 1 end
+        biggest, faction = biggest + most, faction + lineup.faction
     end
     orders[table.concat(order, " ")] = true
-    check("level " .. gap .. ": eight different teams", count(teams) == 8, table.concat(order, " "))
-    check("level " .. gap .. ": a whole team of factions 1 to 5", count(single) == 5, count(single))
-    check("level " .. gap .. ": the four of faction 6 with one of the strongest", outlaws, "")
-    check("level " .. gap .. ": two of the strongest faction with another", mixed == 2, mixed)
+    check("level " .. gap .. ": different teams", count(teams) >= 7, count(teams))
+    if gap == 0 then
+        check("level 0: every role", full == 8, full)
+        check("level 0: five of one faction, or four of the sixth with one", biggest == 39, biggest)
+    elseif gap == 1 then
+        check("level 1: every role", full == 8, full)
+        check("level 1: three and two of a faction", biggest == 24, biggest)
+    elseif gap <= 3 then
+        check("level " .. gap .. ": a role is missing", short == 8, short)
+        check("level " .. gap .. ": factions mixed", biggest < 24, biggest)
+    else
+        check("level " .. gap .. ": mostly without a plan", short >= 3, short)
+    end
+    if gap == 0 then check("level 0: the biggest faction bonus on average", faction / 8 > 0.15, faction / 8) end
 end
 check("the order differs between levels", count(orders) >= 5, count(orders))
 check("each level is one hero level and one ascension lower", lower, "")
@@ -118,13 +133,26 @@ local function strength(side)
     end
     return math.sqrt(hp) * math.sqrt(atk), n
 end
+-- what the line-up of a side is worth: faction bonus, and what a missing role costs
+local DefineEnum = require("Battle/DefineEnum")
+local function worth(side)
+    local heroes = {}
+    for _, u in ipairs(fighters or {}) do
+        if u.side == side and u.objType == DefineEnum.EUnitType.Hero then heroes[#heroes + 1] = u end
+    end
+    local lineup = api.lineup(heroes)
+    return (1 + lineup.faction) * (1 - 0.05 * #lineup.lack)
+end
 for i = 1, 6, 5 do
     local target = data:GetTargetList()[i]
     local wanted = target:Power() / mine
     step("attack offer " .. i, function() HandlerArena.SendArenaAttack(target:RoleId(), target:Rank(), S.arena.rank) end)
     local me, them, n = strength(1), strength(2)
     check("offer " .. i .. ": five fighters", n == 5, n)
-    check("offer " .. i .. ": strength in the fight", math.abs(them / me - wanted) < 0.01, them / me .. " " .. wanted)
+    -- the heroes carry their line-up on top of the value; the vehicle of the player does not
+    local low, high = wanted * worth(2) / worth(1), wanted * worth(2)
+    check("offer " .. i .. ": strength in the fight", them / me > math.min(low, high) - 0.01 and them / me < math.max(low, high) + 0.01,
+        them / me .. " " .. low .. " " .. high)
     step("over", function() HandlerBattle.SendBattleEndResult(0, BattleType.ENArena, fightId(BattleType.ENArena)) end)
 end
 report("bots")

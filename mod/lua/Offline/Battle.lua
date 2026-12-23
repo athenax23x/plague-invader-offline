@@ -232,6 +232,92 @@ return function(api)
         end
     end
 
+    -- A line-up counts as much as its value. In a fight between heroes a part that is missing costs life and attack:
+    -- someone in front (Armed), a healer (Support), two others who do the damage. Heroes of one faction get the bonus
+    -- the formation screen shows, which the game's own server gave to the fight. Teams the player cannot choose stay.
+    local TANK, HEALER, MISSING = 1, 4, 0.05          -- professions, and what each missing part costs
+    local function heroesOf(list, side)
+        local out = {}
+        for _, u in ipairs(list) do
+            if u.side == side and u.objType == DefineEnum.EUnitType.Hero then out[#out + 1] = u end
+        end
+        return out
+    end
+
+    -- heroes: anything with profession and camp
+    function api.lineup(heroes)
+        local tank, healer, others, camps = false, false, 0, {}
+        for i, u in ipairs(heroes) do
+            if u.profession == TANK then tank = true elseif u.profession == HEALER then healer = true else others = others + 1 end
+            camps[i] = { camp = u.camp }
+        end
+        local lack = {}
+        if not tank then lack[#lack + 1] = "Tank" end
+        if not healer then lack[#lack + 1] = "Healer" end
+        if others < 2 then lack[#lack + 1] = "Penyerang" end
+        -- life and attack as numbers, what the faction does besides them as the game's own skills
+        local active, values = BattleFormationModel.GetActiveFormationBuffInfo(camps)
+        local skills = {}
+        if active.baseCfg then
+            local shown = {}
+            for id in tostring(active.baseCfg.attrShow):gmatch("%d+") do shown[id] = true end
+            for id in tostring(active.baseCfg.skillId):gmatch("%d+") do
+                if not shown[id] then skills[#skills + 1] = tonumber(id) end
+            end
+        end
+        return { lack = lack, faction = (values[1] and values[1].value or 0) / 10000, skills = skills }
+    end
+
+    -- in a fight between heroes the whole team is meant: the opponent's heroes are as strong as the player's team with
+    -- its vehicle, so the player's vehicle gets the same
+    local function teamOf(list, side)
+        local out = {}
+        for _, u in ipairs(list) do
+            if u.side == side and u.objType ~= DefineEnum.EUnitType.Behemoth then out[#out + 1] = u end
+        end
+        return out
+    end
+
+    local function scale(heroes, factor)
+        for _, u in ipairs(heroes) do
+            for _, name in ipairs({ "hp", "maxHp", "atk" }) do
+                if u.attrInfo[name] then u.attrInfo[name] = math.max(math.floor(u.attrInfo[name] * factor), 1) end
+            end
+        end
+    end
+
+    local function described(made)
+        local text = #made.lack == 0 and "role lengkap"
+            or "tanpa " .. table.concat(made.lack, " & ") .. " (-" .. math.floor(MISSING * #made.lack * 100 + 0.5) .. "%)"
+        return text .. ", fraksi +" .. math.floor(made.faction * 100 + 0.5) .. "%"
+    end
+
+    -- Puts the line-ups of one round into effect. Returns the skills the game gives the player's side, and in a fight
+    -- between heroes a line that says what both teams brought.
+    local function lineups(list, reserve, versus)
+        local mine = api.lineup(heroesOf(list, 1))
+        if not versus then
+            scale(heroesOf(list, 1), 1 + mine.faction)
+            scale(heroesOf(reserve, 1), 1 + mine.faction)
+            return mine.skills
+        end
+        local factor = (1 + mine.faction) * (1 - MISSING * #mine.lack)
+        scale(teamOf(list, 1), factor)
+        scale(teamOf(reserve, 1), factor)
+        local theirs = api.lineup(heroesOf(list, 2))
+        scale(heroesOf(list, 2), (1 + theirs.faction) * (1 - MISSING * #theirs.lack))
+        -- the game plays the faction's skills for the player only: what they add to damage is put on the opponents
+        for _, skillId in ipairs(theirs.skills) do
+            for buffId in tostring((cfg("BaseSkills", skillId) or {}).buffs or ""):gmatch("%d+") do
+                local row = cfg("BaseSkillBuff", tonumber(buffId))
+                for _, u in ipairs(row and STAT[tonumber(row.tParam2)] and heroesOf(list, 2) or {}) do
+                    strengthen(u.attrInfo, row, 1)
+                end
+            end
+        end
+        return mine.skills, "Tim kamu: " .. described(mine) .. "\nLawan: " .. described(theirs)
+    end
+
     local lastFight
 
     -- Every fight gets its own number: closing the result screen throws away all data of the old number,
@@ -316,7 +402,7 @@ return function(api)
             end
         end
         lastId = lastId + 1
-        local mine, theirs, rounds = 0, 0, {}
+        local mine, theirs, rounds, notes = 0, 0, {}, {}
         for i, zone in ipairs(zones) do
             local list = {}
             if opts.team then
@@ -345,6 +431,11 @@ return function(api)
                     u.attrInfo[name] = math.max(math.floor((u.attrInfo[name] or 0) * ratio), 1)
                 end
             end
+            if not opts.team then
+                local special, note = lineups(list, reserve, opts.rivals ~= nil)
+                for _, skillId in ipairs(special) do skills[#skills + 1] = skillId end
+                if note then notes[#notes + 1] = (#zones > 1 and "Ronde " .. i .. "\n" or "") .. note end
+            end
             for _, u in ipairs(list) do
                 if opts.enemyLife and u.side == 2 and u.attrInfo.hp then
                     u.attrInfo.hp = math.max(math.floor(u.attrInfo.maxHp * opts.enemyLife / 10000), 1)
@@ -359,6 +450,8 @@ return function(api)
         end
         lastFight = { id = lastId, fightType = fightType, stronger = mine >= theirs }
         report = opts.rivals and { id = lastId, fightType = fightType, rounds = rounds } or nil
+        -- one tip for each round: the bigger arenas have three
+        if #notes > 0 then api.later(function() for _, note in ipairs(notes) do GlobalFunc.ShowTipWin(note) end end) end
         return true
     end
 end

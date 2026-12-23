@@ -1,7 +1,9 @@
 -- Computer opponents that grow with the player, for every mode against other players. The owner set the levels:
 -- gap 5 is five steps below the player, gap 0 an equal or slightly stronger, by a million at most. Each step is one hero level, one ascension
--- and 5% of the team's strength. Every level has eight teams in its own order: one of each faction, and two that put the
--- strongest faction together with another one. All wear a whole set that nobody has improved.
+-- and 5% of the team's strength. They build their teams like players of their level: the best (gap 0) with every role
+-- and one faction, the next (gap 1) with every role and three and two of a faction, the middle ones (gap 2 and 3)
+-- with a role missing and factions mixed, the weakest (gap 4 and 5) as it comes. Every level has eight teams in its
+-- own order. All wear a whole set that nobody has improved.
 return function(api)
     local cfg, copy = api.cfg, api.copy
     local GAPS, STEP, MOST = 5, 0.05, 1000000
@@ -36,19 +38,37 @@ return function(api)
     end
     api.BOT_GAPS = GAPS
 
-    -- Each team as faction and number of heroes, 0 = any other faction. The sixth faction has only four heroes, so one of
-    -- the strongest joins them. The fourth has the best stats at the same level and ascension.
-    local STRONGEST = 4
-    local TEAMS = { { { 1, 5 } }, { { 2, 5 } }, { { 3, 5 } }, { { 4, 5 } }, { { 5, 5 } }, { { 6, 4 }, { STRONGEST, 1 } },
-        { { STRONGEST, 3 }, { 0, 2 } }, { { STRONGEST, 3 }, { 0, 2 } } }
-    api.BOT_TEAMS = #TEAMS
+    -- The eight teams of each way to build one, as faction and number of heroes, 0 = a faction of chance. The sixth
+    -- faction has only four heroes and no healer, so one of the fourth joins them: it has the best stats at the same level
+    -- and ascension.
+    local ONE = { { { 1, 5 } }, { { 2, 5 } }, { { 3, 5 } }, { { 4, 5 } }, { { 5, 5 } }, { { 6, 4 }, { 4, 1 } },
+        { { 1, 5 } }, { { 2, 5 } } }
+    local TWO = { { { 4, 3 }, { 2, 2 } }, { { 1, 3 }, { 3, 2 } }, { { 2, 3 }, { 1, 2 } }, { { 3, 3 }, { 4, 2 } },
+        { { 5, 3 }, { 1, 2 } }, { { 1, 3 }, { 4, 2 } }, { { 2, 3 }, { 3, 2 } }, { { 3, 3 }, { 1, 2 } } }
+    local MIXED = { { { 1, 2 }, { 2, 2 }, { 0, 1 } }, { { 2, 2 }, { 3, 2 }, { 0, 1 } }, { { 3, 2 }, { 1, 2 }, { 0, 1 } },
+        { { 4, 2 }, { 1, 2 }, { 0, 1 } }, { { 1, 3 }, { 0, 1 }, { 0, 1 } }, { { 2, 3 }, { 0, 1 }, { 0, 1 } },
+        { { 3, 3 }, { 0, 1 }, { 0, 1 } }, { { 4, 2 }, { 3, 2 }, { 0, 1 } } }
+    local ANY = {}
+    for i = 1, 8 do ANY[i] = { { 0, 1 }, { 0, 1 }, { 0, 1 }, { 0, 1 }, { 0, 1 } } end
+    local BUILDS = { [0] = ONE, [1] = TWO, [2] = MIXED, [3] = MIXED, [4] = ANY, [5] = ANY }
+    local TEAMS = #ONE
+    api.BOT_TEAMS = TEAMS
+
+    local function role(r) return r.profession == 1 and "tank" or r.profession == 4 and "healer" or "other" end
+    -- the roles a level picks: how many of each it wants, and which it leaves out
+    local function roles(gap, number)
+        if gap <= 1 then return { tank = 1, healer = 1, other = 3 }, {} end
+        if gap >= 4 then return {}, {} end
+        local out = number % 2 == 0 and "healer" or "tank"
+        return { tank = out ~= "tank" and 1 or 0, healer = out ~= "healer" and 1 or 0, other = 4 }, { [out] = true }
+    end
 
     -- the teams of a level, shuffled the same way every time
     local orders = {}
     local function order(gap)
         if not orders[gap] then
             local roll, list = dice(gap + 11), {}
-            for i = 1, #TEAMS do list[i] = i end
+            for i = 1, TEAMS do list[i] = i end
             for i = #list, 2, -1 do
                 local k = roll(i)
                 list[i], list[k] = list[k], list[i]
@@ -58,7 +78,7 @@ return function(api)
         return orders[gap]
     end
 
-    -- heroes of a faction: front row and back row
+    -- heroes of a faction
     local pool
     local function heroes(faction)
         if not pool then
@@ -67,8 +87,8 @@ return function(api)
             for i = 1, t:GetCount() do
                 local r = t:GetByIndex(i)
                 if r and r.officialHero == 1 and r.quality >= 8 and tostring(r.name) ~= "" then
-                    pool[r.camp] = pool[r.camp] or { front = {}, back = {} }
-                    table.insert(pool[r.camp][(tonumber(r.firstPosition) or 3) < 3 and "front" or "back"], r)
+                    pool[r.camp] = pool[r.camp] or {}
+                    table.insert(pool[r.camp], r)
                 end
             end
         end
@@ -126,41 +146,37 @@ return function(api)
     local function lineup(botId, gap, team, used)
         local topLevel, topStar = best()
         local star = math.max(topStar - gap, 1)
-        local number = order(gap)[(botId + team - 1) % #TEAMS + 1]
+        local number = order(gap)[(botId + team - 1) % TEAMS + 1]
         local roll, picked = dice(gap * 1000 + number * 10 + team), {}
-        -- heroes that can reach the wanted ascension go first
-        local function take(list, n)
-            for _, able in ipairs({ true, false }) do
-                local left = {}
-                for _, r in ipairs(list) do
-                    if not used[r.id] and (r.maxStar >= star) == able then left[#left + 1] = r end
-                end
-                for _ = 1, math.min(n, #left) do
-                    local r = table.remove(left, roll(#left))
-                    used[r.id], n = true, n - 1
-                    picked[#picked + 1] = r
+        local way = math.max(math.min(gap, GAPS), 0)          -- the last of the Championship stand a step further down
+        local wanted, without = roles(way, number)
+        -- one of the faction: a role still wanted first, none that is left out, and able to reach the wanted ascension
+        local function take(faction)
+            local best, fit = -1, {}
+            for _, r in ipairs(heroes(faction) or {}) do
+                if not used[r.id] then
+                    local kind = role(r)
+                    local score = (without[kind] and 0 or 4) + ((wanted[kind] or 0) > 0 and 2 or 0) + (r.maxStar >= star and 1 or 0)
+                    if score > best then best, fit = score, { r } elseif score == best then fit[#fit + 1] = r end
                 end
             end
-            return n
+            if #fit == 0 then return end
+            local r = fit[roll(#fit)]
+            used[r.id] = true
+            wanted[role(r)] = (wanted[role(r)] or 0) - 1
+            picked[#picked + 1] = r
         end
-        -- up to two in front, the rest behind them
-        local function join(faction, n)
-            local rows = heroes(faction)
-            local front = math.min(n, math.max(2 - #picked, 0))
-            n = n - front + take(rows.front, front)
-            return take(rows.front, take(rows.back, n))
-        end
-        for _, part in ipairs(TEAMS[number]) do
-            local faction = part[1]
-            if faction == 0 then
-                faction = roll(5)
-                if faction >= STRONGEST then faction = faction + 1 end
-            end
-            join(faction, part[2])
+        for _, part in ipairs(BUILDS[way][number]) do
+            local faction = part[1] > 0 and part[1] or roll(6)
+            for _ = 1, part[2] do take(faction) end
         end
         -- a second or third team can find its faction used up
         for faction = 1, 6 do
-            if #picked < SIZE then join(faction, SIZE - #picked) end
+            while #picked < SIZE do
+                local before = #picked
+                take(faction)
+                if #picked == before then break end
+            end
         end
         table.sort(picked, function(a, b)
             if a.firstPosition ~= b.firstPosition then return tostring(a.firstPosition) < tostring(b.firstPosition) end
