@@ -181,7 +181,7 @@ end
 local ONLINE_ONLY = {}
 OfflineBlockedWindows = ONLINE_ONLY
 for name in string.gmatch([[ChatMain WndChatOption WndChatFace
-    WndVipLevelUp WndFirstCharge WndContinueRecharge WndDayRechargeIntegral WndDailyRecharge WndDailyPay
+    WndFirstCharge WndContinueRecharge WndDayRechargeIntegral WndDailyRecharge WndDailyPay
     WndMonthFundShop WndBuyDailyGift WndCommunity WndSVIPQRCode WndInvite WndUseInviteCode
     WndGiftCode WndFriendMain WndFriendManage WndRankActivity
     WndPeopleRankActivity WndMergeActivityRank WndWarOderMain WndWarOderBuy WndWarOderExp
@@ -219,7 +219,7 @@ local function shut(panel, onlyTabs)
 end
 local T = WelfareModel.Type
 shut(HandlerJumpTo.SecondPanel.GetDiamond)
-shut(HandlerJumpTo.SecondPanel.WndWelfareMain, { [T.MonthCard] = true, [T.MonthFund] = true, [T.GrowthFund] = true,
+shut(HandlerJumpTo.SecondPanel.WndWelfareMain, { [T.MonthFund] = true, [T.GrowthFund] = true,
     [T.Subscribe] = true, [T.SubscribePri] = true, [T.WarOrder] = true, [T.ActivityNews] = true, [T.ComSdk] = true,
     [T.SVIP] = true, [T.FriendInvite] = true })
 

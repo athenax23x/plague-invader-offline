@@ -135,7 +135,7 @@ return function(api)
         local level, me = tonumber(p.vipLv), profile()
         local row = level and cfg("BaseVip", level)
         for _, lv in ipairs(me.vipGifts) do if lv == level then row = nil end end
-        if not row or level > api.VIP then return fail("ProtoID_GetVipGift", "sudah diambil") end
+        if not row or level > api.vipLevel() then return fail("ProtoID_GetVipGift", "sudah diambil") end
         me.vipGifts[#me.vipGifts + 1] = level
         local rewards = api.giftRewards(row.vipGift)
         api.grant(rewards)

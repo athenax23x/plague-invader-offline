@@ -183,6 +183,25 @@ return function(api)
         end
     end
 
+    -- account bonuses for one kind of fight only (Subscribe Perks); their second kind is the number of the fight
+    local STATS = { atk = { "atk" }, def = { "def" }, hp = { "hp", "maxHp" } }
+    local function modeBonuses(fightType, list)
+        for _, owned in ipairs(api.buffParts()) do
+            local part = cfg("BaseBuffPart", owned.id)
+            local who = part.type == RoleBuffModel.BuffType.Attr and DefineEnum.EUnitType.Hero
+                or part.type == RoleBuffModel.BuffType.LeaderAttr and DefineEnum.EUnitType.Carrier
+            local bonus = who and part.subType > 0 and part.subType == fightType and cfg("BaseAttr", part.param1)
+            for _, u in ipairs(bonus and list or {}) do
+                for column, names in pairs(u.side == 1 and u.objType == who and STATS or {}) do
+                    for _, name in ipairs(names) do
+                        local value = u.attrInfo[name]
+                        if value then u.attrInfo[name] = math.floor(value * (1 + bonus[column .. "R1"] / 10000)) end
+                    end
+                end
+            end
+        end
+    end
+
     local lastFight
 
     -- Every fight gets its own number: closing the result screen throws away all data of the old number,
@@ -235,6 +254,7 @@ return function(api)
             monsters(zone, list, opts.enemyFormation)
             local skills, addBonuses = api.fightBuffs(opts.buffs or {})
             addBonuses(list)
+            modeBonuses(fightType, list)
             for _, u in ipairs(list) do
                 if opts.enemyLife and u.side == 2 and u.attrInfo.hp then
                     u.attrInfo.hp = math.max(math.floor(u.attrInfo.maxHp * opts.enemyLife / 10000), 1)

@@ -7,7 +7,7 @@ local Server = {}
 
 local BIG = 999999999          -- diamonds, gold and every other currency
 local ROLE_ID = 100001
-local VIP = 12
+local VIP = 12                 -- V level of a new game; S.vipLv once it was raised
 local HERO_CAP = 1000
 local FORMATION_STAGE = 100    -- FORMATION_LOG_TYPE.Attack
 local STARTERS = { 10001, 10002, 20001, 20002 }
@@ -23,6 +23,8 @@ local unknownSeen = {}
 local function olog(msg)
     if OfflineLog then OfflineLog(msg) end
 end
+
+local function vipLevel() return S and S.vipLv or VIP end
 
 local function copy(v)
     if type(v) ~= "table" then return v end
@@ -72,7 +74,7 @@ end
 local LOCKED = {}
 for _, t in ipairs({ 20, 51, 60, 61, 62, 63, 64, 65, 72, 73, 77, 80, 98, 100, 101, 103, 109,
     133, 171, 172, 173, 182, 184,                                   -- other players
-    56, 125, 135, 139, 140, 141, 142, 147, 166, 174, 176, 177 }) do  -- money / SDK
+    56, 125, 140, 141, 142, 147, 166, 176, 177 }) do                     -- money / SDK
     LOCKED[t * 100] = true
 end
 
@@ -94,7 +96,7 @@ local function conditionMet(conditionId, depth)
     if t == 1 then return S.roleLevel >= need end
     if t == 2 then return S.chapter.curChapter * 1000 + S.chapter.curFloor >= need end
     if t == 31 then return math.floor((os.time() - S.regTime / 1000) / 86400) + 1 >= need end
-    if t == 25 then return VIP >= need end
+    if t == 25 then return vipLevel() >= need end
     if t == 42 then return (S.carrier and S.carrier.level or 0) >= need end
     if t == 108 then   -- so many heroes of such a level
         local n = 0
@@ -105,6 +107,9 @@ local function conditionMet(conditionId, depth)
     return false
 end
 
+-- Subscribe Perks waits for a condition only the shop servers could meet: it opens together with Super Perks
+local OPENS_WITH = { [13500] = 7600 }
+
 local function openIds()
     local list = {}
     local systems = ConfigMgr.Get(ConfigData.BaseSystem)
@@ -112,7 +117,8 @@ local function openIds()
         local row = systems:GetByIndex(i)
         if row and not LOCKED[row.id] then
             local met = true
-            for _, id in ipairs(split(row.condition)) do
+            local like = OPENS_WITH[row.id] and systems:GetById(OPENS_WITH[row.id]) or row
+            for _, id in ipairs(split(like.condition)) do
                 if not conditionMet(id) then met = false break end
             end
             if met then list[#list + 1] = row.id end
@@ -551,7 +557,7 @@ local function roleRecord()
     local look = Server.Api.look and Server.Api.look() or { icon = 10011, headFrame = 0, designation = 0 }
     updatePower()
     return { id = ROLE_ID, userId = ROLE_ID, serId = 1, name = S.roleName, level = S.roleLevel, exp = 0,
-        diamond = BIG, coin = BIG, payDiamond = 0, payMoney = 0, publicExp = 0, vipLv = VIP, vipPoint = 0,
+        diamond = BIG, coin = BIG, payDiamond = 0, payMoney = 0, publicExp = 0, vipLv = vipLevel(), vipPoint = Server.Api.vipPoint(),
         sex = 1, power = S.power, maxPower = S.maxPower, heroPower = S.heroPower, headFrame = look.headFrame, icon = look.icon, image = 0,
         regTime = S.regTime, lastLoginTime = t, lastLogoutTime = t - 60000, quality = 0, baseRoleId = 1,
         guildId = 0, guildName = "", isFirstPay = 0, rechargeGiftState = 0, showFirstCount = 0,
@@ -583,14 +589,17 @@ local function chapterRecord()
         waveNum = 0, key = ROLE_ID, arrayIndex = 0 }
 end
 
+-- how long AFK rewards pile up grows with the V level, like the game itself shows it
+local function hangLimit() return cfg("BaseVip", vipLevel()).hangUpTime end
+
 local function hangRecord()
-    return { hangBeginTime = S.hangBegin, hangEndTime = S.hangBegin + 12 * 3600, quickHangTimes = 0,
+    return { hangBeginTime = S.hangBegin, hangEndTime = S.hangBegin + hangLimit(), quickHangTimes = 0,
         deductionReward = "" }
 end
 
 -- AFK income is what the checkpoint and commander level tables give per hour.
 local function afkRewards(seconds)
-    local hours = math.min(math.max(seconds, 0), 12 * 3600) / 3600
+    local hours = math.min(math.max(seconds, 0), hangLimit()) / 3600
     local total, order = {}, {}
     local function add(ids, nums)
         local n = split(nums)
@@ -1078,7 +1087,8 @@ local api = {
     H = H, ok = ok, send = send, cfg = cfg, markDirty = markDirty, olog = olog, split = split, copy = copy,
     grant = grant, assemble = assemble, afkRewards = afkRewards, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
     heroRecord = heroRecord, addHero = addHero, pushOpen = pushOpen, roleRecord = roleRecord,
-    BIG = BIG, ROLE_ID = ROLE_ID, VIP = VIP, onEnterGame = {},
+    BIG = BIG, ROLE_ID = ROLE_ID, vipLevel = vipLevel, onEnterGame = {},
+    pushHang = function() ok("ProtoID_PushHangUpInfo", { roleHang = hangRecord() }) end,
     event = event, onEvent = onEvent, onRequest = onRequest, onHero = onHero, onGone = onGone, locked = LOCKED, grantRewards = grant,
     save = function() return S end, later = function(fn) Server.Later(fn) end, formationRecord = formationRecord,
 }
@@ -1088,7 +1098,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/MiniGame" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Premium", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/MiniGame" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end

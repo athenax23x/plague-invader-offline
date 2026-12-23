@@ -7,7 +7,7 @@ return function(api)
     api.buffSources = api.buffSources or {}
 
     api.buffSources[#api.buffSources + 1] = function()
-        local row = cfg("BaseVip", api.VIP)
+        local row = cfg("BaseVip", api.vipLevel())
         return row and api.split(row.buff) or {}
     end
 
@@ -28,6 +28,8 @@ return function(api)
         end
         return list
     end
+
+    api.buffParts = parts
 
     -- sum of one kind of bonus; percent bonuses as a fraction (0.9 = 90%)
     function api.buffValue(kind)

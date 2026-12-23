@@ -4,6 +4,7 @@ return function(api)
     local TEAM = FORMATION_LOG_TYPE.CrossSkyArenaOne
     local EVENT_SHOP = SHOP_TYPE.ExpeditionEvent
     local FULL = 10000
+    local START_BUFF = 21                  -- kind of account bonus
 
     local function data()
         local S = api.save()
@@ -88,7 +89,7 @@ return function(api)
         for _, row in ipairs(buffRows(run.level)) do
             local low, high = tostring(row.adventLv):match("^(-?%d+)#(-?%d+)")
             low, high = tonumber(low) or -1, tonumber(high) or -1
-            if (low < 0 or (run.rank >= low and run.rank <= high)) and (row.vipLv or 0) <= api.VIP
+            if (low < 0 or (run.rank >= low and run.rank <= high)) and (row.vipLv or 0) <= api.vipLevel()
                 and (row.accessnumber <= 0 or (taken[row.id] or 0) < row.accessnumber)
                 and (row.hero == 0 or heroes[row.hero]) and row.pro > 0 then
                 pool[#pool + 1] = row
@@ -146,6 +147,11 @@ return function(api)
             d.run = { level = level, wave = 0, rank = 0, exp = 0, buffs = {}, at = {}, choices = {}, life = {}, mp = {},
                 revives = cfg("BaseGameConfig", 118).param3, rewards = {} }
             d.fights = d.fights + 1
+            -- Subscribe Perks start every expedition with one buff
+            if api.buffValue(START_BUFF) > 0 then
+                local gift = drawChoices(d.run)[1]
+                if gift then take(d.run, gift) end
+            end
         end
         local run = d.run
         -- the game was closed before a buff was picked: take the first one
