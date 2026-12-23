@@ -1,32 +1,56 @@
 # Campaign and required side quests
 
-[Register](CHECKPOINTS.md) · [QA results](QA.md) · [Setup](INPUTS.md)
+[Register](CHECKPOINTS.md) · [QA results](QA.md) · [Save & economy QA](SAVE-ECONOMY-QA.md) · [Setup](INPUTS.md)
 
-## Confirmed open issue, P2 B3.1
+## Latest campaign audit and local candidate (pending independent QA)
 
-[Independent QA](INDEPENDENT-QA.md) reproduced a stale counter on a synthetic Build 6 save. MAIN 49 remains incomplete with six existing slots and a cached count of one. The subsequent valid-action tests below do not cover first login. Prioritize a regression for this case, then test absent counts, initial free slots, below-threshold saves, reload and single claim. Check for a newer campaign candidate before editing.
+Reconciled 23 December 2026 from Claude Code High's Build 7 campaign & Main Quest audit on baseline `85c137b28443173649fb5a5334bbeb3e7313d60b` (GitHub `1678bed`, verified tree `812d6bc80d56919d0f095c73b19f6e7309737ea8`).
 
-## First action in the cloud
+> **Local-only candidate — NOT pushed, NOT merged, NOT yet independently verified.**
+> Combined local branch: `fix/campaign-quest-flows` at `56e6eee7a72d4e4f5f51f025a34c6f6a3e957c82` (tree `10226ef8edc00b4410cba267735c9e187fd54de1`). Three independent per-bug local branches built from `85c137b`:
 
-Check for a follow-up report or branch from the campaign investigator. Reproduce one gap at a time with synthetic saves. Trace the actual quest bar, jump arguments, unlocked state, populated controls, player action, accepted response, progress counter, single reward, next quest, save and relaunch. Verify a denied action, a retry and a repeat claim. Include a negative test where the target window opens empty. Keep the assertion that detects it.
+| Bug | Local branch & SHA | Before (Build 7 `85c137b`) | After (author-reported, pending independent QA) |
+| --- | --- | --- | --- |
+| Main 49 (B3.1, P2), Main 42 & Main 51 on old saves | `fix/quest-old-save-progress` `dbbcb926af6c941d9c02e3d29db66659698699ca` | Main 49 stayed at `state=1, progress=0` despite 6 unlocked slots (both stale `resonanceSlots=1` and absent `nil`, also confirmed by [Save & economy QA](SAVE-ECONOMY-QA.md)). Main 42/51 ignored Heroic Course and Expedition records in old saves. | Slots counted directly; old-save progress reconciled at startup; Daily #10010 remains isolated from historical counts. |
+| AFK rewards stuck as fragments; Main 17 uncompletable from AFK gear | `fix/afk-fragments` `542bac21a58802b16d3d770e28ae8ae8befab70e` | 12-hour claim at 3-3 promised 60+9+2 gear packages and 3 hero shards but granted 0 whole items. | Whole items granted cleanly, fractional remainder retained, existing fragment stacks converted on next claim. |
+| Concurrent tower battle results swapped | `fix/tower-result-per-fight` `119986f86969dac4904a93af6448c38ac2064f0d` | Running Main Tower and Faction Tower concurrently recorded a Main Tower victory onto Faction Tower and dropped the second result. | Each fight type stores and resolves its own pending result independently. |
 
-PI-18 permits the campaign quest to return after a feature visit. A deferred quest can still have a broken counter. Check both the campaign path and later reward recovery. Prioritize anything that blocks a player or loses progress. Do not auto-complete unfinished features to make the suite pass.
+New/expanded regressions on local head (`8 files changed, +236 / -15`): `test/old_save_quests.lua`, `test/afk_fragments.lua`, `test/tower.lua`, `test/run_all.sh`.
 
-## Coverage before the counter fixes
+### Author-reported simulator checks on local `56e6eee` (independent QA required)
 
-The earlier audit used local `7e78d01` (GitHub `b115bb0`). It walked **583 main tasks**, 473 stage entries through 200-20 and 110 non-stage entries. It reported a connected chain, no missing stage references, 10 daily tasks and 1,320 achievements. These are structural checks. They do not establish that all 583 rewards were obtained through the UI.
-
-The audit examined 387 branch events, 1,368 events, 90 Hero Battle chapters with 1,620 stages and 49 Hero Memory chapters with 245 stages. It exercised examples of 12 event types and three Talk to Battle follow-ups (300202, 300203, 300504). It opened task tabs, checkpoints, city and weekly events, Hero Battle, Hero Memory, Game Machine, towers, Resonance, idle rewards and fight tabs. Recheck every distinct dependency with valid parameters. Opening a page alone is insufficient.
-
-## Fixes included in Build 7 and remaining tests
-
-| IDs | Previous failure and fix | What needs player-flow evidence |
+| Check | Build 7 base (`85c137b`) | Local candidate (`56e6eee`) |
 | --- | --- | --- |
-| MAIN 42 | Heroic counter stayed at zero. [Campaign.lua](../mod/lua/Offline/Campaign.lua) counts a validated Hero Memory fight. | Verify the actual Heroic Course jump leads to the credited action. Check unrelated battles and repeated requests. |
-| MAIN 51, DAY 10010 | Expedition starts gave no credit. [Expedition.lua](../mod/lua/Offline/Expedition.lua) emits an event on accepted battle begin. | Check first entry, resumed run, subsequent wave, retry, failure, midnight rollover and restart. Distinguish a challenge from a wave. |
-| MAIN 49 | Slot count could remain 1 after multiple unlocks. [Progress.lua](../mod/lua/Offline/Progress.lua) recounts slots on unlock and update. | Test a pre-upgrade save with 4+ slots already unlocked, no new unlock, and any initial free slots. Confirm claim and reload. |
-| DAY 10008, MAIN 30 | Only Titan advanced the general daily. [Tasks.lua](../mod/lua/Offline/Tasks.lua) distinguishes general and specific minigame credit. | Test all three games, old Titan-only saves and failed/resumed runs. Only Titan should count for MAIN 30. |
-| MAIN 15 | City event jump failed when the simulator lacked WndMainUI. It passed with the normal parent window. | Check actual navigation and return, including after relaunch. No production failure demonstrated. |
-| ACH 9002–9007 | External community actions remain unsupported. | Keep separate from required progression. No decision to award automatically. |
+| Full simulator suite `run_all.sh` | 67/67 PASS (Build 7 report) | 69/69 PASS (author run) |
+| New-game Main Quest chain (`BaseMainTask`, 583 rows through 200-20) | Stopped at 22-6; Main 4 (5-min probe cooldown), 17, 49 unclaimed | 582 quests claimed once each through 200-10 (3,210 stages); final row #583 (ID 99999, 200-20) claimed once separately |
+| Independent QA script (`adv_b7.lua`) | 47 PASS, 1 FAIL (B3.1) | 48 PASS, 0 FAIL (author run) |
+| 3× cold reload on same save | Not run | Waiting list, slots and claims preserved (author run) |
+| Android device / APK | **NOT RUN** | **NOT RUN** |
 
-Relevant tests include [task events](../test/task_events.lua), [campaign deferral](../test/campaign_not_held.lua), [campaign](../test/campaign.lua), [story](../test/story.lua), [expedition](../test/expedition.lua), [Game Machine](../test/game_machine.lua) and [progress](../test/progress.lua). For repeated stage patterns, distinguish table coverage from simulated play and list every untested route.
+**Coverage limits:** Battles were concluded via client win-result callbacks (actual combat balance/difficulty not tested); 5× 10-star Lv.130 heroes were injected before Main 32 in place of recruitment; AFK clock was moved back; Titan stopped at battle start (minigame gameplay covered by dedicated suite cases). Individual per-bug branches were run with targeted regressions; the full 69-case suite ran on the combined branch.
+
+### Unchanged observations noted by investigator
+
+1. Fast Arena 5× appears to emit only 1 credit (`Arena.lua:249`) — static code observation, not yet reproduced (affects Daily #10007 and achievements, not Main 34).
+2. AFK tickets (`10021`–`10026`) still grant fragments that convert on the next AFK claim.
+3. Heroic Course and Expedition credit on battle start before result resolution (current configs have 0 missing fight maps).
+4. `ProtoID_GetMainTaskReward` ignores a task ID parameter: double-tapping does not duplicate the same quest's reward, but a second tap can claim the next quest if it is already completed.
+
+## Confirmed open issue on Build 7 `85c137b` — P2 B3.1
+
+[Independent QA](INDEPENDENT-QA.md) and [Save & economy QA](SAVE-ECONOMY-QA.md) independently confirmed B3.1 on synthetic Build 6 saves at `85c137b`: with six slots in `S.progress.slots` and Task 49 active, `ProtoID_UpdateMainTask` returns `state=1, progress=0` for both stale (`S.resonanceSlots = 1`) and absent (`S.resonanceSlots = nil`) cache values. Independent QA must verify local head `56e6eee` (and its per-bug branches) before accepting any fix or pushing source branches.
+
+## Historical coverage before Build 7 counter fixes
+
+The earlier audit used local `7e78d01` (GitHub `b115bb0`). It walked **583 main tasks** (473 stage entries through 200-20 and 110 non-stage entries), 387 branch events, 1,368 events, 90 Hero Battle chapters (1,620 stages) and 49 Hero Memory chapters (245 stages).
+
+| IDs | Previous failure and Build 7 fix | Status at 23 Dec 2026 |
+| --- | --- | --- |
+| MAIN 42 | Heroic counter stayed at zero; fixed in `Campaign.lua`. | Verified on Build 7; old-save backfill proposed in local `dbbcb92` (pending QA). |
+| MAIN 51, DAY 10010 | Expedition starts gave no credit; fixed in `Expedition.lua`. | Verified on Build 7; old-save backfill proposed in local `dbbcb92` (pending QA). |
+| MAIN 49 | Slot count could stay at 1; Build 7 fixed unlock/update recount. | Still fails first-load on Build 6 saves (`B3.1`, stale & absent cache); fix proposed in local `dbbcb92` (pending QA). |
+| MAIN 17 | AFK gear rewards stayed as fragments. | New finding; fix proposed in local `542bac2` (pending QA). |
+| Towers | Concurrent Main & Faction Tower results swapped. | New finding; fix proposed in local `119986f` (pending QA). |
+| DAY 10008, MAIN 30 | Only Titan advanced general daily; fixed in `Tasks.lua`. | Verified on Build 7 (including old Titan-only save `B4.4`). |
+| MAIN 15 | City event jump needed `WndMainUI`. | Verified on Build 7; opening page alone grants no credit. |
+| ACH 9002–9007 | External community actions unsupported. | Kept outside required progression. |

@@ -29,10 +29,11 @@ If starting new work from this baseline, create a separate branch for the specif
 
 ## Work order
 
-1. [Campaign and quest audit](reports/CAMPAIGN.md). Test what happens after tapping each required quest. A window can appear while its contents or interactions are missing. Prove the player can act, claim the reward once, advance and reload.
-2. [Build 7 QA](reports/QA.md) and [all 67 simulator results](reports/SUITE.md). Check outstanding review findings before claiming readiness. [Crawler triage](reports/CRAWLER.md) explains the 18 diagnostic errors and 13 unsupported request types.
-3. [Private inputs and reproduction](reports/INPUTS.md). Two standalone checks can run without Drive. Keep private input files, APKs, keys, extracted game data, personal saves and raw logs outside Git.
-4. [Idle Survivors audit](reports/IDLE.md). This is a later backlog. The owner prioritized campaign first. No Idle features are in Build 7.
+1. [Campaign and quest audit](reports/CAMPAIGN.md). Reconciled Build 7 audit complete; local-only candidate `56e6eee` (3 per-bug branches covering B3.1 MAIN 49 / old-save MAIN 42 & 51, AFK fragments / MAIN 17, and concurrent tower results) awaits independent QA before any push or merge.
+2. [Save Integrity and Economy Stress Test QA](reports/SAVE-ECONOMY-QA.md), [Build 7 independent QA](reports/INDEPENDENT-QA.md), [Build 7 QA](reports/QA.md) and [all 67 simulator results](reports/SUITE.md). Review the Save Integrity (1 P1, 2 P2, 3 P3) and Economy Stress Test (1 P1, 10 P2) findings before hardening or finite-currency changes. [Crawler triage](reports/CRAWLER.md) explains the 18 diagnostic errors and 13 unsupported request types.
+3. [Premium, top-up and Perks audit](reports/PREMIUM.md) and [181-row product inventory](reports/inventory.csv). Static mapping complete. Pending owner decision after campaign work: keep Diamonds unlimited (`999,999,999`) or convert to a real finite balance before pricing and implementation.
+4. [Private inputs and reproduction](reports/INPUTS.md). Two standalone checks can run without Drive. Keep private input files, APKs, keys, extracted game data, personal saves and raw logs outside Git.
+5. [Idle Survivors audit](reports/IDLE.md). Backlog after campaign (corrected for 10,000 Draw Gift Box and Ultimate Card). No Idle features are in Build 7.
 
 ## Keeping this handoff usable
 

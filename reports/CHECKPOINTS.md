@@ -1,26 +1,32 @@
 # Checkpoint register
 
-Last reconciled 23 December 2026. [Start here](../HANDOFF.md) · [QA](QA.md) · [Campaign](CAMPAIGN.md) · [Crawler](CRAWLER.md) · [Idle audit](IDLE.md) · [Inputs](INPUTS.md)
+Last reconciled 23 December 2026 (Antigravity High coordinator). [Start here](../HANDOFF.md) · [QA](QA.md) · [Independent QA](INDEPENDENT-QA.md) · [Save & economy QA](SAVE-ECONOMY-QA.md) · [Campaign](CAMPAIGN.md) · [Premium audit](PREMIUM.md) · [Inventory CSV](inventory.csv) · [Crawler](CRAWLER.md) · [Idle audit](IDLE.md) · [Inputs](INPUTS.md)
 
-## Coordinator handoff to Antigravity High
+## Active coordinator reconciliation (23 December 2026)
 
-Assigned 23 December 2026 by the owner. Keep this register as the shared record for standalone Claude Code. Existing Claude completion notifications still belong to the originating session. Reconcile finished reports from both assignments before dispatching duplicate work.
+All three Build 7 follow-up assignments from the 23 December handoff have completed and been reconciled here without modifying `main`, `backup/build-7-85c137b`, or any release package:
 
-1. **Independent QA assigned, results pending.** Test synthetic Build 6 to 7 save recovery, interrupted writes, fallback and subsequent reload. Then stress Diamond and item balances, duplicate claims, failed purchases, resets and persistence. Check existing PI-02 fixes first. Record simulator and device results separately.
-2. **Campaign remains the first implementation priority.** Claude High has the [MAIN 49 failure](INDEPENDENT-QA.md) and the required side quest audit. Verify the submitted SHA with the stale six-slot save before accepting a fix. Preserve the separate campaign and deferred reward checks.
-3. **Premium audit assigned to Claude High.** Reconcile both games' products, ads, vouchers and Perks. Flag repeatable Diamond gains before pricing. No shop implementation yet.
-4. Publish sanitized English reports here and link each from this register. Preserve main and the Build 7 backup. Owner decides merges and handles signing. Exclude private inputs, saves, keys and raw logs.
+1. **Save Integrity & Economy Stress Test QA — COMPLETE (Antigravity High).** Published in [SAVE-ECONOMY-QA.md](SAVE-ECONOMY-QA.md) on clean Build 7 `85c137b` (`1678bed`, tree `812d6bc80d56919d0f095c73b19f6e7309737ea8`).
+   - Save Integrity: PI-02 POSIX/Android matrix **21,726/21,726 PASS**; Windows-native rename **825/16,548 FAIL** (P3 portability); cold reload **5/5 PASS**. Found **1 P1** (`S_NEG_9`: `Save.Write` does not validate `parse()` on serialized output before rotating `.bak`, so two consecutive unparseable writes overwrite the last good backup), **2 P2** (`M3_1`: sparse save `{heroes={...}}` crashes `ProtoID_EnterGame` at `Server.lua:532`; `M1_6`/`M1_7`: confirmed B3.1 on both stale `resonanceSlots=1` and absent `nil`), and **3 P3** (`S_NEG_6b`, `S_NEG_7a`, Windows rename). Android device **NOT RUN**.
+   - Economy Stress Test: Standard double-claim protections, finite-item boundaries, day rollover (`+86400s`), and cold-reload persistence **PASS** (21 PASS + 4/4 cold reload). Confirmed Build 7 fixes all 61 currencies (including Diamonds, Wish tickets, Turntable tickets) at `BIG = 999,999,999`. Found **1 P1** (`E3_5`: `ProtoID_TransformSecretTreasure` free arbitrary item minting via currency source, `math.huge`, and `1e15` scientific-notation split bypass) and **10 P2** findings (Choice box protocol multiplier, non-atomic multi-item `ShopBuy` stock loss on hero cap, `api.pay` duplicate-ID bypass, invalid qty coercion/`inf`, unpassed future chapter box claims, backward-clock daily reset via `~= today`, nil/bogus Hero Book IDs, nil-gift mail crash, unlimited Quick AFK & free shop refreshes). Android device **NOT RUN**.
+2. **Campaign & Main Quest audit + fixes — LOCAL CANDIDATE READY FOR INDEPENDENT QA (Claude Code High).** Reconciled in [CAMPAIGN.md](CAMPAIGN.md).
+   - Combined local-only head `56e6eee7a72d4e4f5f51f025a34c6f6a3e957c82` (tree `10226ef8edc00b4410cba267735c9e187fd54de1`, branch `fix/campaign-quest-flows`) combining three per-bug local branches from `85c137b`: `fix/quest-old-save-progress` (`dbbcb92`, B3.1 MAIN 49 + old-save MAIN 42/51), `fix/afk-fragments` (`542bac2`, AFK gear fragments & MAIN 17), and `fix/tower-result-per-fight` (`119986f`, concurrent Main/Faction Tower result swap).
+   - Author reports 69/69 simulator suite PASS, 583/583 Main Tasks claimed once (582 continuous through 200-10 + row #583 ID 99999 at 200-20), `adv_b7.lua` 48/48 PASS, 3× reload PASS. **Not pushed, not merged, independent QA NOT YET RUN, Android NOT RUN.**
+3. **Premium, Top-Up & Perks static audit — COMPLETE (Claude Code High).** Published verbatim in [PREMIUM.md](PREMIUM.md) and [inventory.csv](inventory.csv) (181 rows). Corrections applied to [IDLE.md](IDLE.md) (10,000 Draw Gift Box 1,000-day weekly cycle; Ultimate Card shop currency detail).
+   - Super Perks already supports Diamond pricing (`payType=1`); Mecha & Adventure Perks should be sold from the Super Perks list (their own windows are cash-only).
+   - Flagged 17 products returning Diamonds (loops if Diamonds become finite), missing server-side price/pack tables, Plague timed Ad Perk inverted expiry bug, condition-pack undefined-variable bug, and V12 AFK cap mismatch (30 h table vs 12 h server).
 
 ## Current work
 
 | Work | Evidence and status | Next decision |
 | --- | --- | --- |
-| Build 7 source | GitHub backup verified by fetching the branch and comparing its entire tree with the local release. No diff. | Keep the release branch unchanged. |
-| Build 7 package | Unsigned pair in private Drive. Simulator passed 67/67. Phone testing and update over an existing save have not run. | Obtain device evidence before declaring device readiness. |
-| Independent QA, Antigravity High | [Independent results](INDEPENDENT-QA.md) at `85c137b`. Suite 67/67, extra checks 47/48, unsigned packages PASS, Android NOT RUN. | P2 B3.1 confirmed on a simulated Build 6 save. Sent to the campaign investigator for regression and repair. |
-| Campaign, Claude High | Assigned a new player-flow audit and targeted fixes on the same baseline. No later source candidate incorporated at this checkpoint. | See [coverage and open checks](CAMPAIGN.md). Check the latest branches before repeating work. |
-| Premium items and Perks | Owner requested Diamond purchases for all premium items in Plague Offline. Claude High audit assigned across both games. Implementation pending after campaign. | Map grants, limits and missing server data. Check packs returning Diamonds for repeatable profit before setting prices. |
-| Idle Survivors comparison, Claude High | [Static report complete](IDLE.md). 10 gameplay systems, 6 event types plus 3 variants and 12 extensions identified. | Revisit after campaign. No server schedules or runtime compatibility verified. |
+| Build 7 source | GitHub `backup/build-7-85c137b` (`1678bed`) verified identical to local `85c137b` (`tree 812d6bc80d56919d0f095c73b19f6e7309737ea8`). | Keep the release branch unchanged. |
+| Build 7 package | Unsigned pair in private Drive. Simulator 67/67. Phone testing and real-save upgrade NOT RUN. | Obtain device evidence before declaring device readiness. |
+| Independent QA (Build 7 features), Antigravity High | [INDEPENDENT-QA.md](INDEPENDENT-QA.md) at `85c137b`: suite 67/67, extra checks 47/48 (P2 B3.1 FAIL), unsigned packages PASS, Android NOT RUN. | B3.1 fix submitted locally in `dbbcb92` / `56e6eee`; needs independent QA. |
+| Save Integrity & Economy QA, Antigravity High | [SAVE-ECONOMY-QA.md](SAVE-ECONOMY-QA.md) at `85c137b`: PI-02 POSIX 21,726/21,726 PASS; cold reloads PASS; 2 P1 + 12 P2 + 3 P3 findings documented; Android NOT RUN. | Owner prioritizes Save/Economy hardening fixes after campaign QA. |
+| Campaign & Main Quest, Claude High | [CAMPAIGN.md](CAMPAIGN.md): local candidate `56e6eee` (3 per-bug branches) reports 69/69 suite, 583/583 Main Tasks, 48/48 `adv_b7`. **Local-only; independent QA pending.** | **Next action #1:** Run independent QA on `56e6eee` (including stale & absent-cache B3.1, AFK fragments, concurrent towers, negative cases), then owner decides push/PR/build. |
+| Premium items and Perks, Claude High | [PREMIUM.md](PREMIUM.md) & [inventory.csv](inventory.csv): static audit complete (181 rows); [IDLE.md](IDLE.md) corrected. No code implemented yet. | **Next action #2 (owner decision after campaign):** Keep Diamonds unlimited (`BIG`) or convert Diamonds (and related currencies) to a real finite balance? |
+| Idle Survivors comparison, Claude High | [IDLE.md](IDLE.md) complete and corrected (10,000 Draw Gift Box & Ultimate Card). | Backlog after campaign and premium pricing decision. |
 
 ## Source checkpoints
 
@@ -34,4 +40,7 @@ The original local chain used Build 6 candidate `c864c52`. Its tree matched GitH
 | a183997 | [53425ad](https://github.com/athenax23x/plague-invader-offline/commit/53425ad90a3b2ed925a633176a701a202583cc1e) | Heroic, Expedition, Resonance and Game Machine counters. |
 | 85c137b | [1678bed](https://github.com/athenax23x/plague-invader-offline/commit/1678bed5011c250d74af8b3e904b673e238a4351) | Highest Ascend roster and duplicate dismissal protection. This is the Build 7 source. |
 
-**Verified tree** `812d6bc80d56919d0f095c73b19f6e7309737ea8`. The documentation branch has additional Markdown changes. Do not use its tree hash to check the APK.
+**Local-only post-Build 7 candidate (NOT on GitHub, NOT independently verified):**
+`fix/campaign-quest-flows` `56e6eee7a72d4e4f5f51f025a34c6f6a3e957c82` (tree `10226ef8edc00b4410cba267735c9e187fd54de1`) combining `fix/quest-old-save-progress` (`dbbcb92`), `fix/afk-fragments` (`542bac2`), and `fix/tower-result-per-fight` (`119986f`).
+
+**Verified Build 7 tree** `812d6bc80d56919d0f095c73b19f6e7309737ea8`. The documentation branch has additional Markdown/CSV changes. Do not use its tree hash to check the APK.

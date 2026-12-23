@@ -38,8 +38,8 @@ Paths are relative to the Idle Lua root.
 | 5 | **Vehicle and behemoth per team** | Protocols 641, 642; opened from `wndbattleformation:2258–2277` | With multi-team modes |
 | 6 | **Awakening Reset** | Protocol 377; `ui/rebirth/comawakenreturnmain`; rule 90 | Stage 12-10 |
 | 7 | **Polar March difficulty** | Protocol 643; `wndchampionmain:476`; 4 difficulties × 4 nodes. Plague has 4 nodes and no difficulty | Level 54 |
-| 8 | **Deluxe Shop** | Shop type 121, 8 goods, coin 818 "Ultimate Card" | Level 54 |
-| 9 | **10,000 Draw Gift Box** | `WndThousandsDraw`; item 40119; a gift a day for 7 days | Level 3 |
+| 8 | **Deluxe Shop** | Shop type 121, 8 goods, coin 818 "Ultimate Card" (shop currency only, not a payment card/Perk; source not in client tables; see [Premium audit](PREMIUM.md)) | Level 54 |
+| 9 | **10,000 Draw Gift Box** | `WndThousandsDraw`; item 40119; 10 draws a day for 1,000 days across a repeating 7-day weekly cycle (server controls end; corrected in [Premium audit](PREMIUM.md)) | Level 3 |
 | 10 | **Giveaway** | Protocols 1870–1872: share, add to desktop, "lottery label". Also needs a server flag (`GetOpenShare`) | Stage 2-1. Platform feature, no offline value |
 
 ## B. New event formats in Idle (6 new types, 3 new variants)
