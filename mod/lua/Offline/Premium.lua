@@ -9,6 +9,11 @@ return function(api)
         return os.time({ year = t.year, month = t.month, day = t.day + days, hour = 0 })
     end
 
+    -- whole days since the day of `time`; below 0 when the clock was set back
+    function api.daysSince(time)
+        return math.floor((TimeModel.GetTheDayZeroTime(os.time()) - TimeModel.GetTheDayZeroTime(time)) / DAY + 0.5)
+    end
+
     ------------------------------------------------------------ paying
     -- The windows look the price up in the shop server's list and then ask for an order number. That list stays
     -- empty, so nothing else in the game believes there is a cash shop; only these entries are found in it.
@@ -17,17 +22,24 @@ return function(api)
         prices[payId] = { id = payId, payId = payId, type = 2, name = "", goodsId = "", price = diamonds .. " Diamonds",
             diamond = 0, vipExp = diamonds }          -- one V EXP for every diamond
     end
+    -- for the other modules that sell something: orders.<name>(payId, number, ...) returns a text when it refuses
+    api.sell, api.orders = sell, orders
     for _, name in ipairs({ "GetActivityPayItemById", "GetPayItemById" }) do
         local original = RechargeDataMgr[name]
         RechargeDataMgr[name] = function(self, id) return prices[id] or original(self, id) end
     end
 
+    -- "worth" and similar amounts: there is no currency of a phone store to turn them into
+    function RechargeDataMgr:GetShowRecharge(amount, plain)
+        return plain and tostring(amount) or amount .. " Diamonds"
+    end
+
     -- An accepted order number would start the store of the phone, so the answer is always "no order";
     -- that also takes the waiting sign away.
     function H.ProtoID_GetOrderId(p)
-        local kind, number = tostring(p.extendParam or ""):match("^(%a+)#?(%d*)")
+        local kind, numbers = tostring(p.extendParam or ""):match("^(%a+)#?(.*)$")
         local problem = "barang tidak ada"
-        if orders[kind] then problem = orders[kind](tonumber(p.payId), tonumber(number)) end
+        if orders[kind] then problem = orders[kind](tonumber(p.payId), unpack(api.split(numbers))) end
         if problem then GlobalFunc.ShowTipWin(problem) end
         send("ProtoID_GetOrderId", 0, { msg = problem or "" })
     end
@@ -51,6 +63,9 @@ return function(api)
         api.refreshBuffs()
         api.pushHang()
     end
+
+    -- V EXP for something that was sold under this pay number
+    function api.paid(payId) addVipPoint(prices[payId].vipExp) end
 
     local function nextLevelPrice()
         local row = cfg("BaseVip", api.vipLevel() + 1)
@@ -192,6 +207,7 @@ return function(api)
         GlobalFunc.ShowTipWin(text)
         send(name, 0, { msg = text })
     end
+    api.refuse = refuse
 
     function H.ProtoID_ActiveMonthFund(p)
         if tonumber(p.id) ~= DOUBLE or running(DOUBLE) then return refuse("ProtoID_ActiveMonthFund", "sudah aktif") end

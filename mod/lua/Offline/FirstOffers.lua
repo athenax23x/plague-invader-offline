@@ -1,0 +1,101 @@
+-- First Recharge (system 56), now unlocked with diamonds: two offers that pay on three days and, behind each of them,
+-- a great gift that pays at once. S.firstOffers = { o1001 = { time = second of the purchase, got = { d1 = 1, ... } }, ... }
+return function(api)
+    local H, ok, cfg = api.H, api.ok, api.cfg
+    local NEVER = -1
+    -- payId: what the great gift windows ask the shop server for; after: the offer that has to be bought first
+    local OFFERS = {
+        { id = 1001, price = 600, payId = 9000011, days = 3 },
+        { id = 1011, price = 1500, payId = 57, after = 1001 },
+        { id = 2001, price = 1200, payId = 9000012, days = 3, after = 1011 },
+        { id = 2011, price = 3000, payId = 137, after = 2001 },
+    }
+    local byId = {}
+    for _, offer in ipairs(OFFERS) do
+        byId[offer.id] = offer
+        api.sell(offer.payId, offer.price)
+    end
+
+    local function bought(id) return (api.save().firstOffers or {})["o" .. id] end
+    local function available(offer) return not offer.after or bought(offer.after) ~= nil end
+
+    -- An offer that is not there yet ends in the past, which hides its button. The others never run out:
+    -- the original few days after registration are long over in most saves.
+    local function record(offer)
+        local mine = bought(offer.id)
+        local flags = {}
+        for day = 1, offer.days or 1 do flags[day] = mine and mine.got["d" .. day] or 0 end
+        return { id = offer.id, rewardListStr = table.concat(flags, "#"), completeTime = mine and mine.time or 0,
+            endTime = available(offer) and NEVER or 1, createTime = 0, progress = mine and 1 or 0, targetValue = 1 }
+    end
+
+    function H.ProtoID_RoleFirstRecharge()
+        local list, base = {}, {}
+        for i, offer in ipairs(OFFERS) do
+            list[i], base[i] = record(offer), { id = offer.id }
+        end
+        ok("ProtoID_RoleFirstRecharge", { roleFirstRechargeList = list, baseFirstRechargeList = base })
+    end
+
+    local function gift(offer, day) return api.split(cfg("BaseFirstRecharge", offer.id).reward)[day] end
+
+    local function pay(offer, day)
+        local rewards = api.giftRewards(gift(offer, day))
+        bought(offer.id).got["d" .. day] = 1
+        api.grant(rewards)
+        api.markDirty()
+        ok("ProtoID_ReceiveSecondRechargeGift", { rewardList = rewards, roleFirstRecharge = record(offer) })
+    end
+
+    function api.orders.BaseFirstRecharge(payId, id)
+        local offer = byId[id or 0]
+        if not offer or offer.payId ~= payId then return "barang tidak ada" end
+        if api.locked[5600] or not available(offer) then return "belum tersedia" end
+        if bought(id) then return "sudah dibeli" end
+        local S = api.save()
+        S.firstOffers = S.firstOffers or {}
+        S.firstOffers["o" .. id] = { time = os.time(), got = {} }
+        api.markDirty()
+        if not offer.days then pay(offer, 1) end
+        H.ProtoID_RoleFirstRecharge()
+        api.paid(payId)
+    end
+
+    function H.ProtoID_ReceiveSecondRechargeGift(p)
+        local offer, day = byId[tonumber(p.id) or 0], api.whole(p.drawDay)
+        local mine = offer and bought(offer.id)
+        local problem = not mine and "beli dulu"
+            or (not offer.days or not day or day > offer.days) and "hadiah tidak ada"
+            or mine.got["d" .. day] and "sudah diambil"
+            or api.daysSince(mine.time) < day - 1 and "belum waktunya"
+        if problem then return api.refuse("ProtoID_ReceiveSecondRechargeGift", problem) end
+        pay(offer, day)
+    end
+
+    ------------------------------------------------------------ the window led to the top-up shop
+    local function patchWindow()
+        local window = require(uiTable.WndFirstCharge.script)
+        local info, list, click = window.InitBaseInfo, window.UpdateListReward, window.OnGoClick
+        local function price(self) return byId[self.baseFirstRecharge.id].price .. " Diamonds" end
+        local function unpaid(self)
+            return DataMgr.Get(FirstRechargeData):GetDrawReward(self.baseFirstRecharge.id, self.curDay)
+                == FirstRechargeBtnState.no
+        end
+        function window:InitBaseInfo(...)
+            info(self, ...)
+            self.Com_ActReward:GetChild("price1_2").text = price(self)
+        end
+        function window:UpdateListReward(...)
+            list(self, ...)
+            if unpaid(self) then self.btnGo.title = price(self) end
+        end
+        function window:OnGoClick(...)
+            if not unpaid(self) then return click(self, ...) end
+            local offer = byId[self.baseFirstRecharge.id]
+            HandlerServer.SendClientCall(netEventIDs.ProtoID_GetOrderId, "payId", offer.payId, "channelId", 0,
+                "extendParam", "BaseFirstRecharge#" .. offer.id)
+        end
+    end
+    api.patchWindows({ firstOffers = patchWindow })
+    api.onEnterGame[#api.onEnterGame + 1] = H.ProtoID_RoleFirstRecharge
+end
