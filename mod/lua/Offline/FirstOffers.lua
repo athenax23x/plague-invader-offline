@@ -3,6 +3,7 @@
 return function(api)
     local H, ok, cfg = api.H, api.ok, api.cfg
     local NEVER = -1
+    local V_EXP = 26
     -- payId: what the great gift windows ask the shop server for; after: the offer that has to be bought first
     local OFFERS = {
         { id = 1001, price = 600, payId = 9000011, days = 3 },
