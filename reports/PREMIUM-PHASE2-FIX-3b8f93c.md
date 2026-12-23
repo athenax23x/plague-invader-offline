@@ -4,6 +4,8 @@
 
 [Checkpoint register](CHECKPOINTS.md) | [The QA report this answers](PREMIUM-PHASE2-QA-71af4f4.md)
 
+**Correction:** the vehicle section below is incomplete. See [PHONE-REPORT-FIX-a4abc19.md](PHONE-REPORT-FIX-a4abc19.md).
+
 **Status: the three QA findings and two owner reports are fixed and pass in the simulator. Independent re-QA and the phone are NOT RUN.** Nothing was merged, built or signed.
 
 ## Branches
