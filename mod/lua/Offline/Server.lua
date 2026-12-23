@@ -989,10 +989,28 @@ function H.ProtoID_HeroStarUp(p)
         roleRuneList = {}, roleToyList = {} })
 end
 
+-- Also check the saved assignments: the client may not have loaded every formation.
+function Server.assignedHeroes()
+    local used = {}
+    for _, f in pairs(S.formations or {}) do
+        for id in tostring(f.heroListStr or ""):gmatch("(%d+),%d+") do used[tonumber(id)] = true end
+    end
+    for _, slot in pairs(S.progress and S.progress.slots or {}) do
+        if slot.heroId then used[slot.heroId] = true end
+    end
+    return used
+end
+
 function H.ProtoID_HeroBreak(p)
     local ids, rewards = {}, {}
+    local used = Server.assignedHeroes()
     for _, id in ipairs(split(p.heroIdList)) do
-        if S.heroes[id] and (S.heroes[id].lock or 0) ~= 1 then ids[#ids + 1] = id end
+        if not S.heroes[id] or used[id] or S.heroes[id].lock == 1 or #ids >= 100 then
+            send("ProtoID_HeroBreak", 0, { msg = "Periksa lagi hero yang dipilih", resolveRewardList = {}, baseEqupList = {} })
+            return
+        end
+        used[id] = true
+        ids[#ids + 1] = id
     end
     local fine, list = pcall(HeroModel.GetBreakReward, ids)
     if not fine then      -- never take heroes without paying for them

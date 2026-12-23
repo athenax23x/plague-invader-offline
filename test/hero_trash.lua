@@ -66,6 +66,27 @@ local tab
 open("WndMainUI")
 step("hero tab", function() tab = ComHeroMain.New() tab:OnShown() frames(5) end)
 check("the hero tab has the button", button("Buang Hero") ~= nil)
+local function roster(base)
+    local ids = {}
+    for _, e in ipairs(tab.heroEntityList) do
+        if e:BaseId() == base then ids[#ids + 1] = e:Id() end
+    end
+    return ids
+end
+local original = #tab.heroEntityList
+check("ascend toggle available", press("Ascend tertinggi"))
+check("one best copy per hero, including level ties", #roster(A) == 1 and roster(A)[1] == best
+    and #roster(B) == 1 and roster(B)[1] == red2a)
+local sorted = true
+for i = 2, #tab.heroEntityList do
+    if tab.heroEntityList[i]:Star() > tab.heroEntityList[i-1]:Star() then sorted = false end
+end
+check("highest ascend first", sorted and tab.heroEntityList[1]:Id() == crown)
+tab:OnCampClick(1, PROFESSION.All)
+check("camp survives highest filter", #roster(A) == 1 and #roster(B) == 0)
+tab:OnCampClick(CAMP_TYPE.All, PROFESSION.All)
+press("Ascend tertinggi")
+check("restore full roster", #tab.heroEntityList == original and #roster(A) > 1)
 local asked
 local show = UIWindManage.ShowWind
 UIWindManage.ShowWind = function(name, param, ...) asked = { name = name, param = param } return show(name, param, ...) end
@@ -100,6 +121,23 @@ check("the list makes room for the tiers", page.listHero.y > 360 and page.listHe
 local y = page.listHero.y
 step("shown again", function() page:OnHide() page:OnShown() frames(60) end)
 check("room is made only once", page.listHero.y == y, page.listHero.y)
+check("duplicate toggle available", press("Duplikat saja"))
+check("duplicates exclude winners and locked copies", has(spare1) and has(spare2) and has(red2b)
+    and not has(best) and not has(locked) and not has(red2a) and not has(crown))
+S.formations[999] = { type = 999, heroListStr = spare1 .. ",1;" }
+local slots = S.progress.slots
+local oldSlot = slots[1].heroId
+slots[1].heroId = spare2
+press("Pilih hingga 100")
+check("skip formation and resonance", not has(spare1) and not has(spare2) and picked() == 2, picked())
+step("reject mixed batch", function() HandlerHero.SendHeroBreak(single .. "," .. spare1) end)
+check("mixed batch rejected in full", S.heroes[single] and S.heroes[spare1])
+step("reject resonance", function() HandlerHero.SendHeroBreak(tostring(spare2)) end)
+check("resonance hero stays", S.heroes[spare2] ~= nil)
+slots[1].heroId = oldSlot
+S.formations[999] = nil
+press("Duplikat saja")
+check("leaving duplicate mode clears selection", picked() == 0 and has(best))
 
 press("Basic 5")
 check("tier Basic 5", has(spare1) and has(single) and not has(best) and not has(crown) and not has(red2a))
@@ -138,9 +176,11 @@ check("a locked hero stays", S.heroes[locked] ~= nil)
 -- many at once
 local many = {}
 local basic
+local owned = {}
+for _, h in pairs(S.heroes) do owned[h.baseId] = true end
 for i = 1, T:GetCount() do
     local r = T:GetByIndex(i)
-    if r and r.officialHero == 1 and r.illustratedOrder > 0 and r.id < 100000 and r.star == 3 then basic = r.id break end
+    if r and not owned[r.id] and r.officialHero == 1 and r.illustratedOrder > 0 and r.id < 100000 and r.star == 3 then basic = r.id break end
 end
 for i = 1, 130 do many[i] = hero(basic or byCamp[3][1], 3) end
 print("basic hero", basic)
@@ -153,4 +193,20 @@ step("dismiss", function() page:OnBreakClick() frames(10) end)
 local left = 0
 for _, id in ipairs(many) do if S.heroes[id] then left = left + 1 end end
 check("basic heroes go without a question", left == 30 and not (asked and asked.name == "WndCommonTip"), left)
+press("Pilih hingga 100")
+check("next batch keeps the oldest tied copy", picked() == 29 and not has(many[1]), picked())
+asked = nil
+page:OnBreakClick()
+local confirm = asked and asked.name == "WndCommonTip" and asked.param.sureFun
+check("duplicate mode asks before deleting basic copies", confirm and S.heroes[many[130]])
+press("Semua")
+if confirm then confirm() frames(5) end
+check("stale confirmation cannot dismiss a different selection", S.heroes[many[130]] and picked() == 0)
+press("Basic 3")
+press("Pilih hingga 100")
+page:OnBreakClick()
+if asked and asked.param and asked.param.sureFun then asked.param.sureFun() frames(10) end
+left = 0
+for _, id in ipairs(many) do if S.heroes[id] then left = left + 1 end end
+check("final batch retains exactly one copy", left == 1 and S.heroes[many[1]] and not has(many[1]), left)
 report("hero_trash")
