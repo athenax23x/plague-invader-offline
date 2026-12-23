@@ -77,13 +77,28 @@ return function(api)
         return list
     end
 
+    local sent                                      -- the ids of the last list
+    local function openNow()
+        local ids = {}
+        for _, a in ipairs(activities) do
+            if a.open() then ids[#ids + 1] = a.id end
+        end
+        return table.concat(ids, ",")
+    end
+
     function H.ProtoID_ActivityInfoList()
         local list = {}
         for _, a in ipairs(activities) do
             if a.open() then list[#list + 1] = record(a) end
         end
+        sent = openNow()
         ok("ProtoID_ActivityInfoList", { activities = list, redDotInfos = redDots(), activityEntryTypeList = {},
             conditionChangeList = {}, activitytargettype = {}, baseLangType = {} })
+    end
+
+    -- the game asks at a login and at midnight only, but a level, a chapter or the Sky Tower opens more of them
+    api.onRequest[#api.onRequest + 1] = function()
+        if sent and sent ~= openNow() then H.ProtoID_ActivityInfoList() end
     end
 
     function api.pushRed() ok("ProtoID_UpdateActivityRed", { redDotInfos = redDots() }) end

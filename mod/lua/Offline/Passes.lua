@@ -231,13 +231,4 @@ return function(api)
         RedPointSys:Broadcast(RedPointIds.WarOrderAlliance)
         RedPointSys:Broadcast(RedPointIds.WarOrderRecruit)
     end
-
-    -- the Sky Tower opens by a tap, which the list of activities does not notice
-    local sky
-    api.onRequest[#api.onRequest + 1] = function()
-        local now = (api.save().tower or {}).openSky == true
-        if sky ~= nil and sky ~= now then H.ProtoID_ActivityInfoList() end
-        sky = now
-    end
-    api.onEnterGame[#api.onEnterGame + 1] = function() sky = (api.save().tower or {}).openSky == true end
 end
