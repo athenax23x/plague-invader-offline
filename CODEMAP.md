@@ -62,6 +62,13 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Super Perks | `Perks.lua`, not in the baseline | `ProtoID_ActivityPrivilegeList`, `api.hasPerk`, `api.perkRewards` | `premium.lua` |
 | Subscribe Perks, Monthly Cards, V levels | `Premium.lua`, not in the baseline | `ProtoID_GetOrderId`, `orders` | `premium.lua`, `profile.lua` |
 | Extra city shop tabs (401 to 408) | `EventShop.lua`, not in the baseline | `TABS`, `api.openEventShops` | `event_shop.lua`, `shop_tabs.lua` |
+| First Top-Up offers | `FirstOffers.lua`, not in the baseline | `ProtoID_RoleFirstRecharge`, `api.orders.BaseFirstRecharge` | `premium_phase2.lua` |
+| Monthly Funds, Growth Fund | `Funds.lua`, not in the baseline | `ProtoID_SignFundInfo`, `ProtoID_RoleFundList` | `premium_phase2.lua` |
+| Packs, Super Weekly Card, Piggy Bank, Campaign Packs | `Packs.lua`, not in the baseline | `ProtoID_DrechargePackage`, `ProtoID_ActivityRolePiggyBankPack`, `ProtoID_ConditionPackageItemBuy` | `premium_phase2.lua` |
+| War Order passes | `Passes.lua`, not in the baseline | `PASSES`, `api.passExp`, `api.orders.ActivityWarOrder` | `premium_phase2.lua` |
+| Activity list, gifts of our own, weeks and months | `Activities.lua`, not in the baseline | `api.activity`, `api.gift`, `api.period` | `premium_phase2.lua` |
+| Core Modules (items 37150 to 37158) | `Bag.lua`, `CarrierNuclear.lua`, `EventShop.lua` | `openModule`, `api.coresFit`, `api.grantByType` | `premium_phase2.lua`, `carrier_nuclear.lua` |
+| A new day after the clock was set back | `Server.lua` | `newDay`, `api.newDay` | `premium_phase2.lua`, `hardening.lua` |
 | Mail | [Welfare.lua:100](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Welfare.lua#L100) | `ProtoID_GetMailList` | `mail.lua` |
 | Sign-in | [Welfare.lua:34](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Welfare.lua#L34) | `ProtoID_GetSignInRewardInfo` | `mail.lua` |
 | Wish Recruit | [WishRecruit.lua:82](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/WishRecruit.lua#L82) | `ProtoID_WishSummonInfo` | `wish_recruit.lua` |
@@ -76,7 +83,11 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 
 Diamonds never run out, so a purchase is an unlock. Super Perks use the game's own diamond price. Subscribe Perks, Monthly Cards and V levels only know cash: `Premium.lua` supplies their prices and answers the order request 2101 itself. Never answer 2101 with return code 1, because that starts the phone's store.
 
-`ui/conditiongiftpack/comconditiongiftpack.lua:260` in the client reads an undefined `shopInfo` when a condition pack has a diamond price. This is not patched. Condition packs are activity 60, and the offline activity list is empty, so the code cannot be reached. Fix that line first if condition packs are ever served for diamonds.
+`ui/conditiongiftpack/comconditiongiftpack.lua:260` in the client reads an undefined `shopInfo` when a condition pack has a diamond price. `patchChapterPage` in `Packs.lua` hides the price from that line and writes the button itself. Keep that patch as long as Campaign Packs are sold.
+
+First Top-Up offers, funds, packs, the Super Weekly Card, the Piggy Bank and War Orders ask for their order with a text such as `ActivityWarOrder#9301#1#2`. `api.orders.<first word>` checks and delivers it, and `api.sell` gives the payment row its price in diamonds. Whatever the shop servers scheduled (cards, bank, campaign packs, passes) is an activity registered with `api.activity`. Its `open` decides whether the client sees it, and the list goes out again as soon as that changes.
+
+Still shut: the Hive Tower pass (`CampTowerModel.CheckCampTower97IsUnLock` always answers false), passes for merged servers and guilds, guild dungeon energy packs, the perks for Lost Treasure, Alien Baby, Treasure Hunt and Assault Operation, and systems 125, 142, 147, 166, 176 and 177. Each needs an event schedule, other players or a real store.
 
 ## Shared boundaries
 
