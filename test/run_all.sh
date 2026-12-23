@@ -14,11 +14,18 @@ why=; [ $rc = 0 ] || why="$why rc=$rc,"; [ "$ready" -gt 0 ] || why="$why mod not
 { echo "$n rc=$rc ready=$ready nodiag=$(grep -c 'no diagnostics' $L) fail=$fail err=$(grep -cE "$TROUBLE" $L) verdict=${why:+bad}${why:-ok}"; grep -E 'FAIL|not found' out.txt | head -5 | cut -c1-220; grep -E -A5 "$TROUBLE" $L | head -12 | cut -c1-220; } > ../sum.txt; }
 export -f run
 rm -f "$PI_WORK"/par/*/sum.txt
-jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition_buffs arena march city bag profile gifts gearsets stats resonance shop_tabs event_shop misc battle carrier carrier_nuclear tasks task_events shop mail tower gear progress starup hero_return wish_recruit turnable giant godgun digital_storm map_event mini_game new_modules_ui timers; do echo "$t $t"; done
+jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition_buffs arena march city bag profile gifts gearsets stats resonance honor_core shop_tabs event_shop misc battle carrier carrier_nuclear tasks task_events shop mail tower gear progress starup hero_return wish_recruit turnable giant godgun digital_storm map_event mini_game new_modules_ui timers; do echo "$t $t"; done
   echo "crawl_all crawl_all 2000 0"
+  echo "unreleased_heroes unreleased_heroes"
   for m in campaign tower hero_campaign story arena expedition march; do echo "fights_$m fights $m 2"; echo "weak_$m fights $m 1 3 20"; done
+  echo "game_machine game_machine"
   echo "mecha_watch mecha 5 hand watch"; echo "mecha_skip mecha 3 hand skip"; echo "mecha_pause mecha 1 hand pause"; echo "mecha_auto mecha 4 auto"
+  echo "starred_hero_items starred_hero_items"
+  echo "campaign_not_held campaign_not_held"
+  echo "hero_trash hero_trash"
+  echo "second_watch second_watch"
 })
+jobs="$jobs"$'\nphone_log phone_log'
 names=$(cut -d' ' -f1 <<< "$jobs"); twice=$(sort <<< "$names" | uniq -d)
 [ -z "$twice" ] || { for n in $twice; do echo "FAILED $n: listed twice"; done; exit 1; }
 xargs -P4 -I{} bash -c 'run {}' <<< "$jobs"

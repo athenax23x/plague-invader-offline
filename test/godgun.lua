@@ -1,4 +1,4 @@
--- Happy Gun God / Super Shot (system 124): info, fight/save/reward, sweep, daily try exhaustion.
+-- Happy Gun God / Super Shot (system 124): info, fight/save/reward, sweep, no hidden daily limit.
 dofile("lib.lua")
 login(function(S)
     S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 200
@@ -39,10 +39,10 @@ clears, best = GodGunModel.GetDiffPassCount(1)
 d = GodGunModel.GetSave_PlayerData()
 check("sweep increments clears and decrements playTimes", clears == 2 and d.playTimes == 1, tostring(clears) .. ":" .. tostring(d.playTimes))
 
--- 5. Exhaust daily tries
+-- 5. The page shows no daily limit (a run costs a voucher, and those do not run out), so none may block it (PI-14)
 step("godgun sweep 3rd", function() HandlerGodGun.SendFightSuperShot(1, 1) end)
-step("godgun blocked when playTimes=0", function() HandlerGodGun.SendFightSuperShot(1, 1) end)
+step("godgun after three runs", function() HandlerGodGun.SendFightSuperShot(1, 1) end)
 clears = GodGunModel.GetDiffPassCount(1)
-check("blocked sweep does not increment clears", clears == 3, clears)
+check("a fourth run still works", clears == 4, clears)
 
 report("godgun")

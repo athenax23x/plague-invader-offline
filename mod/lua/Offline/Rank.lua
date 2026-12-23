@@ -1,5 +1,6 @@
 -- Rankings: 100 computer players from the arena's robot table, with the player in between.
 return function(api)
+    local unreleased = require("Offline/Unreleased").heroes
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local LAST = 100
     local HERO_CAMP = { [RANK_TYPE.Camp1Rank] = 1, [RANK_TYPE.Camp2Rank] = 2, [RANK_TYPE.Camp3Rank] = 3,
@@ -16,7 +17,7 @@ return function(api)
             local t = ConfigMgr.Get(ConfigData.BaseHero)
             for n = 1, t:GetCount() do
                 local row = t:GetByIndex(n)
-                if row and row.quality == 8 and row.star <= 5 and row.camp > 0 and row.itemId ~= 0 then
+                if row and row.quality == 8 and row.star <= 5 and row.camp > 0 and row.itemId ~= 0 and not unreleased[row.id] then
                     campHeroes[row.camp] = campHeroes[row.camp] or {}
                     table.insert(campHeroes[row.camp], row)
                 end
@@ -94,7 +95,11 @@ return function(api)
     end
 
     function H.ProtoID_GetRankInfo(p)
-        local kind, from = tonumber(p.rankType), tonumber(p.fromRank) or 0
+        local kind = tonumber(p and p.rankType)
+        if not kind or kind ~= kind or math.abs(kind) == math.huge then
+            return send("ProtoID_GetRankInfo", 0, { msg = "ranking tidak valid" })
+        end
+        local from = tonumber(p.fromRank) or 0
         local list, own = standings(kind)
         local part = {}
         for i = from + 1, math.min(from + (tonumber(p.rankNum) or LAST), #list) do part[#part + 1] = list[i] end

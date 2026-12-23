@@ -23,6 +23,12 @@ return function(api)
 
     local function row(kind, g) return cfg(KINDS[kind].table, g.equipId * 100 + g.quality) end
 
+    -- every watch is of type 5 and fits both watch slots, so the piece remembers which one it is in
+    local function slotOf(kind, g, c)
+        if kind == "equip" then return g.place == 6 and 6 or 5 end
+        return c.type
+    end
+
     local function newId()
         local gear = G()
         gear.seq = gear.seq + 1
@@ -258,7 +264,7 @@ return function(api)
             for _, g in pairs(G()[kind]) do
                 if g.heroId == h.id then
                     local c = kind ~= "toy" and row(kind, g)
-                    if kind == "toy" then r.equip7 = g.id elseif c then r["equip" .. c.type] = g.id end
+                    if kind == "toy" then r.equip7 = g.id elseif c then r["equip" .. slotOf(kind, g, c)] = g.id end
                     local a = gearAttr(kind, g)
                     if kind == "rune" then
                         local v = api.statValues(a)
@@ -376,13 +382,29 @@ return function(api)
     local function loosen(ch, g)
         if g.heroId == 0 then return end
         ch.heroes[g.heroId] = true
-        g.heroId = 0
+        g.heroId, g.place = 0, nil
         local stack = ch.kind ~= "equip" and plain(g) and stackOf(ch.kind, key(ch.kind, g), g)
         if not stack then ch.ids[#ch.ids + 1] = g.id return end
         stack.count = (stack.count or 1) + (g.count or 1)
         ch.ids[#ch.ids + 1] = stack.id
         remove(ch, g)
     end
+
+    -- gear of heroes that were dismissed or used up goes back to the bag; at login this also frees what older saves lost
+    local function freeLost()
+        for kind in pairs({ rune = 1, equip = 1, toy = 1 }) do
+            local ch, found = change(kind), false
+            for _, g in pairs(copyKeys(G()[kind])) do
+                if (g.heroId or 0) ~= 0 and not api.save().heroes[g.heroId] then
+                    loosen(ch, g)
+                    found = true
+                end
+            end
+            if found then commit(ch) end
+        end
+    end
+    api.onGone[#api.onGone + 1] = freeLost
+    api.onEnterGame[#api.onEnterGame + 1] = freeLost
 
     -- one piece of a stack leaves it for the hero
     local function putOn(ch, g, heroId)
@@ -400,16 +422,18 @@ return function(api)
     end
 
     ---------------------------------------------------------------- wearing
-    local function wear(ch, id, heroId)
+    local function wear(ch, id, heroId, place)
         local kind = ch.kind
         local g = G()[kind][id]
         local c = g and row(kind, g)
         if not c or not api.save().heroes[heroId] then return false end
+        local slot = kind == "equip" and (tonumber(place) == 6 and 6 or 5) or c.type
         for _, other in pairs(copyKeys(G()[kind])) do
             local o = other.heroId == heroId and other ~= g and row(kind, other)
-            if o and o.type == c.type then loosen(ch, other) end
+            if o and slotOf(kind, other, o) == slot then loosen(ch, other) end
         end
         putOn(ch, g, heroId)
+        if kind == "equip" then g.place = slot end
         return true
     end
 
@@ -417,7 +441,8 @@ return function(api)
         local best, score
         for _, g in pairs(G()[kind]) do
             local c = row(kind, g)
-            if c and c.type == slot and (g.heroId == 0 or g.heroId == heroId) then
+            local fits = c and (kind == "equip" or c.type == slot)
+            if fits and (g.heroId == 0 or g.heroId == heroId and slotOf(kind, g, c) == slot) then
                 local value = g.quality * 1000 + (g.setStar or 0) * 100 + (g.star or 0)
                 if g.heroId == heroId then value = value + 0.5 end
                 if not score or value > score then best, score = g, value end
@@ -432,7 +457,7 @@ return function(api)
         local function dress(name, p)
             local ch = change(kind)
             local heroId = tonumber(p.heroId)
-            if not wear(ch, tonumber(p.id), heroId) then return fail(name) end
+            if not wear(ch, tonumber(p.id), heroId, p.equipPlace) then return fail(name) end
             commit(ch)
             ok(name, { heroId = heroId })
         end
@@ -453,7 +478,7 @@ return function(api)
             ch.heroes[heroId] = true
             for slot = info.first, info.last do
                 local g = bestFree(kind, slot, heroId)
-                if g and g.heroId ~= heroId then wear(ch, g.id, heroId) end
+                if g and g.heroId ~= heroId then wear(ch, g.id, heroId, slot) end
             end
             commit(ch)
             ok(prefix .. "DressOneKey", { heroId = heroId })

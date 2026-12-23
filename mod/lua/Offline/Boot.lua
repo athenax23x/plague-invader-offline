@@ -3,6 +3,12 @@ if rawget(_G, "OfflineBooted") then return true end
 OfflineBooted = true
 
 local LOG = UnityEngine.Application.persistentDataPath .. "/offline_log.txt"
+-- the game is often started again before anyone copies the log, so the one before is kept
+pcall(function()
+    local before = UnityEngine.Application.persistentDataPath .. "/offline_log_before.txt"
+    os.remove(before)
+    os.rename(LOG, before)
+end)
 do
     local f = io.open(LOG, "w")
     if f then
@@ -10,16 +16,33 @@ do
         f:close()
     end
 end
-local lines = 0
-function OfflineLog(msg)
-    lines = lines + 1
-    if lines > 3000 then return end
+-- Ordinary lines stop after a while; errors have their own room, and the same error is written five times at most.
+local MAX_LINES, MAX_ERRORS, MAX_SAME = 3000, 2000, 5
+local ERRORS = { "error", "ERROR", "^logError", "failed", "Exception", "^not implemented", "^cannot " }
+local lines, errors, same = 0, 0, {}
+local function write(text)
     local f = io.open(LOG, "a")
     if f then
-        f:write(os.date("%H:%M:%S "), tostring(msg), "\n")
+        f:write(os.date("%H:%M:%S "), text, "\n")
         f:close()
     end
-    pcall(logError, "[OFFLINE] " .. tostring(msg))
+end
+function OfflineLog(msg)
+    msg = tostring(msg)
+    local head, isError = msg:match("^[^\n]*"):sub(1, 300), false
+    for _, pattern in ipairs(ERRORS) do isError = isError or head:find(pattern) ~= nil end
+    if isError then
+        if errors >= MAX_ERRORS then return end
+        same[head] = (same[head] or 0) + 1
+        if same[head] > MAX_SAME then return end
+        errors = errors + 1
+    else
+        lines = lines + 1
+        if lines == MAX_LINES then write("log is full, only errors from here") end
+        if lines >= MAX_LINES then return end
+    end
+    write(msg)
+    pcall(logError, "[OFFLINE] " .. msg)
 end
 
 -- The game runs event handlers inside coroutines and drops their errors; keep them.
@@ -220,6 +243,8 @@ RedPointSys.Broadcast = function(self, id, ...)
 end
 
 Server.Init()
+local trash, reason = pcall(require, "Offline/HeroTrash")
+if not trash then OfflineLog("no hero dismiss button: " .. tostring(reason)) end
 local diag, why = pcall(require, "Offline/Diag")
 if not diag then OfflineLog("no diagnostics: " .. tostring(why)) end
 OfflineLog("offline mod ready")

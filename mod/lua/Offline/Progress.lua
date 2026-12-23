@@ -219,10 +219,11 @@ return function(api)
     end
 
     ---------------------------------------------------------------- energy core
+    -- the page finds a node by its position ("comCoreItem" .. value), so positions are sent; the save keeps row ids
     local function coreRecord()
         local core = state().core
         local active = {}
-        for i, id in ipairs(core.active) do active[i] = id end
+        for i in ipairs(core.active) do active[i] = i end
         return { roleCore = { id = api.ROLE_ID, coreLv = core.lv, activeCoreList = active } }
     end
 
@@ -230,16 +231,21 @@ return function(api)
 
     function H.ProtoID_GetListRoleCore() ok("ProtoID_GetListRoleCore", coreRecord()) end
 
+    -- "Activate All": every node left on this level that can be paid; five of them make the next level
     function H.ProtoID_ActivateCore()
         local core = state().core
-        local position = #core.active + 1
-        local row = position <= 5 and coreRow(core.lv, position)
-        if not row then return fail("ProtoID_ActivateCore", "sudah maksimal") end
-        if not api.pay(row.materialId, row.materialCount) then return fail("ProtoID_ActivateCore", "bahan kurang") end
-        core.active[position] = row.id
-        if position == 5 and coreRow(core.lv + 1, 1) then core.lv, core.active = core.lv + 1, {} end
+        local first, lit = #core.active + 1, 0
+        if first > 5 or not coreRow(core.lv, first) then return fail("ProtoID_ActivateCore", "sudah maksimal") end
+        for position = first, 5 do
+            local row = coreRow(core.lv, position)
+            if not row or not api.pay(row.materialId, row.materialCount) then break end
+            core.active[position] = row.id
+            lit = lit + 1
+        end
+        if lit == 0 then return fail("ProtoID_ActivateCore", "bahan kurang") end
+        if #core.active == 5 and coreRow(core.lv + 1, 1) then core.lv, core.active = core.lv + 1, {} end
         api.markDirty()
-        api.event("honorCore")
+        api.event("honorCore", lit)
         api.refreshHeroes()
         ok("ProtoID_ActivateCore", coreRecord())
     end

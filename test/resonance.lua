@@ -27,8 +27,8 @@ check("gem level 1", rd:GetGemLv() == 1, rd:GetGemLv())
 step("gem details", function() shown.WndResonanceGem:OnDetailBtnClick() end)
 UIWindManage.HideWind("WndResonanceGem")
 step("tab core", function() wnd:OnListMenuClick(T.Core) end)
-for _ = 1, 6 do step("activate a core", function() wnd.curItem:onClick_btnActivate() end) end
-check("core level 2, one active", DataMgr.Get(CoreData):GetRoleCore().coreLv == 2 and #S.progress.core.active == 1, S.progress.core.lv)
+for _ = 1, 2 do step("activate all cores", function() wnd.curItem:onClick_btnActivate() end) end
+check("two presses, core level 3", DataMgr.Get(CoreData):GetRoleCore().coreLv == 3 and #S.progress.core.active == 0, S.progress.core.lv)
 for _, tab in ipairs({ T.Element, T.Center }) do step("tab " .. tab, function() wnd:OnListMenuClick(tab) end) end
 check("the slots tab opens", wnd.nCurType == T.Center, wnd.nCurType)
 step("hero into a slot", function() HandlerResonance.SendResonanceUp(1, 107) end)
@@ -56,10 +56,16 @@ check("own level again", hero(107):Level() == 10 and hero(107):ResonateLv() == 0
 UIWindManage.HideWind("WndResonanceMain")
 ---------------------------------------------------------------- the choice to take off the gear (PI-08)
 local Server = package.loaded["Offline/Server"]
-Server.Api.grant({ { a = 30030, b = 3 } })
-frames(3)
+-- the box holds a random piece and equal pieces share one entry, so open it until there are two different ones
 local mine, other
-for _, g in pairs(S.gear.rune) do if not mine then mine = g elseif not other then other = g end end
+for _ = 1, 100 do
+  Server.Api.grant({ { a = 30030, b = 3 } })
+  frames(3)
+  mine, other = nil, nil
+  for _, g in pairs(S.gear.rune) do if not mine then mine = g elseif not other then other = g end end
+  if other then break end
+end
+check("two different pieces of gear", mine and other)
 local function choice() return DataMgr.Get(RoleData):RoleExtendEntity():ResonateUnfixEquip() end
 check("gear stays on by default", choice() == 0, choice())
 for _, take in ipairs({ 1, 0, 1 }) do
