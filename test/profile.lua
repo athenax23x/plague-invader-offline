@@ -115,5 +115,43 @@ HandlerRank.SendGetReward(first:BaseId())
 frames(3)
 expect("gift marked as taken", role:RoleExtendEntity():GetDrawTopGiftStr():Find(first:BaseId()) ~= nil, "")
 expect("open gifts come first", ranks:GetRewardListByType(RANK_TYPE.CampTower)[1]:BaseId() ~= first:BaseId(), "")
+
+------------------------------------------------ invalid rankType handling (PI-04B)
+local lastRankCode, lastRankResult, rankErrors = nil, nil, 0
+local plainLog = OfflineLog
+OfflineLog = function(msg)
+    if tostring(msg):find("lua error:") then rankErrors = rankErrors + 1 end
+    return plainLog(msg)
+end
+Event.AddListener("ProtoID_GetRankInfo", function(retcode, result)
+    lastRankCode, lastRankResult = retcode, result
+end)
+for _, bad in ipairs({ { label = "missing", data = {} }, { label = "nonnumeric", data = { rankType = "bad" } } }) do
+    lastRankCode, lastRankResult = nil, nil
+    local errBefore = rankErrors
+    local w = open("WndRankListMain", bad.data)
+    expect("rank " .. bad.label .. " fails safely", lastRankCode == 0 and type(lastRankResult and lastRankResult.msg) == "string", tostring(lastRankCode) .. ":" .. type(lastRankResult and lastRankResult.msg))
+    expect("rank " .. bad.label .. " no lua error", rankErrors == errBefore, rankErrors - errBefore)
+    expect("rank " .. bad.label .. " stores no nil entry", ranks:GetRankInfo(bad.data.rankType) == nil, "")
+    if w then w:OnCloseClick() else UIWindManage.HideWind("WndRankListMain") end
+    frames(2)
+end
+lastRankCode, lastRankResult = nil, nil
+local errBeforeNan = rankErrors
+HandlerRank.SendGetRankInfo("nan", 20, 0)
+frames(3)
+expect("rank nan fails safely", lastRankCode == 0 and type(lastRankResult and lastRankResult.msg) == "string", tostring(lastRankCode) .. ":" .. type(lastRankResult and lastRankResult.msg))
+expect("rank nan no lua error", rankErrors == errBeforeNan, rankErrors - errBeforeNan)
+for _, kind in ipairs({ RANK_TYPE.CampTower, RANK_TYPE.Power, RANK_TYPE.CampTower }) do
+    lastRankCode, lastRankResult = nil, nil
+    ranks:ClearRankType(kind)
+    local w = open("WndRankListMain", { rankType = kind })
+    local info = ranks:GetRankInfo(kind)
+    local size = info and info.mapRank:Size()
+    expect("reopen rank " .. kind, w ~= nil and lastRankCode == 1 and size == 20, tostring(lastRankCode) .. ":" .. tostring(size))
+    if w then w:OnCloseClick() else UIWindManage.HideWind("WndRankListMain") end
+    frames(2)
+end
+OfflineLog = plainLog
 print("tips", table.concat(tips, " | "))
 os.exit(0)
