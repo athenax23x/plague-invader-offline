@@ -12,6 +12,15 @@ login(function(S)
   end
   for i = 1, 30 do S.heroes[100 + i] = { id = 100 + i, baseId = pick(base), star = math.random(5, 13), lv = math.random(1, 240), lock = 0 } end
   S.formations[100].heroListStr = "101,1;102,2;103,3;104,4;105,5;"
+  -- Titan Cores on the board, and awakened heroes
+  local types, levels, cores, n = {}, rows("BaseCoreLv"), {}, 0
+  for _, c in ipairs(rows("BaseCoreType")) do types[c.id] = c end
+  for _, r in ipairs(levels) do
+    if r.coreLv == 5 and types[r.coreType] then n = n + 1 cores[n] = { id = n, type = r.coreType, lv = 5, coreLvId = r.id,
+      cellType = types[r.coreType].cellType, cellId = 0, position = 0 } end
+  end
+  S.nuclear = { nextId = n + 1, cores = cores }
+  for pos = 0, 1 do S.nuclear[pos] = {} for i = 1, 60 do S.nuclear[pos][i] = { id = i - 1, state = 1, coreId = 0 } end end
   local P = { slots = {}, core = { lv = 7, active = {} }, league = {}, potential = {}, trophy = 40, gem = 60 }
   for i = 1, 6 do P.slots[i] = { heroId = i < 4 and 110 + i or 0 } end
   for camp = 1, 6 do P.league[camp] = { lv = math.random(1, 60), skill = {} } end
@@ -73,6 +82,25 @@ step("gem", function() HandlerResonance.SendUpResonanceGem(2, 1) end)
 step("league", function() HandlerServer.SendClientCall(netEventIDs.ProtoID_UpLeagueLevel, "camp", 3, "nextLv", S.progress.league[3].lv + 1) end)
 frames(120)
 compare("stats after raising account bonuses")
+local awake = 0
+for id, h in pairs(S.heroes) do
+  local base = ConfigMgr.Get(ConfigData.BaseHero):GetById(h.baseId)
+  if base.quality >= 8 and awake < 8 then awake = awake + 1 A.awaken(h, 3, awake % 2 + 1) end
+end
+step("awakening", function() A.refreshHeroes() end)
+frames(240)
+step("potentials again", function() HandlerServer.SendClientCall(netEventIDs.ProtoID_GetPotentialListInfo, "heroIdStr", table.concat(ids, ",")) end)
+compare("stats with " .. awake .. " awakened heroes")
+-- the vehicle: the game works its numbers out on the vehicle page and complains when the server's differ
+local function vehicle(what)
+  local mine, data = A.carrierRecord(), DataMgr.Get(CarrierData):GetEntityByBaseId()
+  local fine, values = pcall(CarrierModel.GetCarrierAttr_ValueForThree)
+  local power = CarrierModel.GetCarrier_Power()
+  local good = fine and math.abs(power - data:Power()) <= 5 and math.abs(values[ATTR_TYPE.Atk] - data:Atk()) <= 5
+    and math.abs(values[ATTR_TYPE.Hp] - data:Hp()) <= 5 and math.abs(values[ATTR_TYPE.Def] - data:Def()) <= 5
+  print((good and "ok   " or "FAIL ") .. what .. (good and "" or ": server " .. data:Power() .. " atk " .. data:Atk() .. ", game " .. power .. " atk " .. tostring(fine and values[ATTR_TYPE.Atk]) .. " (record now " .. mine.power .. ")"))
+end
+vehicle("vehicle stats")
 local before = os.clock()
 for _ = 1, 20 do for _, h in pairs(S.heroes) do A.heroRecord(h) end end
 print(string.format("one hero record takes %.2f ms", (os.clock() - before) / 600 * 1000))

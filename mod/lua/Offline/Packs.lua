@@ -211,6 +211,21 @@ return function(api)
     -- the title above the packs has two parts; the game splits it only on its page 20
     local function patchPackPage()
         require "UI/SeriesGift/ComSeriesGiftMain"
+        -- a page opened while its packs are on their way has nothing to show yet: it opens when they are there
+        local enter = ComSeriesGiftMain.OnShown
+        function ComSeriesGiftMain:OnShown(pageInfo, ...)
+            if pageInfo and #DataMgr.Get(DrechargeData):GetDrechargeInfo(pageInfo.page) == 0 then
+                local more, count = { ... }, select("#", ...)
+                HandlerDrecharge.SendDrechargePackage()
+                api.later(function()
+                    if #DataMgr.Get(DrechargeData):GetDrechargeInfo(pageInfo.page) > 0 then
+                        enter(self, pageInfo, unpack(more, 1, count))
+                    end
+                end)
+                return
+            end
+            return enter(self, pageInfo, ...)
+        end
         local head = ComSeriesGiftMain.SetHeadImg
         function ComSeriesGiftMain:SetHeadImg()
             local rows = {}

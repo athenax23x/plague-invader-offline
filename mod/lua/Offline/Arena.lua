@@ -41,7 +41,7 @@ return function(api)
         return api.botGap(rank, LAST)
     end
     local function shareAt(rank, id)
-        return api.botShare(gapAt(rank), rank <= 10 and 11 - rank or id)
+        return api.botShare(gapAt(rank), rank <= 10 and 11 - rank or id, myPower())
     end
 
     local function robotRecord(id, rank)

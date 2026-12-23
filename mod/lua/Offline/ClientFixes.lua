@@ -94,9 +94,16 @@ return function(Server, log)
             end
         end,
         -- the English line is wider than its field: the number went to a second line behind the button
+        -- and the strength of the cores was only written after two of them were joined
         titanCore = function()
             local core = require(uiTable.WndCarrierNuclear.script)
-            local start = core.DoInit
+            local start, check = core.DoInit, core.CheckActivted
+            function core:CheckActivted(...)
+                check(self, ...)
+                local power = 0
+                for _, list in pairs(self.CarrierNuclearData:GetCurActivityList()) do power = power + list[1].power end
+                self.Btn_Nuclear:GetChild("power").text = StringUtils.ConvertNum(power)
+            end
             function core:DoInit(...)
                 local text, more = self.freeTime, 140
                 text.width, text.x = text.width + more, text.x - more / 2
@@ -218,6 +225,136 @@ return function(Server, log)
             function photo:OnSureBtnClick(...)
                 if self.data.bigReward and (self.data.roleInfo == nil or self.data.roleInfo.state == 0) then return self:OnCloseClick() end
                 return sure(self, ...)
+            end
+        end,
+    })
+
+    ---------------------------------------------------------------- script errors behind a button
+    -- On the phone, reading a field that a screen does not have is an error, and it stops the rest of that step.
+    local function has(object, field)
+        local good, value = pcall(function() return object[field] end)
+        return good and value ~= nil and value ~= false
+    end
+    -- the fields a step reads are there before it runs
+    local function fill(class, method, fields, value)
+        local step = class[method]
+        class[method] = function(self, ...)
+            for _, field in ipairs(fields) do
+                if not has(self, field) then self[field] = value end
+            end
+            return step(self, ...)
+        end
+    end
+    local function nothing() end
+    local function script(name) return require(uiTable[name].script) end
+
+    api.patchWindows({
+        -- closing the screen stopped listeners that were never started
+        vehiclePicker = function() fill(script("WndCarrierFormation"), "OnHideRegisterEvent", { "formation_guide_end" }, nothing) end,
+        behemothPicker = function() fill(script("WndMonsterFormation"), "OnHideRegisterEvent", { "formation_guide_end" }, nothing) end,
+        heroBook = function() fill(script("WndHeroBook"), "OnHideRegisterEvent", { "event" }, nothing) end,
+        numberStorm = function() fill(script("WndDigitalMain"), "OnHideRegisterEvent", { "PlayerUpLevel", "BoomAction" }, nothing) end,
+        titanGame = function()
+            fill(script("WndGiantMain"), "OnHideRegisterEvent", { "callBackBossSlider", "callBackPlayerSlider", "playerSkillCallBack",
+                "dangerCallback", "cameraCallBack", "roleGiantCallBack", "battleEndCallBack", "eventRewardClose" }, nothing)
+        end,
+        -- leaving a fight stopped half way: its speed stayed on for the map
+        fightScreen = function()
+            local fight = script("WndBattleFighting")
+            fill(fight, "OnHide", { "_battleTimeSeq" }, false)
+            fill(fight, "OnReload", { "_battleTimeSeq" }, false)
+        end,
+        -- screens that are gone kept listening to what changes
+        toys = function()
+            require "UI/Toy/ComToyUpStar"
+            local listen = ComToyUpStar.OnShownRegisterEvent
+            function ComToyUpStar:OnShownRegisterEvent(...)
+                listen(self, ...)
+                local heard = self.eventUpdateToy
+                WindEvent.RemoveListener(HandlerToy.WND_EVENT_TOY_UPDATEVALUE, heard)
+                self.eventUpdateToy = function(...) if has(self, "_ToyEntity") then return heard(...) end end
+                WindEvent.AddListener(HandlerToy.WND_EVENT_TOY_UPDATEVALUE, self.eventUpdateToy)
+            end
+            for _, name in ipairs({ "RefreshInfo", "RefreshInfo_Cost" }) do
+                local show = ComToyUpStar[name]
+                ComToyUpStar[name] = function(self, ...) if has(self, "_ToyEntity") then return show(self, ...) end end
+            end
+            local look = script("WndToyLook")
+            local refresh = look.RefreshInfo
+            function look:RefreshInfo(...) if has(self, "_ToyEntity") then return refresh(self, ...) end end
+        end,
+        vehicleModify = function()
+            local look = script("WndCarrierTransformLook")
+            local close = look.OnHideRegisterEvent
+            function look:OnHideRegisterEvent(...)
+                WindEvent.RemoveListener(HandlerCarrier.TRANSFORM_CARRIER_DATA, self.event_CarrierTransform)
+                return close(self, ...)
+            end
+        end,
+        -- the second and third page of the vehicle's tasks are empty
+        vehicleTasks = function()
+            local page = script("WndCarrierEvolutionMain")
+            local list = page.RefreshInfo_TaskInfo
+            function page:RefreshInfo_TaskInfo(...)
+                local good, why = pcall(list, self, ...)
+                if not good and not tostring(why):find("child index", 1, true) then error(why, 0) end
+            end
+        end,
+        -- "Go" to the vehicle came before its page was loaded
+        goToVehicle = function()
+            local main = script("WndMainUI")
+            local listen = main.OnShownRegisterEvent
+            local function go(window, jump, menu, tab, tries)
+                if menu ~= MainIconModel.MenuType.Carrier or not tab then return jump(menu, tab) end
+                jump(menu)
+                local function pick()
+                    if has(window, "curWind") and window.curWind ~= 0 and has(window.curWind, "OnMenuClick") then
+                        return window.curWind:OnMenuClick({ data = { iTag = tab } })
+                    end
+                    tries = tries - 1
+                    if tries > 0 then fgui.add_timer(0.1, 1, pick) end
+                end
+                pick()
+            end
+            function main:OnShownRegisterEvent(...)
+                local add, first = WindEvent.AddListener, true
+                WindEvent.AddListener = function(event, heard, ...)
+                    if first and event == HandlerJumpTo.WND_EVENT_JUMP_UPDATE_VIEW then
+                        first = false
+                        local jump = heard
+                        heard = function(menu, tab) return go(self, jump, menu, tab, 30) end
+                    end
+                    return add(event, heard, ...)
+                end
+                local good, why = pcall(listen, self, ...)
+                WindEvent.AddListener = add
+                if not good then error(why, 0) end
+            end
+        end,
+        -- the team of the Championship is saved after its page was put away
+        championTeam = function()
+            local window = script("WndChampionBattleMain")
+            local press = window.OnFormationClick
+            function window:OnFormationClick(...)
+                local open = BattleFormationModel.OpenWnd
+                BattleFormationModel.OpenWnd = function(data, ...)
+                    local save = data.callBack
+                    data.callBack = function(...)
+                        if save and has(self, "curItem") and self.curItem ~= 0 then return save(...) end
+                    end
+                    return open(data, ...)
+                end
+                local good, why = pcall(press, self, ...)
+                BattleFormationModel.OpenWnd = open
+                if not good then error(why, 0) end
+            end
+        end,
+        -- the recruit points window before anything was chosen
+        recruitPoints = function()
+            local window = script("IntegralDrawCard")
+            local sure = window.OnOkClick
+            function window:OnOkClick(...)
+                if self.tStructureData and self.tStructureData.nMax then return sure(self, ...) end
             end
         end,
     })

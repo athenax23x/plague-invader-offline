@@ -1289,7 +1289,10 @@ function Server.Pump()
             if entered then
                 local good, change = pcall(updatePower)
                 if not good then olog("power: " .. tostring(change)) end
-                if good and change then ok("ProtoID_PushRoleAttr", change) end
+                if good and change then
+                    ok("ProtoID_PushRoleAttr", change)
+                    if Server.Api.pushVehicle then Server.Api.pushVehicle() end
+                end
             end
             if not Save.Write(S) then
                 olog("save write failed")
@@ -1297,6 +1300,7 @@ function Server.Pump()
             end
         elseif entered then
             refreshSome()
+            if Server.Api.vehicleTick then Server.Api.vehicleTick() end
         end
         return
     end

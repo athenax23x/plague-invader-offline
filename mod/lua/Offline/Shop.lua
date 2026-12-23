@@ -93,6 +93,9 @@ return function(api)
             if not good then api.olog("event shop failed: " .. tostring(why)) end
         end
         local list, seen, data = {}, {}, DataMgr.Get(ShopData)
+        -- the Pinnacle Arena pays its own coins, and the game sells for them in the shop it files under the
+        -- cross-server arena
+        data.shopTabOpenMap[SHOP_TYPE.CrossServer] = RoleSystemOpenModel.BaseSystemType.PinnacleArena
         local function put(shopType)
             local system = data.shopTabOpenMap[shopType]
             local id = system and RoleSystemOpenModel.GetBaseSystemOpenIdByType(system)

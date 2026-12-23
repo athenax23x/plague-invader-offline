@@ -1,6 +1,6 @@
 -- Polar march: four stages a day, three computer players each, one own team per fight. The player picks one of four
 -- difficulties for the day; the game's table says how strong the opponents of each stage are, from a tenth of the
--- player's own power up to slightly more than all of it.
+-- player's own power up to slightly more than all of it, by a million at most.
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local TEAMS = { 140, 141, 142 }
@@ -15,7 +15,7 @@ return function(api)
     local function shareOf(m, node, npc)
         local row = rowOf(m, node)
         local from, to = tonumber(row.fightPowerMin), tonumber(row.fightPowerMax)
-        return (from + (to - from) * (npc % 11) / 10) / 10000
+        return math.min((from + (to - from) * (npc % 11) / 10) / 10000, 1 + api.botMost())
     end
 
     -- three different bots, their heroes as many levels below the player's as their strength asks for

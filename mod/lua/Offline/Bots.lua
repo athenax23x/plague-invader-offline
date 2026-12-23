@@ -1,10 +1,10 @@
 -- Computer opponents that grow with the player, for every mode against other players. The owner set the levels:
--- gap 5 is five steps below the player, gap 0 an equal or slightly stronger. Each step is one hero level, one ascension
+-- gap 5 is five steps below the player, gap 0 an equal or slightly stronger, by a million at most. Each step is one hero level, one ascension
 -- and 5% of the team's strength. Every level has eight teams in its own order: one of each faction, and two that put the
 -- strongest faction together with another one. All wear a whole set that nobody has improved.
 return function(api)
     local cfg, copy = api.cfg, api.copy
-    local GAPS, STEP = 5, 0.05
+    local GAPS, STEP, MOST = 5, 0.05, 1000000
     local TOP_SET, TOP_WATCH, SIZE = 18, 501, 5
     local HERO_ID = 900000000          -- the player's own heroes count up from 100
 
@@ -22,9 +22,16 @@ return function(api)
         if place <= 10 then return 0 end
         return math.min(math.floor(GAPS * math.log(place / 10) / math.log(places / 10) + 0.5), GAPS)
     end
-    -- the part of the player's strength; equals are up to 5% stronger, by their own number
-    function api.botShare(gap, botId)
-        if gap <= 0 then return 1 + STEP * ((botId or 0) % 11) / 10 end
+    -- how much stronger the hardest opponent may be: 5%, but not more than a million of the power own that it is a part
+    -- of. Without own, of three teams like the main one or of everything the player has.
+    function api.botMost(own)
+        local S = api.save()
+        own = own or math.max(S.power or 0, 3 * (S.heroPower or 0))
+        return math.min(STEP, MOST / math.max(own, 1))
+    end
+    -- the part of the player's strength; equals are up to that much stronger, by their own number
+    function api.botShare(gap, botId, own)
+        if gap <= 0 then return 1 + api.botMost(own) * ((botId or 0) % 11) / 10 end
         return 1 - STEP * math.min(gap, GAPS)
     end
     api.BOT_GAPS = GAPS

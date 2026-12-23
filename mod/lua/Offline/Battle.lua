@@ -56,7 +56,7 @@ return function(api)
             if fine and heroId and cfg("BaseHero", heroId) then
                 local me = api.carrierRecord and api.carrierRecord() or {}
                 local stats = (me.atk or 0) > 0 and { hp = me.hp, maxHp = me.hp, atk = me.atk, def = me.def }
-                unit = builder():HeroCfgToHeroInfo(heroId, 1, 6, stats or nil)
+                unit = builder():HeroCfgToHeroInfo(heroId, 1, 6, stats or nil, nil, api.coreSkills())
                 unit.objType = DefineEnum.EUnitType.Carrier
             end
         end

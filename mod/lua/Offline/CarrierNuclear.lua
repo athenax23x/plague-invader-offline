@@ -124,13 +124,11 @@ return function(api)
     local function corePower(c)
         local row = coreLvRow(c.type, c.lv)
         if not row then return 0 end
-        local power = 0
+        local total = {}
         for _, field in ipairs({ row.heroAttr, row.vehicleAttr }) do
-            for id in tostring(field or ""):gmatch("%d+") do
-                local attr = cfg("BaseAttr", tonumber(id))
-                if attr and attr.power then power = power + attr.power end
-            end
+            for id in tostring(field or ""):gmatch("%d+") do api.addAttr(total, tonumber(id)) end
         end
+        local power = api.statValues(total).power
         for id in tostring(row.SkillsId or ""):gmatch("%d+") do
             local skill = cfg("BaseSkills", tonumber(id))
             if skill and skill.power then power = power + skill.power end
@@ -172,8 +170,47 @@ return function(api)
         return out
     end
 
+    -- the heroes get their part of the strongest core of each kind, the vehicle's part is worked out by the game
+    local function worn() return effectiveList(api.save().nuclear or { cores = {} }) end       -- opens no cells, so it changes nothing
+    api.accountSources[#api.accountSources + 1] = function(total)
+        local attr = {}
+        for _, c in ipairs(worn()) do
+            for id in tostring((coreLvRow(c.type, c.lv) or {}).heroAttr or ""):gmatch("%d+") do api.addAttr(attr, tonumber(id)) end
+        end
+        if not next(attr) then return end
+        local more = AttrEntity.New()
+        more.cfg = attr
+        more = AttrModel.AttrUpPercentByBuffType(more, RoleBuffModel.BuffType.CarrierNuclearUpPercent)
+        for key, value in pairs(more:GetCfg()) do
+            if type(value) == "number" and key ~= "id" then total[key] = (total[key] or 0) + value end
+        end
+    end
+    -- the strongest cores also bring skills for the vehicle in a fight
+    function api.coreSkills()
+        local list = {}
+        for _, c in ipairs(worn()) do
+            for id in tostring((coreLvRow(c.type, c.lv) or {}).SkillsId or ""):gmatch("%d+") do
+                if cfg("BaseSkills", tonumber(id)) then list[#list + 1] = tonumber(id) end
+            end
+        end
+        return list
+    end
+
+    local counted           -- the cores the heroes on the phone were worked out with
+    local function kinds(list)
+        local names = {}
+        for i, c in ipairs(list) do names[i] = c.type .. ":" .. c.lv end
+        return table.concat(names, " ")
+    end
+    api.onEnterGame[#api.onEnterGame + 1] = function() counted = kinds(worn()) end
+
     local function pushEffective(n)
-        ok("ProtoID_CoreEffectiveList", { list = effectiveList(n) })
+        local list = effectiveList(n)
+        ok("ProtoID_CoreEffectiveList", { list = list })
+        if counted and counted ~= kinds(list) then
+            counted = kinds(list)
+            api.refreshHeroes()
+        end
     end
 
     local function parseRewards(str)

@@ -290,8 +290,26 @@ return function(api)
         end
     end
 
+    -- at login the team is not there yet, and the vehicle gets most of its numbers from the team: the phone is told
+    -- again once the team is loaded, and whenever the power changes
+    local complete          -- the phone has numbers that count the team
+    local sentAs
+    function api.pushVehicle()
+        if not formationReady() then return end
+        local r = record()
+        local key = table.concat({ r.atk, r.def, r.hp, r.power }, " ")
+        complete = true
+        if key == sentAs then return end
+        sentAs = key
+        ok("ProtoID_NotifyRoleCarrierList", { roleCarrierObj = r })
+    end
+    function api.vehicleTick()
+        if not complete then api.pushVehicle() end
+    end
+
     local patched
     api.onEnterGame[#api.onEnterGame + 1] = function()
+        complete, sentAs = false, nil
         carrier().carPoint = allPoints()
         ok("ProtoID_NotifyRoleCarrierList", { roleCarrierObj = record() })
         ok("ProtoID_AddCarrierTaskList", { taskList = taskList() })
