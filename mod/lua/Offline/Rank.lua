@@ -95,7 +95,11 @@ return function(api)
     end
 
     function H.ProtoID_GetRankInfo(p)
-        local kind, from = tonumber(p.rankType), tonumber(p.fromRank) or 0
+        local kind = tonumber(p and p.rankType)
+        if not kind or kind ~= kind or math.abs(kind) == math.huge then
+            return send("ProtoID_GetRankInfo", 0, { msg = "ranking tidak valid" })
+        end
+        local from = tonumber(p.fromRank) or 0
         local list, own = standings(kind)
         local part = {}
         for i = from + 1, math.min(from + (tonumber(p.rankNum) or LAST), #list) do part[#part + 1] = list[i] end

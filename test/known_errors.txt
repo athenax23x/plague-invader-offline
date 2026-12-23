@@ -3,6 +3,5 @@
 # case|error as logged, without the time
 arena|lua error: lua/lua/ui/chat/chatplayerinfo.lua.txt:204: attempt to index local 'result' (a nil value)
 crawl_all|ERROR in InitWind WndGiftProbability: lua/lua/ui/commonui/wndgiftprobability.lua.txt:20: attempt to index field 'listReward' (a nil value)
-crawl_all|lua error: lua/lua/data/rankdata.lua.txt:17: attempt to compare number with nil
 fights_expedition|lua error: lua/lua/ui/battle/wndbattlefighting.lua.txt:1077: attempt to index a nil value
 weak_expedition|lua error: lua/lua/ui/battle/wndbattlefighting.lua.txt:1077: attempt to index a nil value
