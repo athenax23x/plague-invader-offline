@@ -86,4 +86,53 @@ check("no whole item is left", not unused(), unused())
 S.items = { [base.id] = base.synthesisCount - 1 }
 local none = claim("one short", 0)
 check("one fragment short gives nothing", not none[PACKAGE] and S.items[base.id] == base.synthesisCount - 1, S.items[base.id])
+-- AFK tickets (10021 1 h ... 10026 24 h) pay in the same fragments and must hand out whole items just the same
+local CHIP = 30004
+local chip = ITEMS:GetById(CHIP)
+local WHOLE, NEED = chip.synthesisItem, chip.synthesisCount
+local function hourly() for _, r in ipairs(Api.afkRewards(3600)) do if r.a == CHIP then return r.b end end end
+-- code: nil = no answer; ids: what the answer lists, before the game turns it into cards
+local function ticket(name, id, count, chips, gearChips)
+    S.items = { [id] = count, [CHIP] = chips, [base.id] = gearChips }
+    local code, ids = nil, {}
+    local function listen(c, result)
+        code = c
+        for _, r in ipairs(result.rewardList or {}) do ids[r.a] = (ids[r.a] or 0) + r.b end
+    end
+    Event.AddListener("ProtoID_UseItemGift", listen)
+    step(name, function() HandlerBag.SendUseGift(10000000 + id, count) end, 5)
+    Event.RemoveListener("ProtoID_UseItemGift", listen)
+    return code, ids
+end
+local function paid(name, id, count, chips, total)
+    local code, ids = ticket(name, id, count, chips)
+    local whole, rest = math.floor(total / NEED), total % NEED
+    check(name .. ": answered and used up", code == 1 and (S.items[id] or 0) == 0, tostring(code) .. ", left " .. tostring(S.items[id]))
+    check(name .. ": no fragments among the rewards", not fragments(ids), fragments(ids))
+    check(name .. ": whole items", (ids[WHOLE] or 0) == whole, tostring(ids[WHOLE]) .. "/" .. whole)
+    check(name .. ": the exact rest stays", (S.items[CHIP] or 0) == rest, tostring(S.items[CHIP]) .. "/" .. rest)
+    return ids
+end
+check("the stage pays these fragments", (hourly() or 0) >= NEED, hourly())
+check("their whole item never runs out", Api.isCurrency(WHOLE) and BagModel.GetHaveNum(WHOLE) == Api.BIG, BagModel.GetHaveNum(WHOLE))
+for _, t in ipairs({ { 10021, 1 }, { 10022, 2 }, { 10023, 6 }, { 10024, 8 }, { 10025, 12 }, { 10026, 24 } }) do
+    paid("ticket of " .. t[2] .. " h", t[1], 1, nil, t[2] * hourly())
+end
+paid("three tickets at once", 10021, 3, nil, 3 * hourly())
+paid("a ticket on top of a rest", 10021, 1, NEED - 1, NEED - 1 + hourly())
+-- gear fragments left over by an older build turn into gear along with it, and that gear arrives
+local had = gear()
+local _, both = ticket("a ticket and an old pile", 10021, 1, nil, base.synthesisCount * 2 + 5)
+check("the pile is listed as gear", both[PACKAGE] == 2 and not fragments(both), both[PACKAGE])
+check("the gear arrived", gear() == had + 2 and S.items[base.id] == 5, gear() - had .. ", " .. tostring(S.items[base.id]))
+-- a rate too low for a whole item: the ticket is used, the fragments wait in the bag and later ones complete them
+local plainRewards = Api.afkRewards
+Api.afkRewards = function() return { { a = CHIP, b = 7 } } end
+local little = paid("a ticket for a few fragments", 10021, 1, nil, 7)
+check("nothing to show for them yet", next(little) == nil, next(little))
+paid("one fragment short", 10021, 1, NEED - 8, NEED - 1)
+paid("the last fragments", 10021, 1, NEED - 7, NEED)
+Api.afkRewards = plainRewards
+local code = ticket("no ticket left", 10021, 0, 5)
+check("a missing ticket gives nothing", code ~= 1 and S.items[CHIP] == 5, tostring(code) .. ", " .. tostring(S.items[CHIP]))
 report("afk_fragments")

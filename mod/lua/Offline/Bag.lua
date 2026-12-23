@@ -140,7 +140,8 @@ return function(api)
         end
         if #list == 0 then return no() end
         api.addItem(itemId, -count)
-        api.grant(list)
+        -- some AFK tickets pay in fragments; too few for a whole item leave the list empty and wait in the bag
+        if kind == AFK then list = api.assemble(list) else api.grant(list) end
         api.event("useItem", count)
         ok("ProtoID_UseItemGift", { rewardList = list })
     end

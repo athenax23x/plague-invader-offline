@@ -912,8 +912,10 @@ function H.ProtoID_ReceiveChapterBox(p)
     ok("ProtoID_ReceiveChapterBox", { roleCheckPoint = chapterRecord(), rewardList = rewards })
 end
 
--- AFK pays gear, shards and chips in fragments: full sets in the bag become the whole item, the rest waits for more
-local function assemble()
+-- AFK pays gear, shards and chips in fragments: full sets in the bag become the whole item, the rest waits for more.
+-- Grants the rewards and returns what to show for them: whole items only, like the preview of the AFK window
+local function assemble(rewards)
+    grant(rewards)
     local whole, used = {}, {}
     for id, count in pairs(S.items) do
         local base = cfg("BaseItem", id)
@@ -928,6 +930,11 @@ local function assemble()
         markDirty()
         pushItems(used)
     end
+    grant(whole)
+    for _, r in ipairs(rewards) do
+        local base = cfg("BaseItem", r.a)
+        if base and base.type ~= ITEM_TYPE.Chapter_Chip then whole[#whole + 1] = r end
+    end
     return whole
 end
 
@@ -937,14 +944,7 @@ local function collectAfk(name)
         S.hangBegin = os.time()
         markDirty()
     end
-    grant(rewards)
-    local got = assemble()
-    grant(got)
-    -- the window lists whole items only, like its preview
-    for _, r in ipairs(rewards) do
-        local base = cfg("BaseItem", r.a)
-        if base and base.type ~= ITEM_TYPE.Chapter_Chip then got[#got + 1] = r end
-    end
+    local got = assemble(rewards)
     event(name == "ProtoID_ChapterReward" and "afk" or "quickAfk")
     ok(name, { roleHang = hangRecord(), rewardList = got, activityRewardList = {} })
 end
@@ -1076,7 +1076,7 @@ local api = {
     refreshHeroes = refreshHeroes, heroTotal = heroTotal, statValues = statValues,
     battles = battles,
     H = H, ok = ok, send = send, cfg = cfg, markDirty = markDirty, olog = olog, split = split, copy = copy,
-    grant = grant, afkRewards = afkRewards, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
+    grant = grant, assemble = assemble, afkRewards = afkRewards, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
     heroRecord = heroRecord, addHero = addHero, pushOpen = pushOpen, roleRecord = roleRecord,
     BIG = BIG, ROLE_ID = ROLE_ID, VIP = VIP, onEnterGame = {},
     event = event, onEvent = onEvent, onRequest = onRequest, onHero = onHero, onGone = onGone, locked = LOCKED, grantRewards = grant,
