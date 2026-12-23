@@ -143,6 +143,7 @@ local function fight(name, kind, start)
         end
         local id = running(kind)
         if not expect(name .. ": fight for " .. way, id, id) then return worldErrors(5) end
+        local battleView = shown.WndBattleFighting
         press("pause")
         if shown.WndBattlePause then
             step(name .. ": " .. way, function() shown.WndBattlePause[way](shown.WndBattlePause) end, 0)
@@ -157,6 +158,11 @@ local function fight(name, kind, start)
             expect(name .. ": " .. way .. " ends the fight", field:GetBattlefiledID(kind) < 0, field:GetBattlefiledID(kind))
             expect(name .. ": " .. way .. " closes the windows", not shown.WndBattleFighting and not shown.WndBattlePause
                 and not shown.WndBattleSettlement, "")
+            if kind == BattleType.EExpedition and way == "OnBtnCloseClick" then
+                -- Destroy clears the type-to-zone mapping before the last UI notification.
+                local ok, err = pcall(battleView.PutAwayView, battleView)
+                expect("expedition: late put-away is safe after close", ok, err)
+            end
         end
     end
     expect(name .. ": nothing is waiting", next(ServerModel.CacheCountMap) == nil, next(ServerModel.CacheCountMap))
