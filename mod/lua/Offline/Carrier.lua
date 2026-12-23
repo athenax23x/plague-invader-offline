@@ -259,7 +259,31 @@ return function(api)
             serverActivityCarrierSkinShopInfos = {} })
     end
 
+    -- the evolution page asks for nothing: it shows the tasks the client last heard of
+    local function patchPage()
+        local page = require(uiTable.WndCarrierEvolutionMain.script)
+        local init, tap = page.InitValue, page.CarClick
+        function page:InitValue(...)
+            DataMgr.Get(CarrierData):SetCarrierTask(taskList())
+            return init(self, ...)
+        end
+        function page:CarClick(index, ...)
+            -- a form that was only looked at would ignore the tap that takes it
+            local form = self.CarInfo[index]
+            if form and index == carrier().evolveRank + 1 and carrier().carPoint >= form.pointUnlock then
+                self.EvolutionLevel = 0
+            end
+            return tap(self, index, ...)
+        end
+    end
+
+    local patched
     api.onEnterGame[#api.onEnterGame + 1] = function()
         ok("ProtoID_NotifyRoleCarrierList", { roleCarrierObj = record() })
+        ok("ProtoID_AddCarrierTaskList", { taskList = taskList() })
+        if patched then return end
+        patched = true
+        local good, why = pcall(patchPage)
+        if not good then api.olog("evolution page failed: " .. tostring(why)) end
     end
 end

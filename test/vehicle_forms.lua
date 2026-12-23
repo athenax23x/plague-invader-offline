@@ -36,6 +36,13 @@ local function claimFirst()
     end
 end
 
+-- straight from the main screen: the vehicle tab was not opened since the game started
+local pushed = DataMgr.Get(CarrierData):GetEntityByBaseId():GetTaskList()
+check("login brings the tasks, for the red dot", table.len(pushed) == 6, table.len(pushed))
+openPage()
+check("the page has its six tasks at once", #page.ShowList == 6, #page.ShowList)
+UIWindManage.HideWind("WndCarrierEvolutionMain")
+
 step("vehicle to level 60 and 2 stars", function() HandlerCarrier.Send_CarrierLevelUp(60) HandlerCarrier.Send_CarrierUpStar(2) end)
 openPage()
 check("chapter 6 is not cleared yet", states()[1] == 1 and states()[2] == 5, table.concat(states(), " "))
@@ -43,18 +50,25 @@ for i = 1, 5 do
     claimFirst()
     check("claim " .. i .. " is seen on the page", states()[3] == i and S.carrier.carPoint == i, table.concat(states(), " ") .. " points " .. S.carrier.carPoint)
 end
-step("tap the next form too early", function() page:CarClick(2) end, 60)
+step("look at the next form too early", function() page:CarClick(2) end, 60)
 check("five points are not enough", S.carrier.evolveRank == 1, S.carrier.evolveRank)
+-- the same page stays open: the last task is done, and the form that was looked at is tapped again
+S.chapter.curChapter, S.chapter.curFloor = 7, 1
+step("tasks again", function() HandlerCarrier.Send_DrawCarrierEvolveTaskReward(10001) end, 60)
+step("tap the form that was looked at", function() page:CarClick(2) end, 200)
+check("the form that was looked at can be taken", S.carrier.carPoint == 6 and S.carrier.evolveRank == 2, S.carrier.evolveRank)
 UIWindManage.HideWind("WndCarrierEvolutionMain")
 
 S.chapter.curChapter, S.chapter.curFloor = 40, 1
 step("the rest of the vehicle", function() HandlerCarrier.Send_CarrierUpStar(6) HandlerCarrier.Send_CarrierTransform(37) end)
-step("tasks again", function() HandlerCarrier.Send_AddCarrierTaskList() end)
-for form = 2, 5 do
+-- chapters and heroes were won since the last list; the page asks for nothing itself
+UIWindManage.HideWind("WndCarrierEvolutionMain")
+S.chapter.curChapter = 41
+for form = 3, 5 do
     openPage()
     local taps = 0
     while taps < 12 and claimFirst() do taps = taps + 1 end
-    check("form " .. form .. ": one tap for each task", taps == (form == 2 and 1 or 6), taps)
+    check("form " .. form .. ": one tap for each task", taps == 6, taps)
     check("form " .. form .. ": the points are there", S.carrier.carPoint == 6 * (form - 1), S.carrier.carPoint)
     step("tap the form", function() page:CarClick(form) end, 200)
     check("the vehicle has form " .. form, S.carrier.evolveRank == form and CarrierModel.GetCarrier_EvolveRank() == form, S.carrier.evolveRank)
