@@ -392,7 +392,7 @@ return function(api)
 
     function H.ProtoID_ActivityRolePiggyBankPack()
         local own, bank = piggy(), bankNow()
-        if not bank then return end
+        if not bank then return api.refuse("ProtoID_ActivityRolePiggyBankPack", "barang tidak ada") end
         local grade = math.min(own.n + 1, #banks())
         ok("ProtoID_ActivityRolePiggyBankPack", {
             rolePiggyBankPack = { id = grade, activityId = BANK, progress = math.min(own.points, bank.full), endTime = weekEnd(),

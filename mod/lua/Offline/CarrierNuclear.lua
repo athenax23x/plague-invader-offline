@@ -19,14 +19,14 @@ return function(api)
         return g
     end
 
-    local opened
+    local opened         -- the record whose first cells are open already
     local function state()
         local S = api.save()
         if not S.nuclear then
             S.nuclear = { nextId = 1, cores = {}, [BOARD] = newGrid(BOARD), [BAG] = newGrid(BAG) }
         end
-        if not opened then          -- older saves began with fewer cells
-            opened = true
+        if opened ~= S.nuclear then          -- older saves began with fewer cells
+            opened = S.nuclear
             for _, pos in ipairs({ BOARD, BAG }) do
                 for i = 1, openCells(pos) do
                     local cell = S.nuclear[pos][i]

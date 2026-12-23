@@ -97,6 +97,28 @@ for _, place in pairs(RoleSystemOpenModel.OpenType) do
     end
 end
 check("the main map has the icon of Mecha Evolution", found > 0, found)
+local most = 0
+for place = 0, 6 do
+    for tab = 0, 6 do
+        local seen = {}
+        for _, icon in ipairs(MainIconModel.GetMainIconByArenaAndTab(place, tab, false)) do
+            seen[icon.id] = (seen[icon.id] or 0) + 1
+            most = math.max(most, seen[icon.id])
+        end
+    end
+end
+check("every icon is there once, also after places without icons", most == 1, most)
+
+---------------------------------------------------------------- the main window turns to a page that is still being loaded
+local main = require(uiTable.WndMainUI.script)
+local function turn(current)
+    local window = { curSelectIndex = MainIconModel.MenuType.City, curWind = current, GetIsMoveOutScreen = function() return true end }
+    return pcall(main.MoveOutScreenCallBack, window, true)
+end
+local moved
+check("the page before it does not know the call: nothing happens", (turn(setmetatable({}, { __index = function(_, key) error("field or property " .. key .. " does not exist") end }))))
+check("a page that knows it is called", turn({ MoveOutScreenCallBack = function() moved = true end }) and moved, moved)
+check("its own errors are not hidden", not turn({ MoveOutScreenCallBack = function() error("broken") end }))
 require "UI/CarrierMain/ComCarrierMain"
 local page = { BtnSkin = { visible = false } }
 page = setmetatable(page, { __index = function(_, key) return ComCarrierMain[key] or Mock(key) end })
@@ -118,6 +140,29 @@ for _, case in ipairs({ { 0, SHOP_TYPE.CarrierNuclearBoard, "board" }, { 1, SHOP
     check(name .. ": one cell for each purchase", bought == 60 - before, bought)
     check(name .. ": nothing is left to sell", api.buyCoreCell(pos == 1, 1, 100) ~= nil, "sold")
 end
+
+-- no bank has anything to offer: the client still gets its answer
+local inShops, answer = api.inShops
+local function listen(code) answer = code end
+api.inShops = function() return true end
+Event.AddListener("ProtoID_ActivityRolePiggyBankPack", listen)
+H.ProtoID_ActivityRolePiggyBankPack() frames(3)
+Event.RemoveListener("ProtoID_ActivityRolePiggyBankPack", listen)
+api.inShops = inShops
+check("an empty Piggy Bank answers with a refusal", answer and answer ~= 1, answer)
+
+-- another save in the same run: its first cells are opened as well
+local record = S.nuclear
+S.nuclear = nil
+api.buyCoreCell(false, 1, 100)
+for _, pos in ipairs({ 0, 1 }) do for i, cell in ipairs(S.nuclear[pos] or {}) do cell.state = i <= 12 and 1 or 0 end end
+local older = {}
+for key, value in pairs(S.nuclear) do older[key] = value end
+S.nuclear = older
+HandlerCarrierNuclear.SendGetTitanCoreInfo() frames(5)
+check("a second older save gets its cells too", core:GetGridUnlockNum(0) == 54 and core:GetGridUnlockNum(1) == 12, core:GetGridUnlockNum(0))
+S.nuclear = record
+HandlerCarrierNuclear.SendGetTitanCoreInfo() frames(5)
 
 ---------------------------------------------------------------- a hero raised to the maximum
 local function hero(baseId)

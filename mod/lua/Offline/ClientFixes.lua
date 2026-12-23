@@ -113,6 +113,15 @@ return function(Server, log)
                 refresh(self, ...)
                 self.BtnSkin.visible = (open(kind, false, false))
             end
+            -- asked for a place without icons, the game adds every icon to its lists once more
+            local byPlace, lists = MainIconModel.GetMainIconByArena, {}
+            MainIconModel.MainIconTypeMap = lists
+            function MainIconModel.GetMainIconByArena(place, ...)
+                if next(lists) and not lists[place] then lists[place] = {} end
+                local icons = byPlace(place, ...)
+                if not icons then icons = {} lists[place] = icons end
+                return icons
+            end
             local list = ActivityModel.GetMainShowList
             function ActivityModel.GetMainShowList(place, tab, ...)
                 local icons = list(place, tab, ...)
@@ -124,6 +133,17 @@ return function(Server, log)
                     end
                 end
                 return icons
+            end
+        end,
+        -- the main window can turn to a page that is still being loaded; the page does this by itself once it is there
+        mainPage = function()
+            local main = require(uiTable.WndMainUI.script)
+            local move = main.MoveOutScreenCallBack
+            function main:MoveOutScreenCallBack(...)
+                local good, why = pcall(move, self, ...)
+                if good then return end
+                local there, call = pcall(function() return self.curWind.MoveOutScreenCallBack end)
+                if there and call then error(why, 0) end
             end
         end,
         -- the purse listens from the moment it is made, and on the phone also after its window is gone
