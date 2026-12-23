@@ -226,6 +226,43 @@ return function(api)
         return lastFight and lastFight.fightType == fightType and lastFight.id or nil
     end
 
+    -- What the game needs to show the rounds of a fight against another player: who won each one, what every fighter did and
+    -- how much life is left. Rounds that were not fought: isWin says who won, nil gives them to the stronger team.
+    local report
+    function api.fightReport(fightType, target, isWin)
+        if not report or report.fightType ~= fightType then return {} end
+        local records, stats, list = DataMgr.Get(BattleRecordData), DataMgr.Get(BattleStatisticsData), {}
+        for i, round in ipairs(report.rounds) do
+            local seen = records:GetClientReport(report.id, i)
+            local result = tonumber(seen.iResult)
+            local fought = result ~= nil
+            if not fought then
+                local won = isWin
+                if won == nil then won = round.stronger end
+                result = won and 1 or 0
+            end
+            local lines, life = {}, {}
+            for _, u in ipairs(round.units) do
+                if u.objId and u.attrInfo.hp then
+                    local r = seen[u.objId]
+                    local function value(name) return r and math.abs(tonumber(r[name](r)) or 0) or 0 end
+                    local taken, left = value("GetTakeDamage"), 1
+                    if r and r:GetIsDead() == true or not fought and (u.side == 1) ~= (result == 1) then left = 0
+                    else left = math.max(math.min(1 - (taken - value("GetCure")) / math.max(u.attrInfo.maxHp or 1, 1), 1), 0.05) end
+                    lines[#lines + 1] = string.format('{"objId":%d,"hurtValue":%.0f,"mustKillHurtValue":%.0f,"beHurtValue":%.0f,"cureValue":%.0f,"hp":%.0f}',
+                        u.objId, value("GetDamage"), value("SkillDamage"), taken, value("GetCure"), left * (u.attrInfo.maxHp or 1))
+                    life[#life + 1] = string.format("%d:%.4f", u.objId, left)
+                end
+            end
+            local text = "[" .. table.concat(lines, ",") .. "]"
+            stats:SaveHeroData(report.id, round.units, i, result)
+            stats:SaveDatabyIndex(report.id, i, text, target)
+            list[i] = { bfId = report.id, index = i, result = result, battleHeros = round.units, statistics = text,
+                hpInfo = table.concat(life, ","), targetRoleObj = target, fightType = fightType }
+        end
+        return list
+    end
+
     function api.skipResult(fightType)
         local fight = lastFight
         lastFight = nil
@@ -261,7 +298,7 @@ return function(api)
             end
         end
         lastId = lastId + 1
-        local mine, theirs = 0, 0
+        local mine, theirs, rounds = 0, 0, {}
         for i, zone in ipairs(zones) do
             local list = {}
             teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
@@ -283,11 +320,13 @@ return function(api)
                 end
             end
             mine, theirs = mine + strength(list, 1), theirs + strength(list, 2)
+            rounds[i] = { units = list, stronger = strength(list, 1) >= strength(list, 2) }
             ok("ProtoID_GoToBattle", { battleHeros = list, formationId = zoneIds[i], fightType = fightType,
                 index = i, maxIndex = #zones, bfId = lastId, isBack = 0, battleVerify = 0, battleVerifyLog = 0,
                 formationBuffList = skills })
         end
         lastFight = { id = lastId, fightType = fightType, stronger = mine >= theirs }
+        report = opts.rivals and { id = lastId, fightType = fightType, rounds = rounds } or nil
         return true
     end
 end

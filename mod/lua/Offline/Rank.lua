@@ -81,7 +81,8 @@ return function(api)
     end
 
     -- the whole list, best first, and the player's own row (rank 0 = not on the list)
-    local function standings(kind, heroes)
+    local function standings(kind, heroes, p)
+        if api.boards and api.boards[kind] then return api.boards[kind](p) end
         local list, own = {}, me(kind, heroes)
         for i = 1, LAST do list[#list + 1] = robot(i, kind) end
         if #list > 0 and own.score > 0 then list[#list + 1] = own end
@@ -100,7 +101,7 @@ return function(api)
             return send("ProtoID_GetRankInfo", 0, { msg = "ranking tidak valid" })
         end
         local from = tonumber(p.fromRank) or 0
-        local list, own = standings(kind)
+        local list, own = standings(kind, nil, p)
         local part = {}
         for i = from + 1, math.min(from + (tonumber(p.rankNum) or LAST), #list) do part[#part + 1] = list[i] end
         ok("ProtoID_GetRankInfo", { rankType = kind, ranks = part, self = own, rankCondition = 0 })

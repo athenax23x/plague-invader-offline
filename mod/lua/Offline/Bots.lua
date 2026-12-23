@@ -230,20 +230,23 @@ return function(api)
         return teams
     end
 
-    -- what the game shows when an opponent's card is opened
-    function api.botFormation(botId, gap, formationType, team)
+    -- What the game shows when an opponent's card is opened. ownPower: the power of the player's team it is measured by,
+    -- roleId: its number in modes that do not use the arena's.
+    function api.botFormation(botId, gap, formationType, team, ownPower, roleId)
         local list, sum = api.botTeams(botId, gap, team or 1)[team or 1], 0
         local heroList, places = {}, {}
         for _, m in ipairs(list) do sum = sum + (tonumber(m.record.power) or 0) end
-        local scale = sum > 0 and (api.save().heroPower or 0) * api.botShare(gap, botId) / sum or 1
+        local power = math.floor((ownPower or api.save().heroPower or 0) * api.botShare(gap, botId))
+        local scale = sum > 0 and power / sum or 1
+        roleId = roleId or -botId
         for i, m in ipairs(list) do
             local r = copy(m.record)
-            r.ownerId, r.key = -botId, -botId
+            r.ownerId, r.key = roleId, roleId
             for _, name in ipairs({ "hp", "atk", "def", "power" }) do r[name] = math.floor((tonumber(r[name]) or 0) * scale) end
             heroList[i], places[i] = r, m.hero.id .. "," .. m.pos
         end
-        return { type = formationType, roleId = -botId, heroListStr = table.concat(places, ";"), carrierListStr = "",
+        return { type = formationType, roleId = roleId, heroListStr = table.concat(places, ";"), carrierListStr = "",
             supportHeroListStr = "", hideHeroStr = "", autoHidePosStr = "", coachListStr = "", leaderPos = 6, shape = 1,
-            power = 0 }, heroList
+            power = power }, heroList
     end
 end

@@ -30,6 +30,8 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "daily_box daily_box"
   echo "vehicle_forms vehicle_forms"
   echo "bots bots"
+  echo "arena3 arena3"
+  echo "arena3_fights arena3 fights"
   echo "open_all_new open_all new"; echo "open_all_old open_all old"
   for m in campaign tower hero_campaign story arena expedition march; do echo "first_stage_$m fights $m 1 1 20 new"; done
 })

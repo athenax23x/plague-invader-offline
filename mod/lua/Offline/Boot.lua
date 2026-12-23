@@ -281,6 +281,47 @@ else
     OfflineLog("fight view setup failed: " .. tostring(fighting))
 end
 
+-- The arenas with three teams: every round is fought, also after a lost one, and the better of three wins.
+for _, kind in ipairs({ BattleType.ESkyArena, BattleType.PinnacleArena }) do BattleTypeModel.ForceNextBattleType[kind] = true end
+-- the window that shows the opponent closes when the fight is on the screen
+local MATCH = { [BattleType.ESkyArena] = "WndArena33LoadingEnd", [BattleType.PinnacleArena] = "WndCrossArenaMatch" }
+local enterBattle = GameMain.CreateAndEnterBattle
+function GameMain:CreateAndEnterBattle(bfid, battleType, index, callBack)
+    local window, done = MATCH[battleType], callBack
+    if window then
+        done = function(isEnter, ...)
+            if isEnter and UIWindManage.IsShowWind(window) then UIWindManage.HideWind(window) end
+            if callBack then return callBack(isEnter, ...) end
+        end
+    end
+    return enterBattle(self, bfid, battleType, index, done)
+end
+-- the 3v3 window waited for a recorded fight from the server; here it asks for a real one
+local found, versus = pcall(function() return require(uiTable.WndArena33LoadingEnd.script) end)
+if found and type(versus) == "table" then
+    function versus:FightNow()
+        self.WaitTime = self.WaitTime + 1
+        if self.WaitTime < 4 then return end
+        fgui.remove_timer(self.FightNow, self)
+        HandlerArena33.SendSkyArenaBattle(DataMgr.Get(Arena33Data):Get_TargetRoleId())
+    end
+else
+    OfflineLog("3v3 window setup failed: " .. tostring(versus))
+end
+-- Skip: the rounds left over must not start behind the result, and the 3v3 window wants its result at once.
+if loaded and type(fighting) == "table" and type(fighting.OnPassClick) == "function" then
+    local pass = fighting.OnPassClick
+    function fighting:OnPassClick(clickItem, ...)
+        local shutButton = clickItem and clickItem.sender and (tonumber(clickItem.sender.iTag) or 0) > 0
+        if MATCH[self._battleType] and not shutButton then
+            local zone = Battlefield:Instance():GetBFZone(Battlefield:Instance():GetBattlefiledID(self._battleType))
+            if zone then zone:OnSetBattleOverState() end
+            if self._battleType == BattleType.ESkyArena then Server.Api.finishSky() end
+        end
+        return pass(self, clickItem, ...)
+    end
+end
+
 local trash, reason = pcall(require, "Offline/HeroTrash")
 if not trash then OfflineLog("no hero dismiss button: " .. tostring(reason)) end
 local diag, why = pcall(require, "Offline/Diag")

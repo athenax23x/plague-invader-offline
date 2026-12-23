@@ -210,6 +210,7 @@ return function(api)
         local oldRank, upRank, climb, change = a.rank, 0, {}, 0
         a.points = a.points + (isWin and 2 or 1)
         local target = robotRecord(fight.id, fight.rank)
+        api.fightReport(BattleType.ENArena, target, isWin)
         if isWin and fight.rank < a.rank then
             a.moved["r" .. a.rank] = fight.id
             a.moved["r" .. fight.rank] = nil
@@ -280,6 +281,8 @@ return function(api)
     -- the player's own team, shown when the player's card is opened from a list
     function H.ProtoID_GetRoleFormation(p)
         local S, wanted, id = api.save(), tonumber(p.formationType) or 100, tonumber(p.roleId) or 0
+        local other = api.botCard and api.botCard(id, wanted)
+        if other then return ok("ProtoID_GetRoleFormation", other) end
         if id < 0 and cfg("BaseArenaNpc", -id) then
             local rank = -id
             for key, robot in pairs(data().moved) do if robot == -id then rank = tonumber(key:sub(2)) end end
@@ -287,7 +290,7 @@ return function(api)
             local info = api.roleRecord()
             for key, value in pairs(robotRecord(-id, rank)) do info[key] = value end
             info.heroPower, info.maxPower = info.power, info.power
-            ok("ProtoID_GetRoleFormation", { formation = formation, heroList = list, roleInfo = info })
+            ok("ProtoID_GetRoleFormation", { formation = formation, heroList = list, roleInfo = info, power = formation.power })
             return
         end
         local f = S.formations[wanted]
@@ -296,14 +299,14 @@ return function(api)
             send("ProtoID_GetRoleFormation", 0, { msg = "tim tidak ada" })
             return
         end
-        local heroes = {}
+        local heroes, power = {}, 0
         for id in string.gmatch(tostring(f.heroListStr), "(%d+),%d+") do
             local r = S.heroes[tonumber(id)] and api.heroRecord(S.heroes[tonumber(id)])
-            if r then heroes[#heroes + 1] = r end
+            if r then heroes[#heroes + 1], power = r, power + r.power end
         end
         local formation = api.formationRecord(f)
         formation.type, formation.roleId = wanted, api.ROLE_ID
-        ok("ProtoID_GetRoleFormation", { formation = formation, heroList = heroes, roleInfo = api.roleRecord() })
+        ok("ProtoID_GetRoleFormation", { formation = formation, heroList = heroes, roleInfo = api.roleRecord(), power = power })
     end
 
     -- yesterday's place is paid by mail on the first login of a new day

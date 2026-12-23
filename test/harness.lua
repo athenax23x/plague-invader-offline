@@ -148,7 +148,13 @@ DeviceUtil.DeviceType = "Android"
 
 Mathf = {}
 package.preload["cjson"] = function()
-    return { decode = function() return {} end, encode = function() return "{}" end, encode_sparse_array = function() end,
+    -- enough for the plain lists the mod writes itself
+    local function decode(text)
+        local fn = loadstring("return " .. tostring(text):gsub('"([%w_]+)"%s*:', '["%1"]='):gsub("%[{", "{{"):gsub("}%]", "}}"):gsub("^%[%]$", "{}"))
+        local good, value = pcall(fn or error)
+        return good and type(value) == "table" and value or {}
+    end
+    return { decode = decode, encode = function() return "{}" end, encode_sparse_array = function() end,
         encode_empty_table_as_object = function() end, new = function() return require("cjson") end }
 end
 package.preload["cjson.safe"] = package.preload["cjson"]
