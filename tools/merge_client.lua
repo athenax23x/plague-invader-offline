@@ -36,6 +36,19 @@ local function run(...)
     local ok = os.execute(table.concat({ ... }, " "))
     assert(ok == 0 or ok == true, "failed: " .. table.concat({ ... }, " "))
 end
+-- the same order in every run, so the same input always gives the same files
+local function ordered(t)
+    local keys, i = {}, 0
+    for k in pairs(t) do keys[#keys + 1] = k end
+    table.sort(keys, function(a, b)
+        if type(a) == type(b) and type(a) ~= "boolean" then return a < b end
+        return type(a) < type(b)
+    end)
+    return function()
+        i = i + 1
+        return keys[i], t[keys[i]]
+    end
+end
 local function quote(s) return "'" .. s:gsub("'", "'\\''") .. "'" end
 local function read(path)
     local f = io.open(path, "rb")
@@ -116,7 +129,7 @@ local function value(v)
     if type(v) == "string" then return (string.format("%q", v):gsub("\\\n", "\\n"):gsub("\r", "\\r")) end
     if type(v) == "table" then
         local out = {}
-        for k, x in pairs(v) do out[#out + 1] = "[" .. value(k) .. "]=" .. value(x) end
+        for k, x in ordered(v) do out[#out + 1] = "[" .. value(k) .. "]=" .. value(x) end
         return "{" .. table.concat(out, ",") .. "}"
     end
     if type(v) == "number" then return v == math.floor(v) and string.format("%.0f", v) or string.format("%.14g", v) end
@@ -181,7 +194,7 @@ local function merge(name, plagueWins)
             idle.rows[#idle.rows + 1] = target
             back = back + 1
         elseif plagueWins and not (name == "basesystem" and tostring(row.condition) == CLOSED) then
-            for column in pairs(plague.columns) do
+            for column in ordered(plague.columns) do
                 if idle.columns[column] then target[column] = row[column] end
             end
             changed = changed + 1
@@ -190,7 +203,7 @@ local function merge(name, plagueWins)
     -- a column only Plague has goes to the end
     local last = 0
     for _, position in pairs(idle.columns) do last = math.max(last, position) end
-    for column in pairs(plague.columns) do
+    for column in ordered(plague.columns) do
         if not idle.columns[column] then
             last = last + 1
             idle.columns[column], idle.kinds[column] = last, plague.kinds[column]

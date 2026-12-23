@@ -70,6 +70,14 @@ export PI_WORK="$PWD/work"
 python3 -I tools/extract.py "$INPUTS/plague-invader-survival-wars-1-0-38.7z" "$INPUTS/plague-invader-config.7z" "$PI_WORK"
 ```
 
+The mod runs on the client of Idle Survivors with the campaign of Plague Invader. Make that client from `install_time_pack.apk` of Idle Survivors 1.0.22 (inside its XAPK) and use it as `PI_WORK` for every test:
+
+```bash
+python3 -I tools/asset_pack.py extract "$INPUTS/install_time_pack.apk" "$PWD/work-idle"
+luajit tools/merge_client.lua "$PI_WORK" "$PWD/work-idle" "$PWD/work-client"
+export PI_WORK="$PWD/work-client"
+```
+
 Check extraction counts and errors before preparing the local test copy. For a battle regression, the existing setup uses the following commands.
 
 ```bash
@@ -87,7 +95,9 @@ At the reviewed SHA, the runner schedules 58 executions across 42 scripts. Run h
 
 ## Android and save data
 
-Only build for a phone at the owner's request from an identified main commit. Record the SHA, input versions and artifact hashes. The existing `tools/build_apk.sh` expects a validated APK pair in `WORK_DIR/apk/`, smali libraries in `jars/`, Android and dalvik-dx dependencies in `build/m2/` and a compatible toolchain. Its outputs are unsigned.
+Only build for a phone at the owner's request from an identified main commit. Record the SHA, input versions and artifact hashes. `tools/build_apk.sh WORK_DIR IDLE_PACK.apk OUT_DIR` expects the extracted Plague Invader files and a validated APK pair in `WORK_DIR/apk/`, smali libraries in `jars/`, Android and dalvik-dx dependencies in `build/m2/` and a compatible toolchain. Its outputs are unsigned.
+
+The phone gets three files: the two APKs from `OUT_DIR` and the asset pack of Idle Survivors, which takes the place of Plague Invader's own `install_time_pack.apk`. Replace `AndroidManifest.xml` in a copy of that pack with `OUT_DIR/pack/AndroidManifest.xml`, then sign all three with one key and install them together. The app and the pack only work as a pair: a build made before this change needs Plague Invader's pack, and its scripts folder must first be free of the client files this build puts there. An installer from this change on removes them itself.
 
 Uninstalling can erase `offline_save.lua`. Verify an independent backup before a device test. A single .bak file may be insufficient. Follow the [phone checklist](WORKPLAN.md#phone-checklist). Use the LOG button or `Download/PlagueOffline/` for diagnostics and redact sensitive details.
 

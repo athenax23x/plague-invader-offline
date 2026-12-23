@@ -18,6 +18,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.util.HashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /** Puts the offline scripts where the game looks for them, and keeps a readable log in Downloads. */
 public final class ModInstaller {
@@ -58,10 +61,12 @@ public final class ModInstaller {
         BufferedReader index = new BufferedReader(
                 new InputStreamReader(context.getAssets().open(SOURCE + "index.txt"), "UTF-8"));
         int count = 0;
+        Set<String> kept = new HashSet<String>();
         try {
             String name;
             while ((name = index.readLine()) != null) {
                 if (name.length() == 0) continue;
+                kept.add(name.toLowerCase(Locale.ROOT));
                 File out = new File(target, name);
                 File dir = out.getParentFile();
                 if (!dir.isDirectory() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
@@ -81,7 +86,19 @@ public final class ModInstaller {
         } finally {
             index.close();
         }
+        removeOld(target, "", kept);
         return count;
+    }
+
+    /** A script that an earlier build put here and this one does not have would still replace the game's own. */
+    static void removeOld(File dir, String path, Set<String> kept) {
+        File[] files = dir.listFiles();
+        if (files == null) return;
+        for (File file : files) {
+            String name = path + file.getName().toLowerCase(Locale.ROOT);
+            if (file.isDirectory()) removeOld(file, name + "/", kept);
+            else if (name.endsWith(".lua") && !kept.contains(name) && !file.delete()) Log.w(TAG, "kept old " + name);
+        }
     }
 
     private static void copy(InputStream in, OutputStream out) throws IOException {

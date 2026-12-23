@@ -1,5 +1,6 @@
 # game files and anything generated from them never go into git
 work/
+work-*/
 *.apk
 *.7z
 *.xapk
