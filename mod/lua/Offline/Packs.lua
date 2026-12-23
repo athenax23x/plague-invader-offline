@@ -182,6 +182,18 @@ return function(api)
         if pack.reset == "day" and onOffer(packs[ONE_TAP]) then H.ProtoID_DrechargePackage() end
     end
 
+    -- the packs of the factory have their own window; the shop would show them as one more tab, without a picture
+    local function patchPackTabs()
+        local pages = DrechargeModel.GeneratePageData
+        function DrechargeModel.GeneratePageData()
+            local list = {}
+            for _, page in ipairs(pages()) do
+                if page.pageType ~= DrechargeModel.PageType.Drecharge or page.page ~= FACTORY then list[#list + 1] = page end
+            end
+            return list
+        end
+    end
+
     -- the title above the packs has two parts; the game splits it only on its page 20
     local function patchPackPage()
         require "UI/SeriesGift/ComSeriesGiftMain"
@@ -513,7 +525,7 @@ return function(api)
     end
 
     ------------------------------------------------------------ login
-    api.patchWindows({ packPage = patchPackPage, smallPacks = patchSmallWindow, weekCard = patchCardWindow, chapterPacks = patchChapterPage })
+    api.patchWindows({ packTabs = patchPackTabs, packPage = patchPackPage, smallPacks = patchSmallWindow, weekCard = patchCardWindow, chapterPacks = patchChapterPage })
     api.onEnterGame[#api.onEnterGame + 1] = function()
         chapter = api.save().chapter.curChapter
         H.ProtoID_DrechargePackage()

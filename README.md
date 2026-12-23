@@ -76,7 +76,10 @@ The mod runs on the client of Idle Survivors with the campaign of Plague Invader
 python3 -I tools/asset_pack.py extract "$INPUTS/install_time_pack.apk" "$PWD/work-idle"
 luajit tools/merge_client.lua "$PI_WORK" "$PWD/work-idle" "$PWD/work-client"
 export PI_WORK="$PWD/work-client"
+python3 -I tools/ui_table.py "$INPUTS/install_time_pack.apk" "$PI_WORK/ui.lua"
 ```
+
+The last command needs UnityPy and writes the names and layout of the game's own screens for the strict user interface (`test/phone_ui.lua`). The file stays out of Git.
 
 Check extraction counts and errors before preparing the local test copy. For a battle regression, the existing setup uses the following commands.
 
@@ -89,6 +92,12 @@ Choose a targeted test using the code map. Run the wider suite when the [impact 
 
 ```bash
 test/run_all.sh "${PI_WORK:?Set PI_WORK to a dedicated test directory}" "$PWD/test"
+```
+
+Before a phone build, also run the walks that press every button on the strict user interface, for a new, a middle and a finished account. They take some minutes. An unknown message fails the walk; the accepted ones and their reasons are in [test/phone_known.txt](test/phone_known.txt).
+
+```bash
+test/run_all.sh "${PI_WORK:?Set PI_WORK to a dedicated test directory}" "$PWD/test" phone
 ```
 
 At the reviewed SHA, the runner schedules 58 executions across 42 scripts. Run hero_screen.lua and crawl_live.lua separately when applicable. The runner exits 0 only when every case ran and passed. Otherwise it prints one `FAILED <case>: <reason>` line per case and exits 1. Errors listed in [test/known_errors.txt](test/known_errors.txt) are accepted only in the named case and with the exact text, and they still need classification (PI-04C). `test/runner_check.sh` checks the runner itself and needs no game files. Read the crawl report separately.

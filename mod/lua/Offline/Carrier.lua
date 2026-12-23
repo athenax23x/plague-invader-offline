@@ -46,7 +46,9 @@ return function(api)
             carrierId = carrierId, level = c.level, star = c.star, evolveRank = c.evolveRank,
             smallGrade = c.smallGrade, transformRank = c.transformRank, gemLv = c.gemLv, skinId = c.skinId,
             carPoint = c.carPoint, taskGroup = c.taskGroup, masterStarId = 0,
-            atk = 0, def = 0, hp = 0, power = 0 }
+            atk = 0, def = 0, hp = 0, power = 0, partId = 0 }
+        local skinRow = c.skins and c.skins[c.skinId]
+        if skinRow and skinRow.partStatus == 1 then r.partId = skinRow.partId end   -- its picture in a line-up
         if carrierId > 0 then
             local good, values = pcall(function()
                 if formationReady() then

@@ -44,4 +44,82 @@ return function(Server, log)
         if UIWindManage.IsShowWind(name) then UIWindManage.HideWind(name) end
         if after then after() end
     end
+
+    ---------------------------------------------------------------- pop-ups and fights
+    -- a pop-up that fails stays at the head of the queue and holds back all that come after it
+    local show = HandlerMessage.ShowMessage
+    function HandlerMessage:ShowMessage(message, ...)
+        local entry = message or self.MessageMgrData[1]
+        if entry and entry.func and entry.showFunc == 0 and not entry.offlineGuard then
+            local func = entry.func
+            entry.offlineGuard = true
+            entry.func = function(...)
+                local good, why = xpcall(func, debug.traceback, ...)
+                if good then return end
+                log("pop-up " .. tostring(entry.soloKey) .. " failed: " .. tostring(why))
+                fgui.add_timer(0.1, 1, function()
+                    if self.MessageMgrData[1] == entry then self:ShowNextMessage() end
+                end, entry)
+            end
+        end
+        return show(self, message, ...)
+    end
+
+    -- without a publisher the client takes itself for the Korean one too, whose window of chances is not in the package:
+    -- the rules of the recruit pages open in the window all others use
+    local channel = GameAnalysis.CheckChannel
+    function GameAnalysis:CheckChannel(wanted, ...)
+        return wanted ~= CHANNEL_TYPE.KO_KY and channel(self, wanted, ...)
+    end
+
+    ---------------------------------------------------------------- windows, once the game has their scripts
+    api.patchWindows({
+        -- the card of the Game Machine says "Coming soon" and leads nowhere, because the games moved to the street
+        warpath = function()
+            require "UI/MainUI/ComRiskMain"
+            local place, press = ComRiskMain.InitBulding, ComRiskMain.OnBuildingClick
+            function ComRiskMain:InitBulding(...)
+                place(self, ...)
+                local source = ConfigMgr.Get(ConfigData.BaseItemSource):GetById(57)
+                for _, card in ipairs(self.systemOpenItemList) do
+                    if card.iTag == BUILD_TYPE.SmallGame then card.title = source and source.name or "Game Machine" end
+                end
+            end
+            function ComRiskMain:OnBuildingClick(click, ...)
+                local card = click.sender
+                if card.iTag ~= BUILD_TYPE.SmallGame or card.iTagSystem > 0 and not RoleSystemOpenModel.CheckSystemOpen(card.iTagSystem, false, false) then
+                    return press(self, click, ...)
+                end
+                UIWindManage.ShowWind("WndHappyTownMain")
+            end
+        end,
+        -- the English line is wider than its field: the number went to a second line behind the button
+        titanCore = function()
+            local core = require(uiTable.WndCarrierNuclear.script)
+            local start = core.DoInit
+            function core:DoInit(...)
+                local text, more = self.freeTime, 140
+                text.width, text.x = text.width + more, text.x - more / 2
+                return start(self, ...)
+            end
+        end,
+        -- after a lost fight on the map the window forgets its own mark, and the next reward stays on the screen
+        eventReward = function()
+            local reward = require(uiTable.WndEventShowReward.script)
+            local hide = reward.OnHide
+            function reward:OnHide(...)
+                hide(self, ...)
+                self.ComFailView = 0
+            end
+        end,
+        -- the grand prize can be looked at before the last photo; its button then started a fight without enemies
+        photoPrize = function()
+            local photo = require(uiTable.WndHeroPhotoReward.script)
+            local sure = photo.OnSureBtnClick
+            function photo:OnSureBtnClick(...)
+                if self.data.bigReward and (self.data.roleInfo == nil or self.data.roleInfo.state == 0) then return self:OnCloseClick() end
+                return sure(self, ...)
+            end
+        end,
+    })
 end

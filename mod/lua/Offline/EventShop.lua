@@ -19,6 +19,9 @@ return function(api)
 
     -- { first, last } stands for every number in between
     local TABS = {
+        -- Godzilla, Rampaging Ape and Immortal Flower first; more copies raise their stars
+        { type = 409, name = "Behemoths", goods = {
+            { 500001, 500003 }, { 510001, 510003 }, 54101, 329, 330, 37186, 37187, 520001 } },
         -- daily boxes and what came with top-ups
         { type = 408, name = "Premium Packs", goods = {
             40002, 40003, { 40101, 40104 }, { 40106, 40112 }, { 40114, 40118 },
@@ -49,8 +52,6 @@ return function(api)
             37161, 37171, 735, 736, 737, 37136, 54031, 54032, { 54021, 54023 }, 54035, 54036, 53038, 52166, 52167, 52168,
             { 52169, 52172 }, 40001, 40105, 40113, 53011, 53012, { 53006, 53010 }, 53020, 53021, 53022, 57025, 37107, 37106 } },
         { type = 407, name = "Avatars", goods = looks },
-        { type = 409, name = "Behemoths", goods = {
-            329, 330, { 500001, 500003 }, { 510001, 510003 }, 54101, 37186, 37187, 520001 } },
     }
 
     local shops, order = {}, {}

@@ -96,7 +96,7 @@ return function(api)
         local box = boxes()[key]
         for i = 1, box.drawn do drawn[i] = i end
         return { id = ID + itemId, roleItemId = ID + itemId, roleId = api.ROLE_ID, baseId = cfg("BaseItem", itemId).effectValue1,
-            createTime = box.created, drawParamListStr = table.concat(drawn, ","), meetParamListStr = "",
+            createTime = box.created, drawParamListStr = table.concat(drawn, ","), drawDays = box.drawn, meetParamListStr = "",
             meetDayRecharge = 0, dayRecharge = 0 }
     end
 

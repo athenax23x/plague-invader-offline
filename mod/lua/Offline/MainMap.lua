@@ -73,6 +73,12 @@ return function(Server, log)
 
     local create = page.ctor
     function page:ctor(...)
+        -- on the phone a field that was never set is an error, not nil
+        self.cityEventTurn = 0
+        self.offlineRefresh = function()
+            self:CityEventRefresh()
+            self:RefreshHangTime()
+        end
         create(self, ...)
         self.ComSwitchBtn.visible = false
         -- the bar of the main task belongs to the board's page and cannot be shown on the map's: the map gets its own
@@ -148,7 +154,7 @@ return function(Server, log)
         local name = self.ComCityEvent:GetChild("ComCityEventName")
         name:GetChild("Text_Time").text = TimeModel.GetTimeFormat(wait)
         -- the name and the time take turns
-        self.cityEventTurn = ((self.cityEventTurn or 0) + 1) % 12
+        self.cityEventTurn = (self.cityEventTurn + 1) % 12
         local showTime = wait > 0 and (#list == 0 or self.cityEventTurn >= 6)
         name:GetController("Ctrl_ShowType"):SetSelectedIndex(showTime and 1 or 0)
     end
@@ -161,10 +167,6 @@ return function(Server, log)
     local listen, quiet = page.OnShownRegisterEvent, page.OnHideRegisterEvent
     function page:OnShownRegisterEvent(...)
         listen(self, ...)
-        self.offlineRefresh = function()
-            self:CityEventRefresh()
-            self:RefreshHangTime()
-        end
         for _, name in ipairs({ HandlerBranch.WND_EVENT_BRANCH_REFRESH, HandlerBranch.WND_EVENT_BRANCH_ADD, HandlerBranch.WND_EVENT_BRANCH_FINISH,
             HandlerBranch.WND_EVENT_BRANCHBOX, HandlerRoleSystemOpen.WND_EVENT_NEWROLESYSTEMOPEN }) do
             WindEvent.AddListener(name, self.offlineRefresh)

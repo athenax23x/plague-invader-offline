@@ -319,8 +319,8 @@ return function(api)
         if nextRow then
             ok("ProtoID_UpdateAchievementTaskInfo", { roleAchievementTask = achievementRecord(nextRow) })
         end
-        ok("ProtoID_GetAchievementReward",
-            { removeTaskId = row.id, taskId = nextRow and nextRow.id or 0, rewardList = rewards })
+        -- the window looks up the row that was claimed by taskId and reloads its list from there
+        ok("ProtoID_GetAchievementReward", { removeTaskId = row.id, taskId = row.id, rewardList = rewards })
         H.ProtoID_RoleDailyTaskActivity()
     end
 

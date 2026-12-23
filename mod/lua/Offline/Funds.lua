@@ -44,11 +44,23 @@ return function(api)
             canGetDay = reached(fund) }
     end
 
+    -- everything a fund pays, for the window that offers it: item#count|item#count
+    local function total(days)
+        local sum, order, parts = {}, {}, {}
+        for _, item in ipairs(days) do
+            if not sum[item[1]] then order[#order + 1] = item[1] end
+            sum[item[1]] = (sum[item[1]] or 0) + item[2]
+        end
+        for i, id in ipairs(order) do parts[i] = id .. "#" .. sum[id] end
+        return table.concat(parts, "|")
+    end
+
     local byId, byRow = {}, {}
     for _, fund in ipairs(FUNDS) do
         byId[fund.id] = fund
         api.sell(fund.payId, fund.price)
         fund.gifts = {}
+        fund.total = total(fund.days)
         for day, item in ipairs(fund.days) do
             fund.gifts[day] = api.gift(990000000 + fund.kind * 100 + day, item[1], item[2])
             byRow[fund.id * 100 + day] = fund
@@ -63,7 +75,7 @@ return function(api)
         local days = {}
         for day, item in ipairs(fund.days) do
             days[day] = { id = fund.id * 100 + day, day = day, reward = fund.gifts[day], payId = fund.payId, type = fund.kind,
-                light = LIGHT[item[1]] and 1 or 0 }
+                light = LIGHT[item[1]] and 1 or 0, totalreward = fund.total }
         end
         ok("ProtoID_SignFundInfo", { activityId = fund.id, activityGiftList = api.giftRows(fund.gifts),
             activitySignFundList = days, roleSign = sign(fund) })

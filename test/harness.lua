@@ -169,11 +169,14 @@ loadfile = function(path, ...) return rawLoadfile((path:gsub("#A$", "")), ...) e
 package.preload["Assets/ResSource/Language/en/BaseTips/BaseTips_en"] = function()
     return { GetById = function() return {} end, GetCount = function() return 0 end }
 end
+if PHONE then dofile("phone_ui.lua") end     -- the strict user interface of the phone instead of mocks
 require("tolua")
+if PHONE then typeof = function(kind) return kind or Mock("type") end end
 require("main")
+if PHONE then PhoneTweens() end
 
 -- timers: collected here and fired by frames()
-TIMERS = {}
+TIMERS = TIMERS or {}
 fgui.add_timer = function(interval, rep, func, obj)
     fgui.remove_timer(func, obj)    -- the same callback runs only once at a time, as in FairyGUI
     TIMERS[#TIMERS + 1] = { rep = tonumber(rep) or 0, interval = interval, func = func, obj = obj }
@@ -207,7 +210,7 @@ CSharpMgr.GetUrlManager = function() return url end
 SceneManager.LoadSceneWithCallBack = function(self, scene, cb) SCENE_CALLBACK = cb end
 
 WINDOWS = {}
-UIWindManage.ShowWind = function(name) WINDOWS[#WINDOWS + 1] = name; return mock("wnd." .. name) end
+if not PHONE then UIWindManage.ShowWind = function(name) WINDOWS[#WINDOWS + 1] = name; return mock("wnd." .. name) end end
 
 -- The clock the scripts see: the real one plus the time that passed in frames.
 local realTime, realDate, ahead = os.time, os.date, 0
@@ -232,7 +235,7 @@ function frames(n, seconds)
                     t.waited = 0
                     if t.rep == 1 then fgui.remove_timer(t.func, t.obj) end
                     if t.rep > 1 then t.rep = t.rep - 1 end
-                    local good, err = pcall(t.func, t.obj)
+                    local good, err = xpcall(function() t.func(t.obj) end, debug.traceback)
                     if not good then LOGS[#LOGS + 1] = "E timer: " .. tostring(err) end
                 end
             end

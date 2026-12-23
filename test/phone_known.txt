@@ -1,0 +1,29 @@
+# What phone.lua may still meet: a part of the message for each line, below the reason. Everything else fails the walk.
+# --- the game's own listeners and timers that are still there after their window was thrown away; each runs alone, nothing stops
+(disposed 
+# --- a window the walk opens or presses without the one that belongs underneath or without what fills it
+WndCarrierFormation)
+WndMonsterFormation)
+(LuaWindow WndHeroBook)
+(LuaWindow WndGiantMain)
+(LuaWindow WndDigitalMain)
+(LuaWindow WndResonanceSort)
+integraldrawcard.lua.txt:221:
+(LuaWindow WndThousandsDraw)
+未找到无限抽宝箱道具
+# --- a toy window opened again with the toy the walk has just taken off or broken
+field or property _ToyEntity does not exist
+# --- a fight that never ran: the walk presses skip at once
+comfetter.lua.txt:115:
+(LuaWindow WndBattleFighting)
+battlerecorddata.lua.txt:74:
+giantbossai.lua.txt:239:
+quaternion.lua.txt:361:
+# --- notes of the game: a page asks for its shop first; the numbers of the vehicle after a bonus was bought
+没找到商店刷新配置
+载具数据校验异常
+# --- empty tabs of the vehicle's evolution; a shortcut that comes before its page is loaded
+Invalid child index: 0>0
+wndmainui.lua.txt:161: field or property OnMenuClick does not exist
+# --- how long a window took, written by the game
+offTime = 

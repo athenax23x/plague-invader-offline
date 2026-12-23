@@ -120,6 +120,17 @@ HandlerLogin.RequestGetServerList = function()
     data:SetMyServerInfo()
     WindEvent.Broadcast(HandlerLogin.WND_EVENT_GET_SERVER_LIST)
 end
+-- Leaving the game for the login page clears every page and all data, and without an account SDK it calls itself without end.
+-- There is one account and nowhere to go: say so, and let the language take effect at the next start.
+HandlerLogin.LogoutGame = function(isLogoutSdk, isNotChangeToMain, callBack)
+    if callBack then callBack() end
+    OfflineLog("logout skipped, sdk " .. tostring(isLogoutSdk))
+    if isLogoutSdk then
+        GlobalFunc.ShowTipWin("Versi offline cuma punya satu akun, tidak perlu ganti akun")
+    else
+        GlobalFunc.ShowTipWin("Tutup game lalu buka lagi supaya perubahannya berlaku")
+    end
+end
 HandlerLogin.RequestLoginInfo = function() HandlerLogin.RequestGetServerList() end
 
 HandlerLogin.RequestLoginAccount = function()

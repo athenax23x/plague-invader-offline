@@ -1,14 +1,16 @@
 #!/bin/bash
 # runs every simulator test, four at a time, each in its own copy of the folder
-# usage: run_all.sh <work directory> <test directory>; exits 0 only when every case ran and passed
-export PI_WORK=$1 src=$2
-[ -d "$PI_WORK" ] && [ -d "$src" ] || { echo "usage: $0 <work directory> <test directory>"; exit 2; }
+# usage: run_all.sh <work directory> <test directory> [phone]; exits 0 only when every case ran and passed
+# phone: only the walks that press every button on the strict user interface (some minutes; needs ui.lua, see phone_ui.lua)
+export PI_WORK=$1 src=$2; group=$3
+[ -d "$PI_WORK" ] && [ -d "$src" ] || { echo "usage: $0 <work directory> <test directory> [phone]"; exit 2; }
 # log lines that mean trouble; the ones in known_errors.txt are accepted, only in the case they belong to
 export TROUBLE='ERROR in|lua error|no diagnostics|^[0-9:]+ .* failed(:|$)|^[0-9:]+ (hero build error|cannot build hero|(account stats|hero stats|power|after [^:]+): )'
 run(){ n=$1; t=$2; shift 2; d=$PI_WORK/par/$n; rm -rf "$d"; mkdir -p "$d"; cp -r "$src" "$d/test"; ln -sfn "$src/../mod" "$d/mod"; cd "$d/test" || return; rm -rf data; timeout "${JOB_TIMEOUT:-110}" luajit $t.lua "$@" > out.txt 2>&1; rc=$?; L=data/offline_log.txt
 [ -f $L ] || L=/dev/null
 ready=$(grep -c 'offline mod ready' $L); fail=$(grep -cE 'FAIL|not found' out.txt)
 new=$(grep -E "$TROUBLE" $L | sed -E 's/^[0-9:]+ //' | grep -vxFf <(sed -n "s/^$n|//p" "$src/known_errors.txt" 2>/dev/null) | sort -u)
+case $t in phone|phone_pages|phone_results) new= ;; esac   # these judge the log themselves
 why=; [ $rc = 0 ] || why="$why rc=$rc,"; [ "$ready" -gt 0 ] || why="$why mod not ready or no log,"; [ "$fail" = 0 ] || why="$why $fail failed checks,"
 [ -z "$new" ] || why="$why new errors: $(head -3 <<< "$new" | cut -c1-220 | tr '\n' ';')"
 { echo "$n rc=$rc ready=$ready nodiag=$(grep -c 'no diagnostics' $L) fail=$fail err=$(grep -cE "$TROUBLE" $L) verdict=${why:+bad}${why:-ok}"; grep -E 'FAIL|not found' out.txt | head -5 | cut -c1-220; grep -E -A5 "$TROUBLE" $L | head -12 | cut -c1-220; } > ../sum.txt; }
@@ -40,7 +42,11 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "open_all_new open_all new"; echo "open_all_old open_all old"
   for m in campaign tower hero_campaign story arena expedition march; do echo "first_stage_$m fights $m 1 1 20 new"; done
 })
-jobs="$jobs"$'\nphone_log phone_log'
+jobs="$jobs"$'\nphone_log phone_log\nphone_pages phone_pages\nphone_results phone_results'
+if [ "$group" = phone ]; then
+  export JOB_TIMEOUT=${JOB_TIMEOUT:-600}
+  jobs=$(for k in "new menu" "mid menu" "max menu" "mid heroes" "max heroes" "new jumps" "mid jumps" "max jumps"; do echo "phone_${k/ /_} phone $k"; done)
+fi
 names=$(cut -d' ' -f1 <<< "$jobs"); twice=$(sort <<< "$names" | uniq -d)
 [ -z "$twice" ] || { for n in $twice; do echo "FAILED $n: listed twice"; done; exit 1; }
 xargs -P4 -I{} bash -c 'run {}' <<< "$jobs"

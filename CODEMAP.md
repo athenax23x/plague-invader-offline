@@ -26,6 +26,8 @@
 
 **PI-04C · Inconsistent UI error reports.** Read one trace from the affected case's `errors.txt`. Compare `test/crawl.lua:402–420` with `test/run_all.sh:4–5`. `test/crawl_all.lua` uses generated states. `test/crawl_live.lua` follows reachable UI paths. `test/hero_screen.lua` supplies hero selections. The latter two are separate from the standard runner. Check the mock and screen parameters before opening production code.
 
+**Black page or missing button on the phone.** The mocks of `crawl.lua` answer everything, so a field that does not exist on a C# object passes there and stops the page on the phone. `test/phone_ui.lua` is strict about it. Use `luajit phone.lua mid WindowName` for one window, `phone_pages.lua` for the main pages and the bugs of Build 8, `phone_results.lua` for upgrades and their result windows. Client scripts that load after the mod are patched through `api.patchWindows` (`Perks.lua`, `ClientFixes.lua`).
+
 ## Symptom index
 
 The path prefix is `mod/lua/Offline/`. The last column names related tests under `test/`. A related test is a starting point, not evidence of complete coverage. Use the symbol column for a targeted search in the current branch.
