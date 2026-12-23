@@ -112,7 +112,7 @@ Event.AddListener("ProtoID_GoToBattle", function(_, result) fighters = result.ba
 local function strength(side)
     local hp, atk, n = 0, 0, 0
     for _, u in ipairs(fighters or {}) do
-        if u.side == side and u.isFighting ~= false then
+        if u.side == side and u.isFighting ~= false and u.objType ~= 6 then      -- 6: the Titan Behemoth, a bonus for the player
             hp, atk, n = hp + (u.attrInfo.hp or 0), atk + (u.attrInfo.atk or 0), n + 1
         end
     end

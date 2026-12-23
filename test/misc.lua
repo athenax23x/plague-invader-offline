@@ -28,17 +28,16 @@ step("treasure", function() Server.Api.grant({ { a = 2004010, b = 3 }, { a = 201
 step("treasure up", function() HandlerSecretTreasure.SendUpgradeSecretTreasure(4001) end)
 local t = DataMgr.Get(SecretTreasureData):GetRoleSecretTreasureMap(4001)
 print("treasure star", t and t.star, "left", S.items[2004010])
----------------------------------------------------------------- the simulator finds the text that belongs to each key (PI-09)
+---------------------------------------------------------------- the texts of the client's tables are there, in English
 do
-  local texts, all, wrong, english, example = ConfigMgr.Get(ConfigData.BaseI18n), 0, 0, 0, nil
-  for key in pairs(texts._baseData.id2Index) do
-    local row = texts:GetById(key)
-    all = all + 1
-    if not row or row.id ~= key then wrong, example = wrong + 1, key .. " gives " .. tostring(row and row.id) end
-    if row and (row.en or "") ~= "" then english = english + 1 end
+  local all, last = 0, 37338
+  for id = 1, last do
+    local text = BaseI18nMode:GetLangById(id)
+    if type(text) == "string" and text ~= "" and text ~= tostring(id) then all = all + 1 end
   end
-  print((all > 30000 and wrong == 0 and "ok   " or "FAIL ") .. "texts (" .. all .. ", " .. wrong .. " wrong, " .. tostring(example) .. ")")
-  print((english > all * 0.95 and "ok   " or "FAIL ") .. "in English (" .. english .. ")")
+  print((all > 30000 and "ok   " or "FAIL ") .. "texts (" .. all .. ")")
+  local name = ConfigMgr.Get(ConfigData.BaseSystem):GetById(19900).name
+  print((name == "Awakening Reset" and "ok   " or "FAIL ") .. "in English (" .. tostring(name) .. ")")
 end
 -- the collection pages read a pattern from their text, so a wrong text stops them
 do

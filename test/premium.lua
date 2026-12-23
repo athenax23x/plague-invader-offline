@@ -240,7 +240,7 @@ local function units(kind)
     MinaClientLua.OnNetPacket = function(_, id, _, result)
         if id == netEventIDs.ProtoID_GoToBattle then
             for _, u in ipairs(result.battleHeros) do
-                if u.side == 1 and u.attrInfo and u.attrInfo.maxHp then found[#found + 1] = { u.attrInfo.atk, u.attrInfo.def, u.attrInfo.maxHp, u.attrInfo.hp,
+                if u.side == 1 and u.objType ~= UNIT.Behemoth and u.attrInfo and u.attrInfo.maxHp then found[#found + 1] = { u.attrInfo.atk, u.attrInfo.def, u.attrInfo.maxHp, u.attrInfo.hp,
                     vehicle = u.objType == UNIT.Carrier } end
             end
         end

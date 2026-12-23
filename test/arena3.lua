@@ -107,6 +107,8 @@ if real then
         local before = S.arena3.sky.fights
         local met, rounds = whole("3v3 " .. n, SKY, "WndArena33Finish", function()
             UIWindManage.ShowWind("WndArena33Loading")
+            frames(2)
+            shown.WndArena33Loading.NeedTime = 0        -- it searches for up to two seconds of the real clock
             HandlerArena33.SendMatchSkyArena()
         end, n == 2 and 2)
         if met then

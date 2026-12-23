@@ -138,6 +138,8 @@ return function(api)
             roleBlock = roleRecord(g),
             rewardList = rewards,
             firstReward = firstReward,
+            eventId = id,
+            battleResult = isPass == 1 and 2 or 1,
         })
     end
 end

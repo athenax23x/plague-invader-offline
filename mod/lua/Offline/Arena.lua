@@ -290,7 +290,7 @@ return function(api)
             local info = api.roleRecord()
             for key, value in pairs(robotRecord(-id, rank)) do info[key] = value end
             info.heroPower, info.maxPower = info.power, info.power
-            ok("ProtoID_GetRoleFormation", { formation = formation, heroList = list, carrierList = {}, roleInfo = info, power = formation.power })
+            ok("ProtoID_GetRoleFormation", { formation = formation, heroList = list, titan = {}, carrierList = {}, roleInfo = info, power = formation.power })
             return
         end
         local f = S.formations[wanted]
@@ -306,7 +306,7 @@ return function(api)
         end
         local formation = api.formationRecord(f)
         formation.type, formation.roleId = wanted, api.ROLE_ID
-        ok("ProtoID_GetRoleFormation", { formation = formation, heroList = heroes, carrierList = { api.carrierRecord and api.carrierRecord() or nil },
+        ok("ProtoID_GetRoleFormation", { formation = formation, heroList = heroes, titan = {}, carrierList = { api.carrierRecord and api.carrierRecord() or nil },
             roleInfo = api.roleRecord(), power = power })
     end
 

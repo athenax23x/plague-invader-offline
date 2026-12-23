@@ -59,7 +59,7 @@ return function(api)
             local t = ConfigMgr.Get(ConfigData.BaseHero)
             for i = 1, t:GetCount() do
                 local r = t:GetByIndex(i)
-                if r and r.officialHero == 1 and r.quality >= 8 and tostring(r.name) ~= "" and api.realHero(r.id) == r.id then
+                if r and r.officialHero == 1 and r.quality >= 8 and tostring(r.name) ~= "" then
                     pool[r.camp] = pool[r.camp] or { front = {}, back = {} }
                     table.insert(pool[r.camp][(tonumber(r.firstPosition) or 3) < 3 and "front" or "back"], r)
                 end

@@ -1,5 +1,5 @@
--- First Recharge (system 56), now unlocked with diamonds: two offers that pay on three days and, behind each of them,
--- a great gift that pays at once. S.firstOffers = { o1001 = { time = second of the purchase, got = { d1 = 1, ... } }, ... }
+-- First Recharge (system 56), now unlocked with diamonds: offers that pay on three days and, behind two of them, a
+-- great gift that pays at once. S.firstOffers = { o1001 = { time = second of the purchase, got = { d1 = 1, ... } }, ... }
 return function(api)
     local H, ok, cfg = api.H, api.ok, api.cfg
     local NEVER = -1
@@ -7,9 +7,12 @@ return function(api)
     -- payId: what the great gift windows ask the shop server for; after: the offer that has to be bought first
     local OFFERS = {
         { id = 1001, price = 600, payId = 9000011, days = 3 },
-        { id = 1011, price = 1500, payId = 57, after = 1001 },
+        { id = 10011, price = 900, payId = 9000013, days = 3 },
+        { id = 10012, price = 1800, payId = 9000014, days = 3 },
+        { id = 10013, price = 3600, payId = 9000015, days = 3 },
+        { id = 1011, price = 1500, payId = tonumber(cfg("BaseFirstRecharge", 1011).payId), after = 1001 },
         { id = 2001, price = 1200, payId = 9000012, days = 3, after = 1011 },
-        { id = 2011, price = 3000, payId = 137, after = 2001 },
+        { id = 2011, price = 3000, payId = tonumber(cfg("BaseFirstRecharge", 2011).payId), after = 2001 },
     }
     local byId = {}
     for _, offer in ipairs(OFFERS) do
@@ -26,7 +29,7 @@ return function(api)
         local mine = bought(offer.id)
         local flags = {}
         for day = 1, offer.days or 1 do flags[day] = mine and mine.got["d" .. day] or 0 end
-        return { id = offer.id, rewardListStr = table.concat(flags, "#"), completeTime = mine and mine.time or 0,
+        return { id = offer.id, type = cfg("BaseFirstRecharge", offer.id).type, rewardListStr = table.concat(flags, "#"), completeTime = mine and mine.time or 0,
             endTime = available(offer) and NEVER or 1, createTime = 0, progress = mine and 1 or 0, targetValue = 1 }
     end
 
@@ -79,7 +82,7 @@ return function(api)
     ------------------------------------------------------------ the window led to the top-up shop
     local function patchWindow()
         local window = require(uiTable.WndFirstCharge.script)
-        local info, list, click = window.InitBaseInfo, window.UpdateListReward, window.OnGoClick
+        local info, list, click, tab = window.InitBaseInfo, window.UpdateListReward, window.OnGoClick, window.CellOfTabItem
         local function price(self) return byId[self.baseFirstRecharge.id].price .. " Diamonds" end
         local function unpaid(self)
             return DataMgr.Get(FirstRechargeData):GetDrawReward(self.baseFirstRecharge.id, self.curDay)
@@ -92,6 +95,11 @@ return function(api)
         function window:UpdateListReward(...)
             list(self, ...)
             if unpaid(self) then self.btnGo.title = price(self) end
+        end
+        function window:CellOfTabItem(index, item, ...)
+            tab(self, index, item, ...)
+            local text = byId[self.baseFirstRechargeGroups[index].id].price .. "\nDiamonds"
+            item:GetChild("txtTitle").text, item:GetChild("txtTitle1").text = text, text
         end
         function window:OnGoClick(...)
             if not unpaid(self) then return click(self, ...) end

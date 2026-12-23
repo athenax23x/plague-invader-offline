@@ -133,11 +133,11 @@ local function greatGift(id)
     expect("great gift " .. id .. " pays at once", good and arrived(before, result.rewardList), result.rewardList and #result.rewardList)
     expect("and its price gives V EXP", S.vipPoint > points, S.vipPoint - points)
     close("WndGreatGift")
-    refused("great gift " .. id .. " twice", function() order(id == 1011 and 57 or 137, "BaseFirstRecharge#" .. id) return false end)
+    refused("great gift " .. id .. " twice", function() order(tonumber(ConfigMgr.Get(ConfigData.BaseFirstRecharge):GetById(id).payId), "BaseFirstRecharge#" .. id) return false end)
 end
 refused("the second offer before the first", function() order(9000012, "BaseFirstRecharge#2001") return false end)
-refused("the great gift before its offer", function() order(57, "BaseFirstRecharge#1011") return false end)
-refused("an offer for the price of another", function() order(57, "BaseFirstRecharge#1001") return false end)
+refused("the great gift before its offer", function() order(55, "BaseFirstRecharge#1011") return false end)
+refused("an offer for the price of another", function() order(55, "BaseFirstRecharge#1001") return false end)
 firstOffer(1001) greatGift(1011) firstOffer(2001) greatGift(2011)
 for _, wrong in ipairs(BROKEN) do
     refused("day " .. tostring(wrong), function() return (ask("ProtoID_ReceiveSecondRechargeGift", "drawDay", wrong, "id", 1001)) end)
@@ -267,9 +267,9 @@ days(8)
 expect("next week a weekly pack is back", (ask("ProtoID_GetDrechargePackageGift", "id", 211)), "")
 refused("but not a monthly one", function() return (ask("ProtoID_GetDrechargePackageGift", "id", 221)) end)
 days(-8)
-for _, page in ipairs({ 30, 50 }) do
+for _, page in ipairs({ 30, 50, 60 }) do
     local w = open("WndDirectPurchaseLocal", { page = page })
-    expect("three packs on page " .. page, #w.drechargeDataList == 3, #w.drechargeDataList)
+    expect("the packs on page " .. page, #w.drechargeDataList == (page == 60 and 4 or 3), #w.drechargeDataList)
     for _, one in ipairs({ unpack(w.drechargeDataList) }) do
         local item = ComDirectPurchaseItem:New()
         item:InitInfo(one.roleData, nil, one, true)
@@ -418,10 +418,10 @@ for i, info in ipairs({ unpack(list.warorderInfos) }) do
     shown.WndWarOderExp:OnBtnBuy() frames(4)
     expect(info.name .. ": a level is bought", w.warOderInfo.roleActivity.lv == level + 1 and not UIWindManage.IsShowWind("WndWarOderExp"), w.warOderInfo.roleActivity.lv)
     -- the lanes: the button of the first one, the window with all prizes for the second
-    w:OnGoToBuyOder() frames(4)
+    w:OnBuyClick() frames(4)
     expect(info.name .. ": the first lane is bought", w:ChkStageIsBuy(1) == true, "")
     if w.buyType == 1 then
-        w:OnGoToBuyOder(w.Stage2List[1], true) frames(3)
+        w:OnGoToBuyOder(w.Stage2List[1], true, nil, nil, 2) frames(3)
         local prizes = shown.WndWarOderBuy
         expect(info.name .. ": all prizes are shown", #prizes.allRewardList > 3 and prizes.btnBuy.title == "3000 Diamonds", prizes.btnBuy.title)
         prizes:OnBtnBuy() frames(4)

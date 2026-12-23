@@ -15,7 +15,7 @@ return function(api)
     ------------------------------------------------------------ daily, weekly and monthly packs
     -- S.packs = { p201 = { n = times bought, since = first day of that period }, ... }
     local RESET = { day = 1, week = 2, month = 3 }
-    local DAILY, POWER, WISH, TITAN = 20, 21, 30, 50        -- 30 and 50 are the game's own numbers for these two windows
+    local DAILY, POWER, WISH, TITAN, FACTORY = 20, 21, 30, 50, 60   -- from 30 on the game's own numbers for these windows
     local ONE_TAP = 200
     -- sort: the number that shortcuts of the game look for
     -- every tab: page, its name and icon, then its labels with { id, price, times, quality, name, item, count, ... }
@@ -63,6 +63,12 @@ return function(api)
                 { 501, 0, 1, 4, "Free Core Gift", DIAMOND, 300, CORE, 1 },
                 { 502, 1000, 3, 8, "Core Module Pack", DIAMOND, 500, CORE, 5 },
                 { 503, 2500, 2, 10, "Golden Core Pack", DIAMOND, 1000, GOLD_CORE, 5 } } } } },
+        { page = FACTORY, name = "Behemoth Packs", icon = "", labs = {
+            { name = "Behemoth Packs", reset = "week", pic = "", background = WIDE_1, packs = {
+                { 601, 0, 1, 4, "Free Behemoth Gift", DIAMOND, 300, 329, 2 },
+                { 602, 1000, 3, 8, "Factory Pack", DIAMOND, 500, 329, 25 },
+                { 603, 2500, 2, 10, "Premium Factory Pack", DIAMOND, 1000, 330, 25 },
+                { 604, 4000, 1, 12, "Behemoth Pack", DIAMOND, 1000, 54101, 5 } } } } },
     }
 
     local packs, order, daily = {}, {}, {}
@@ -204,6 +210,11 @@ return function(api)
             local fresh = self.drechargeData:GetDrechargeInfo(self.page)
             if #fresh > 0 then self.drechargePackageInfo = fresh end
             return receive(self, ...)
+        end
+        -- the list is gone for a moment while the new one is on its way: the window stays as it is until then
+        local refresh = window.RefreshInfo
+        function window:RefreshInfo(...)
+            if #self.drechargeData:GetDrechargeInfo(self.page) > 0 then return refresh(self, ...) end
         end
     end
 
@@ -364,7 +375,7 @@ return function(api)
         local own = chapterPacks()
         return { id = step.id, baseId = step.id, activityId = CHAPTERS, isFinish = reached(step) and 1 or 0,
             freeReward = own.free[step.key] and 1 or 0, buyPackageTimes = own.paid[step.key] or 0,
-            progress = api.save().chapter.curChapter }
+            progress = api.save().chapter.curChapter, type2Progress = "0", type2IsFinish = "0" }
     end
     local function stepRecords()
         local list = {}
@@ -384,12 +395,14 @@ return function(api)
         if tonumber(p.activityId) ~= CHAPTERS then return api.refuse("ProtoID_GetConditionPackageInfo", "paket tidak ada") end
         local list, gifts = {}, {}
         for i, step in ipairs(STEPS) do
-            list[i] = { id = step.id, activityId = CHAPTERS, type = 2, param1 = step.chapter, paramStr = "0#0", freeGift = step.free,
+            list[i] = { id = step.id, activityId = CHAPTERS, type = 1, param1 = step.chapter, paramStr = "0#0", pic = "",
+                freeReplaceItem = "", payReplaceItem = "", freeGift = step.free,
                 payGift = step.paid, buyLimit = CHAPTER_LIMIT, payType = PAY_DIAMOND, payId = step.price }
             gifts[#gifts + 1], gifts[#gifts + 2] = step.free, step.paid
         end
         ok("ProtoID_GetConditionPackageInfo", { activityId = CHAPTERS, activityConditionPackageList = list,
-            roleConditionPackageList = stepRecords(), rewardList = api.giftRows(gifts) })
+            roleConditionPackageList = stepRecords(), roleActivityConditionPackageMain = { activityId = CHAPTERS, baseHeroId = 0 },
+            rewardList = api.giftRows(gifts) })
     end
 
     -- one tap collects the free gifts of every chapter reached
@@ -420,7 +433,7 @@ return function(api)
         local rewards = api.giftRewards(step.paid)
         api.grant(rewards)
         api.markDirty()
-        ok(name, {})
+        ok(name, { roleConditionPackageList = { stepRecord(step) } })
         ok("ProtoID_PushBuyConditionPackage", { roleConditionPackage = stepRecord(step), giftRewards = rewards })
     end
 
@@ -438,6 +451,14 @@ return function(api)
             pack.payId = price
             if not good then error(why, 0) end
             item:GetChild("buyBtn"):GetChild("title").text = price .. " Diamonds"
+        end
+        -- these packs belong to no hero, so there is no fight to try and no hero page to open
+        local update = ComConditionGiftPack.UpdateConditionGiftPack
+        function ComConditionGiftPack:UpdateConditionGiftPack(...)
+            update(self, ...)
+            if self.activityInfo and self.activityInfo.id == CHAPTERS then
+                self.playBtn.visible, self.detailBtn.visible, self.Ctrl_GotoBtn.selectedIndex = false, false, 0
+            end
         end
         function ComConditionGiftPack:UpdateTimeTextList(...)       -- these packs do not run out
             if self.activityInfo and self.activityInfo.id == CHAPTERS then self.leftTime.text = "" return end

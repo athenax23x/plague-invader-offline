@@ -1,25 +1,43 @@
--- Polar march: four stages a day, three computer players each, one own team per fight.
+-- Polar march: four stages a day, three computer players each, one own team per fight. The player picks one of four
+-- difficulties for the day; the game's table says how strong the opponents of each stage are, from a tenth of the
+-- player's own power up to slightly more than all of it.
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local TEAMS = { 140, 141, 142 }
     local limits = function() return cfg("BaseGameConfig", 12) end     -- resets and new opponents a day
 
-    local function count() return ConfigMgr.Get(ConfigData.BaseCampaignNode):GetCount() end
+    local LEVELS, NODES = 4, 4
 
-    -- zone numbers offered for one place of a stage
-    local function choices(node, slot)
-        local groups = string.split(cfg("BaseCampaignNode", node).robotFormation, "|")
-        return api.split(groups[slot])
+    -- the game's row for a stage of a difficulty
+    local function rowOf(m, node) return cfg("BaseCampaignNode", math.max(m.difficulty, 1) * 100 + node) end
+
+    -- an opponent's part of the player's strength, always the same for the same bot
+    local function shareOf(m, node, npc)
+        local row = rowOf(m, node)
+        local from, to = tonumber(row.fightPowerMin), tonumber(row.fightPowerMax)
+        return (from + (to - from) * (npc % 11) / 10) / 10000
     end
 
-    local function newRun(m)
-        m.node, m.stars, m.boxes, m.total, m.stages = 0, 0, {}, {}, {}
-        for node = 1, count() do
-            local stage = { targets = {}, done = { 0, 0, 0 }, items = { "", "", "" }, teams = {} }
-            for slot = 1, 3 do
-                local list = choices(node, slot)
-                stage.targets[slot] = list[math.random(#list)]
+    -- three different bots, their heroes as many levels below the player's as their strength asks for
+    local function pick(m, node, others)
+        local npc, taken
+        repeat
+            npc, taken = math.random(api.ROBOTS), false
+            for _, id in pairs(others) do
+                local _, other = api.botOf(id)
+                taken = taken or other == npc
             end
+        until not taken
+        local gap = math.floor((1 - shareOf(m, node, npc)) / 0.05 + 0.5)
+        return api.botRole(math.max(math.min(gap, api.BOT_GAPS), 0), npc)
+    end
+
+    local function newRun(m, difficulty)
+        m.difficulty = difficulty
+        m.node, m.stars, m.boxes, m.total, m.stages = 0, 0, {}, {}, {}
+        for node = 1, NODES do
+            local stage = { targets = {}, done = { 0, 0, 0 }, items = { "", "", "" }, teams = {} }
+            for slot = 1, 3 do stage.targets[slot] = pick(m, node, stage.targets) end
             m.stages[node] = stage
         end
     end
@@ -30,7 +48,10 @@ return function(api)
         local m = S.march
         if api.newDay(m.day, today) then
             m.day, m.resets, m.refreshes = today, 0, 0
-            newRun(m)
+            newRun(m, 0)
+            api.markDirty()
+        elseif not m.difficulty then
+            newRun(m, 0)          -- a march from before there were difficulties
             api.markDirty()
         end
         return m
@@ -41,35 +62,60 @@ return function(api)
         for key, n in pairs(m.total) do total[#total + 1] = key:sub(2) .. ":" .. n end
         return { roleId = api.ROLE_ID, nodeId = m.node, starNum = m.stars, resetTimes = m.resets,
             refreshTimes = m.refreshes, clearanceTime = 0, drawBoxRewardList = api.copy(m.boxes),
-            drawRewardMapStr = table.concat(total, ";"), chooseBuffList = {} }
+            drawRewardMapStr = table.concat(total, ";"), chooseBuffList = {},
+            -- from the second day on the game asks for the difficulty; on the first it takes the easiest by itself
+            difficulty = m.difficulty, playDay = 2, lastPlayDayUtc = 0, fightTime = 0 }
     end
 
     local function stageRecord(node)
-        local stage = data().stages[node]
+        local m = data()
+        local stage, own = m.stages[node], api.save().heroPower or 0
         -- challengeTime 1: the button for new opponents is shown
-        local r = { baseId = node, roleId = api.ROLE_ID, star = 0, challengeTime = 1,
+        local r = { baseId = rowOf(m, node).id, roleId = api.ROLE_ID, star = 0, challengeTime = 1,
             useForamtionType = table.concat(stage.teams, "#") }
         for slot = 1, 3 do
-            local zone = stage.targets[slot]
+            local id = stage.targets[slot]
+            local _, npc = api.botOf(id)
             local t = "target" .. slot
             r.star = r.star + stage.done[slot]
             r["status" .. slot], r["item" .. slot] = stage.done[slot], stage.items[slot]
-            r[t .. "Id"], r[t .. "Name"], r[t .. "Guild"], r[t .. "SerId"] = -zone, api.robotName(zone), "", 0
-            r[t .. "Power"] = cfg("BaseInstanceZone", zone).combat
-            r["skinId" .. slot], r["partId" .. slot] = 0, 0
+            r[t .. "Id"], r[t .. "Name"], r[t .. "Guild"], r[t .. "SerId"] = id, api.robotName(npc), "", 0
+            r[t .. "Power"] = math.floor(own * shareOf(m, node, npc))
+            r[t .. "SkinId"], r["skinId" .. slot], r["partId" .. slot] = 1001 + npc % 5, 0, 0
+            r["formationType" .. slot] = TEAMS[slot]
         end
         return r
     end
+
+    -- the card of an opponent, by the stage it stands on
+    table.insert(api.cardModes, { teams = TEAMS, power = function(roleId)
+        local m = data()
+        local node = math.min(m.node + 1, NODES)
+        local _, npc = api.botOf(roleId)
+        return (api.save().heroPower or 0) * shareOf(m, node, npc)
+    end })
 
     function H.ProtoID_ChampionRoleInfo()
         -- the gifts and the shop behind the last stage are read without being asked for
         H.ProtoID_PushShopInfo({ shopType = SHOP_TYPE.ChampionGift })
         H.ProtoID_PushShopInfo({ shopType = SHOP_TYPE.MysteryShop })
         local list = {}
-        for node = 1, count() do list[node] = stageRecord(node) end
+        for node = 1, NODES do list[node] = stageRecord(node) end
         ok("ProtoID_ChampionRoleInfo", { roleCampaign = record(), roleCampaignNodeList = list,
             roleCampaignNodeFormationList = {}, roleCampaignNodeHeroList = {}, roleCampaignNodeEquipList = {},
-            roleList = {} })
+            roleList = {}, recommendDifficulty = math.min((data().cleared or 0) + 1, LEVELS), recommendIcon = 1 })
+    end
+
+    function H.ProtoID_CampaignSetDifficulty(p)
+        local m, wanted = data(), api.whole(p.difficulty) or 0
+        if m.difficulty ~= 0 or wanted < 1 or wanted > LEVELS then
+            send("ProtoID_CampaignSetDifficulty", 0, { msg = "tingkat kesulitan sudah dipilih" })
+            return
+        end
+        newRun(m, wanted)
+        api.markDirty()
+        H.ProtoID_ChampionRoleInfo()
+        ok("ProtoID_CampaignSetDifficulty", {})
     end
 
     function H.ProtoID_ChampionBaseInfo() ok("ProtoID_ChampionBaseInfo", { roleCampaign = record() }) end
@@ -81,10 +127,14 @@ return function(api)
             return
         end
         m.resets = m.resets + 1
-        newRun(m)
+        newRun(m, 0)
         api.markDirty()
         H.ProtoID_ChampionRoleInfo()
         ok("ProtoID_ChampionRefresh", {})
+        -- the page only asks for the difficulty when it opens
+        api.later(function()
+            if UIWindManage.IsShowWind("WndChampionMain") then UIWindManage.ShowWind("WndChampioDifficulty") end
+        end)
     end
 
     -- new opponents for the places of the current stage that are not beaten yet
@@ -99,13 +149,7 @@ return function(api)
         m.refreshes = m.refreshes + 1
         for slot = 1, 3 do
             if stage.done[slot] == 0 then
-                local list = choices(node, slot)
-                for k, zone in ipairs(list) do
-                    if zone == stage.targets[slot] then
-                        stage.targets[slot] = list[(k + math.random(math.max(#list - 1, 1)) - 1) % #list + 1]
-                        break
-                    end
-                end
+                stage.targets[slot] = pick(m, node, stage.targets)
                 stage.items[slot] = ""
             end
         end
@@ -152,7 +196,7 @@ return function(api)
         local m, slot, team = data(), tonumber(p.fightIndex), tonumber(p.formationType)
         local node = m.node + 1
         local stage = m.stages[node]
-        local fine = stage and tonumber(p.nodeId) == node and stage.done[slot] == 0
+        local fine = stage and m.difficulty > 0 and tonumber(p.nodeId) == rowOf(m, node).id and stage.done[slot] == 0
         for _, used in ipairs(fine and stage.teams or {}) do
             if used == team then fine = false end
         end
@@ -163,7 +207,9 @@ return function(api)
         end
         pending = { node = node, slot = slot, team = team }
         local _, effect = uses(stage.items[slot])
-        api.startBattle(BattleType.ECampaian, stage.targets[slot], team, { enemyLife = 10000 - effect })
+        local gap, npc = api.botOf(stage.targets[slot])
+        api.startBattle(BattleType.ECampaian, api.split(string.split(rowOf(m, node).robotFormation, "|")[slot])[1], team,
+            { enemyLife = 10000 - effect, rivals = { api.botTeams(npc, gap, 3)[slot] }, share = shareOf(m, node, npc) })
     end
 
     api.battles[BattleType.ECampaian] = function(_, isWin)
@@ -176,7 +222,7 @@ return function(api)
             ok("ProtoID_ChampionResult", { isWin = false, isPass = false, rewardList = {} })
             return
         end
-        local row, rewards, boxes = cfg("BaseCampaignNode", fight.node), {}, {}
+        local row, rewards, boxes = rowOf(m, fight.node), {}, {}
         local function pay(giftId, list)
             for _, r in ipairs(api.giftRewards(giftId)) do
                 list[#list + 1] = r
@@ -194,13 +240,14 @@ return function(api)
         for i = 1, t:GetCount() do
             local box, drawn = t:GetByIndex(i), false
             for _, id in ipairs(m.boxes) do if box and id == box.id then drawn = true end end
-            if box and not drawn and m.stars >= box.num then
+            if box and not drawn and box.difficultyLevel == m.difficulty and m.stars >= box.num then
                 m.boxes[#m.boxes + 1] = box.id
                 pay(box.reward, boxes)
             end
         end
         local pass = stage.done[1] + stage.done[2] + stage.done[3] == 3
         if pass then m.node = fight.node end
+        if m.node == NODES then m.cleared = math.max(m.cleared or 0, m.difficulty) end
         api.grant(rewards)
         api.grant(boxes)
         api.markDirty()

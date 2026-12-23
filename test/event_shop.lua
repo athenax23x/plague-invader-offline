@@ -5,7 +5,7 @@ local shown = live()
 local api = package.loaded["Offline/Server"].Api
 local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
 local data, S = DataMgr.Get(ShopData), api.save()
-local TABS, isTab = { 408, 401, 402, 403, 404, 405, 406, 407 }, {}
+local TABS, isTab = { 408, 401, 402, 403, 404, 405, 406, 407, 409 }, {}
 for _, tab in ipairs(TABS) do isTab[tab] = true end
 
 ---------------------------------------------------------------- the window
@@ -33,6 +33,7 @@ local function owned()
     end
     for _, v in pairs(S.items) do n = n + v end
     for _, v in pairs(S.misc and S.misc.treasure or {}) do n = n + v end
+    for _, v in pairs(S.behemoth and S.behemoth.own or {}) do n = n + 1 + v.count end
     return n
 end
 local bought, missing, stale, boxes, twice, seen = 0, {}, {}, {}, {}, {}

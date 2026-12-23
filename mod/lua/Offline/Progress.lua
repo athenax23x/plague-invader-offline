@@ -434,7 +434,7 @@ return function(api)
         local canGrow = RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType.PotentialSystem, false, false)
             and base.quality1 >= rule.param2 and h.star >= rule.param1
         local canWake = RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType.Awakening, false, false)
-            and base.quality1 >= wake.param2 and base.openAwake == 1
+            and base.quality1 >= wake.param2 and DataMgr.Get(PotentialSystemData):CheckAwakenOpen(base)
         if not canGrow and not canWake then return out end
         for _, p in ipairs(potentialRows(h)) do
             local kind = cfg("BasePotentialType", p.row.group)

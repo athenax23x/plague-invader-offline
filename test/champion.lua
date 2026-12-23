@@ -62,6 +62,7 @@ if real then
         local before = S.champion.fights
         local battle = page(CHAMPION_TAB_TYPE.MyBattle)
         -- nobody has picked a team for the Championship yet, and the game says so
+        if shown.WndShowReward then step("the coins of the day", function() shown.WndShowReward:OnCloseClick() end, 0) play(1) end
         if shown.WndCommonTip then step("no team yet", function() shown.WndCommonTip:OnCloseClick() end, 0) play(1) end
         step("fight " .. n .. ": tap", function() battle:OnPlayBackClick() end, 0)
         local skip = n == 2

@@ -185,11 +185,12 @@ return function(api)
             for team, kind in ipairs(mode.teams) do
                 if kind == formationType then
                     local powers, sum = teamPowers(mode)
-                    local formation, list = api.botFormation(npc, gap, kind, team, powers[team], roleId)
+                    local own = mode.power and mode.power(roleId) / api.botShare(gap, npc) or powers[team]
+                    local formation, list = api.botFormation(npc, gap, kind, team, own, roleId)
                     local info = api.roleRecord()
                     for key, value in pairs(botRecord(roleId, 0, sum)) do info[key] = value end
                     info.heroPower, info.maxPower = info.power, info.power
-                    return { formation = formation, heroList = list, carrierList = {}, roleInfo = info, power = formation.power }
+                    return { formation = formation, heroList = list, titan = {}, carrierList = {}, roleInfo = info, power = formation.power }
                 end
             end
         end
@@ -264,6 +265,7 @@ return function(api)
     function H.ProtoID_newRoleCrossArenaInfo()
         local role, a, from, to = peakRole(), data(PEAK), week()
         ok("ProtoID_newRoleCrossArenaInfo", { roleCrossArena = role, offlineScore = 0,
+            globalPeakArenaCrossTime = 4102444800,      -- from here on a season would last two weeks: never
             crossArenaInfo = { id = 1, season = a.season, openTime = a.first * 1000, beginTime = from * 1000, endTime = to * 1000 } })
     end
 
@@ -408,6 +410,7 @@ return function(api)
         local gap, npc = botOf(offered)
         local target = botRecord(offered, math.max(a.score + math.random(-20, 20), 0), sum)
         target.integral = target.score
+        target.carrierSkinList, target.skinPartList = {}, {}        -- bots come without a vehicle and without a behemoth
         local formations, heroes = {}, {}
         for team, kind in ipairs(SKY.teams) do
             local formation, list = api.botFormation(npc, gap, kind, team, powers[team], offered)
@@ -415,7 +418,7 @@ return function(api)
             for _, r in ipairs(list) do heroes[#heroes + 1] = r end
         end
         SKY.enemyScore = target.score
-        ok("ProtoID_MatchingSkyArena", { targetInfo = target, formationInfoList = formations, formationHeroList = heroes })
+        ok("ProtoID_MatchingSkyArena", { targetInfo = target, formationInfoList = formations, formationHeroList = heroes, titanList = {} })
     end
 
     function H.ProtoID_SkyArenaBattle(p)

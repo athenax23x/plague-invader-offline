@@ -51,6 +51,18 @@ local field, game = Battlefield:Instance(), GameMain:Instance()
 local function expect(what, good, value) if not good then print("FAIL " .. what .. " (" .. tostring(value) .. ")") end return good end
 
 local revives = 0
+-- the Titan Behemoth comes by itself once its button is on
+local behemoths, due = 0, 0
+local manager = require("Battle.Logic.BehemothMgr")
+local autoCreate = manager.CheckAutoCreate
+function manager:CheckAutoCreate()
+    local index = BattleHelperUtility:GetBFZoneIndex(self._battlefiledID)
+    local team = DataMgr.Get(BattleData):GetAttackerTeamEnetity(self._battlefiledID, index)
+    if PlayerPrefsModel.GetBattleAutoBehemoth() == 1 and team:BehemothAttrEntity() then due = due + 1 end
+    return autoCreate(self)
+end
+WindEvent.AddListener(BattleHelperUtility.WND_EVENT_BEHEMOTHPOPUPUI, function() behemoths = behemoths + 1 end)
+PlayerPrefsModel.SetBattleAutoBehemoth(1)
 -- what the player closes by hand
 local function popups()
     local talk = shown.WndTalkMain
@@ -95,6 +107,10 @@ local function press(what)
         if not BattleTypeModel.PVP[wnd._battleType] then
             expect("the auto button changes auto", state ~= "" or game:SkillTag() ~= before, before)
         end
+    elseif what == "behemoth" then
+        if wnd.btnAutoBehemoth.visible then
+            for _ = 1, 2 do step("auto behemoth", function() wnd:OnBtnAutoBehemothClick({ sender = wnd.btnAutoBehemoth }) end, 0) end
+        end
     elseif what == "pause" then step("pause", function() wnd:OnBtnPauseClick() end, 0)
     elseif what == "skip clip" then step("skip clip", function() wnd:OnSkillShowSkip() end, 0)
     else for _, btn in pairs(wnd._btnUnits) do step("skill", function() wnd:OnBtnUnitSkillClick({ sender = btn }) end, 0) end end
@@ -107,17 +123,18 @@ local function running(kind)
 end
 local function fight(name, kind, start)
     if only and only ~= name then return end
-    local last
+    local last = nil
+    behemoths, due = 0, 0
     step(name .. ": start", start, 0)
     for round = 1, rounds do
         play(20, function() popups() local id = running(kind) return id and id ~= last end)
         local id = running(kind)
         if not expect(name .. ": fight " .. round .. " starts", id and id ~= last, id) then return worldErrors(5) end
         last = id
-        local buttons, skills = { "speed", "auto", "pause", "skill" }, 0
+        local buttons = { "speed", "auto", "pause", "skill", "behemoth" }
         local took = play(180, function()
             popups()
-            if shown.WndBattlePause or math.random(40) == 1 then press(buttons[math.random(4)]) end
+            if shown.WndBattlePause or math.random(40) == 1 then press(buttons[math.random(#buttons)]) end
             -- an expedition goes straight on to the next fight, without a result screen
             return shown.WndBattleSettlement or field:GetBattlefiledID(kind) ~= id
         end)
@@ -166,6 +183,10 @@ local function fight(name, kind, start)
             end
         end
     end
+    if arg[5] ~= "new" and BattleFormationModel.CheckBattleTypeMonster(kind) then
+        print(name .. ": Behemoth joined " .. behemoths .. " times, " .. due .. " times it was due")
+        expect(name .. ": the Behemoth joins", behemoths >= due, behemoths .. " of " .. due)
+    end
     expect(name .. ": nothing is waiting", next(ServerModel.CacheCountMap) == nil, next(ServerModel.CacheCountMap))
     worldErrors(5)
 end
@@ -199,12 +220,13 @@ end)
 fight("march", BattleType.ECampaian, function()
     local data = DataMgr.Get(ChampionData)
     local node = data:GetRoleChampion().nodeId + 1
+    if data:GetDifficulty() == 0 then HandlerServer.SendClientCall(netEventIDs.ProtoID_CampaignSetDifficulty, "difficulty", 1) play(1) end
     local done, target, team = package.loaded["Offline/Server"].Data().march.stages[node].done, nil, nil
     for slot = 3, 1, -1 do
         if done[slot] == 0 then target = slot end
         if not data:CheckFormationIsUse(139 + slot) then team = 139 + slot end
     end
-    HandlerChampion.SendChampionChallenge(node, target, team)
+    HandlerChampion.SendChampionChallenge(100 + node, target, team)
 end)
 print(string.format("pressed: speed %d, auto %d, pause %d, skill %d; mecha clips %d, revives %d", pressed.speed or 0, pressed.auto or 0,
     pressed.pause or 0, pressed.skill or 0, WORLD.clips or 0, revives))

@@ -129,8 +129,10 @@ return function(api)
         api.markDirty()
         ok("ProtoID_GetSuperShotReward", {
             roleSuperShot = record(g),
-            rewards = rewards,
+            reward = rewards,
             firstReward = firstReward,
+            eventId = (diffRow(diff) or {}).id,
+            battleResult = isPass == 1 and 2 or 1,
         })
     end
 end

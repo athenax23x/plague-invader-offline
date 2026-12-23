@@ -16,7 +16,8 @@ export -f run
 rm -f "$PI_WORK"/par/*/sum.txt
 jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition_buffs arena march city bag profile gifts gearsets stats resonance honor_core shop_tabs event_shop misc battle carrier carrier_nuclear tasks task_events shop mail tower gear progress starup hero_return wish_recruit turnable giant godgun digital_storm map_event mini_game new_modules_ui timers premium premium_phase2 hardening; do echo "$t $t"; done
   echo "crawl_all crawl_all 2000 0"
-  echo "unreleased_heroes unreleased_heroes"
+  echo "new_heroes new_heroes"
+  echo "behemoth behemoth"
   for m in campaign tower hero_campaign story arena expedition march; do echo "fights_$m fights $m 2"; echo "weak_$m fights $m 1 3 20"; done
   echo "game_machine game_machine"
   echo "mecha_watch mecha 5 hand watch"; echo "mecha_skip mecha 3 hand skip"; echo "mecha_pause mecha 1 hand pause"; echo "mecha_auto mecha 4 auto"

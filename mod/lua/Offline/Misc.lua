@@ -317,7 +317,14 @@ return function(api)
         end
         local own = bondOf[baseId] and state().fetter[bondOf[baseId]]
         local row = own and cfg("BaseFetterSkill", bondOf[baseId] * 100 + (own.skillLv or 0))
-        return row and cfg("BaseSkills", row.skillId)
+        -- only the highest level works in a fight, but each level the player bought counts as strength
+        local power = 0
+        for lv = 1, row and own.skillLv or 0 do
+            local step = cfg("BaseFetterSkill", bondOf[baseId] * 100 + lv)
+            local skill = step and cfg("BaseSkills", step.skillId)
+            power = power + (skill and skill.power or 0)
+        end
+        return row and cfg("BaseSkills", row.skillId), power
     end
 
     -- skills that treasures give to every hero of a camp
@@ -343,8 +350,8 @@ return function(api)
     end
 
     api.statSources[#api.statSources + 1] = function(h, total)
-        local base, bond = cfg("BaseHero", h.baseId), bondSkill(h.baseId)
-        if bond then total.powerInit = (total.powerInit or 0) + bond.power end
+        local base, bond, power = cfg("BaseHero", h.baseId), bondSkill(h.baseId)
+        if bond then total.powerInit = (total.powerInit or 0) + power end
         for id, star in pairs(state().treasure) do
             local row = cfg("BaseSecretTreasureStar", id * 100 + star)
             if row then

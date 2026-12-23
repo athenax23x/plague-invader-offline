@@ -142,7 +142,7 @@ return function(api)
         local pass = byId[tonumber(p.activityId) or 0]
         if not pass then return api.refuse("ProtoID_RoleActivityWarOrderInfo", "pass tidak ada") end
         ok("ProtoID_RoleActivityWarOrderInfo", { activityId = pass.id, activityWarOrder = { id = pass.id, group = pass.id,
-            type = pass.lanes - 1, stage = tostring(STAGE), payid = tostring(pass.pay[1]), payId2 = tostring(pass.pay[2] or ""),
+            type = pass.lanes - 1, stage = tostring(STAGE), payid = tostring(pass.pay[1]), payId2 = tostring(pass.pay[2] or ""), payType = "2", payType2 = "2",
             jumpDes = pass.des, jump = pass.jump, shopDay = 99 },        -- levels are on sale on the last 99 days: always
             activityWarOrderReward = pass.rows, activityGiftList = api.giftRows(pass.gifts), activityAdvGiftList = {},
             roleActivity = record(pass) })

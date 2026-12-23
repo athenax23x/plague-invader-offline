@@ -158,6 +158,8 @@ return function(api)
             passIdList = ids,
             roleGiantPass = entries,
             reward = rewards,
+            eventId = id,
+            battleResult = cleared and 2 or 1,
         })
     end
 end

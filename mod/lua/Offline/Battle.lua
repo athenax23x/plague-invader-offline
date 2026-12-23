@@ -45,10 +45,11 @@ return function(api)
     end
 
     -- the commander's vehicle, or a placeholder before the vehicle is unlocked
-    local function leaderUnit(zoneType, list)
+    local function leaderUnit(zoneType, list, teamType)
         local unit
         if RoleSystemOpenModel.CheckSystemOpenByType(106, false, false) then
-            local fine, heroId = pcall(CarrierModel.GetCarrierSkin_HeroId)
+            local own = api.vehicleFor(teamType)         -- modes with several teams have a vehicle in each
+            local fine, heroId = pcall(CarrierModel.GetCarrierSkin_HeroId, own and own.skinId, own and own.partId)
             if fine and heroId and cfg("BaseHero", heroId) then
                 local me = api.carrierRecord and api.carrierRecord() or {}
                 local stats = (me.atk or 0) > 0 and { hp = me.hp, maxHp = me.hp, atk = me.atk, def = me.def }
@@ -60,6 +61,17 @@ return function(api)
             isFighting = false, speed = LEADER_SPEED * 0.01, attrInfo = {}, skillIds = {} }
         unit.objId, unit.waveNum, unit.realWaveNum, unit.isPos, unit.iType = #list + 1, 1, 1, 0, zoneType
         list[#list + 1] = unit
+    end
+
+    -- the Titan Behemoth behind the team; it joins when the player calls it, or by itself on auto
+    local function behemothUnit(fightType, zoneType, list, teamType)
+        local own = api.behemothFor(fightType, teamType)
+        if not own then return end
+        local u = builder():HeroCfgToHeroInfo(own.id, 1, 7, own.stats, false, own.skills)
+        table.remove(u.skillIds, 1)                      -- the plain attack is among the skills already
+        u.objType, u.star, u.level, u.titanBehemothTime = DefineEnum.EUnitType.Behemoth, own.star, own.star, own.wait
+        u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
+        list[#list + 1] = u
     end
 
     -- an opponent from Bots.lua, one fighter each; share is its part of the strength of the player's own team
@@ -127,7 +139,7 @@ return function(api)
     local function strength(list, side)
         local hp, atk = 0, 0
         for _, u in ipairs(list) do
-            if u.side == side and u.attrInfo and u.isFighting ~= false then
+            if u.side == side and u.attrInfo and u.isFighting ~= false and u.objType ~= DefineEnum.EUnitType.Behemoth then
                 hp, atk = hp + (u.attrInfo.hp or 0), atk + (u.attrInfo.atk or 0)
             end
         end
@@ -302,7 +314,8 @@ return function(api)
         for i, zone in ipairs(zones) do
             local list = {}
             teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
-            leaderUnit(zone.type, list)
+            leaderUnit(zone.type, list, teams[i] or teams[1])
+            behemothUnit(fightType, zone.type, list, teams[i] or teams[1])
             if opts.rivals then rivalUnits(opts.rivals[i] or opts.rivals[1], zone.type, list)
             else monsters(zone, list, opts.enemyFormation) end
             local skills, addBonuses = api.fightBuffs(opts.buffs or {})

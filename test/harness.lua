@@ -68,6 +68,8 @@ local function loader(name)
     local path = index[key]
     -- the texts are split over several files: BaseI18n_en, BaseI18n_1_en and so on
     local part = key:match("basei18n/basei18n_?(%d*)")
+    -- Idle Survivors keeps one folder of texts for each language
+    if key:match("language/en/") then path, part = index[key:match("language/en/.*")], nil end
     if part then path = index["configs/luatxt/basei18n" .. (part ~= "" and "_" .. part or "")] end
     if not path then return "\n\tharness: no file for " .. name end
     local f = io.open(path, "rb")

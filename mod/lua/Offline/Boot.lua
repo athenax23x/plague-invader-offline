@@ -82,6 +82,7 @@ function app:SendClientCallReConnect() end
 function app:SendRequestToCache() end
 function app:ClearRequestCache() end
 function app:ClearMinaClientCache() end
+function app:Equals(other) return other ~= nil and rawequal(self, other) end     -- the client asks whether it is gone
 function app:CheckCIsBack() return true end
 
 local function createHTTPRequest(data, callback)
@@ -267,14 +268,20 @@ RedPointSys.Broadcast = function(self, id, ...)
 end
 
 Server.Init()
+do
+    for _, name in ipairs({ "MainMap", "ClientFixes" }) do
+        local good, problem = pcall(function() require("Offline/" .. name)(Server, OfflineLog) end)
+        if not good then OfflineLog(name .. " setup failed: " .. tostring(problem)) end
+    end
+end
 -- When a fight ends, its zone can be gone before BattleMgr:Destroy tells
 -- the view to fold its controls. There is no team left to render then.
 local loaded, fighting = pcall(function() return require(uiTable.WndBattleFighting.script) end)
-if loaded and type(fighting) == "table" and type(fighting.PutAwayView) == "function" then
-    local putAway = fighting.PutAwayView
-    function fighting:PutAwayView(...)
-        local zone = Battlefield:Instance():GetBattlefiledID(self._battleType)
-        if not BattleHelperUtility:GetAttackTeam(zone) then return end
+local controls = loaded and rawget(_G, "ComBtnUnit")
+if controls and type(controls.PutAwayView) == "function" then
+    local putAway = controls.PutAwayView
+    function controls:PutAwayView(...)
+        if not BattleHelperUtility:GetAttackTeam(Battlefield:Instance():GetCurBattlefiledID()) then return end
         return putAway(self, ...)
     end
 else

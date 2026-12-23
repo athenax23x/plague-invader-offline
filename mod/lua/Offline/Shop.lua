@@ -1,7 +1,6 @@
 -- Every shop: goods picked from the shop tables, restocked daily, refresh is free.
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
-    local unreleased = require("Offline/Unreleased")
     local OPEN_DAY = 30
     local byType
 
@@ -30,7 +29,7 @@ return function(api)
     local function available(row)
         local level = api.save().roleLevel
         return (row.lvneed or 0) <= level and within(row.lvRange, level) and within(row.openDay, OPEN_DAY)
-            and cfg("BaseItem", row.itemID) ~= nil and unreleased.item(row.itemID) == row.itemID
+            and cfg("BaseItem", row.itemID) ~= nil
     end
 
     local function stock(shopType)
