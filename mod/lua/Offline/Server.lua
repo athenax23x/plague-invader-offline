@@ -1105,11 +1105,41 @@ end
 heroLevel = api.heroLevel
 
 ---------------------------------------------------------------- plumbing
-local function newSave()
+local function blankSave()
     local now = os.time()
-    S = { version = 1, nextHeroId = 100, heroes = {}, formations = {}, items = {}, roleName = "Commander",
+    return { version = 1, nextHeroId = 100, heroes = {}, formations = {}, items = {}, roleName = "Commander",
         roleLevel = 1, regTime = now * 1000, curCamp = 1, hangBegin = now, drawCount = {}, drawDay = "",
         chapter = { curChapter = 1, curFloor = 0, drawChapterBoxListStr = "" } }
+end
+
+-- Save.Load only asks for heroes: what else every save needs is filled in, and nothing that is there is changed.
+local function fillGaps()
+    local filled = {}
+    local function fill(have, blank, prefix)
+        for key, value in pairs(blank) do
+            if have[key] == nil then
+                have[key] = value
+                filled[#filled + 1] = prefix .. key
+            elseif key == "chapter" and type(have[key]) == "table" then
+                fill(have[key], value, "chapter.")
+            end
+        end
+    end
+    local numbered = S.nextHeroId ~= nil
+    fill(S, blankSave(), "")
+    if not numbered then           -- a new hero must not take the place of one that is there
+        for id in pairs(S.heroes) do
+            if type(id) == "number" and id > S.nextHeroId then S.nextHeroId = id end
+        end
+    end
+    if #filled == 0 then return end
+    table.sort(filled)
+    olog("save was incomplete, filled in: " .. table.concat(filled, ", "))
+    dirty = true
+end
+
+local function newSave()
+    S = blankSave()
     local slots = {}
     for i, baseId in ipairs(STARTERS) do
         local h = addHero(baseId)
@@ -1127,6 +1157,7 @@ function Server.Init()
         newSave()
     else
         olog("save loaded")
+        fillGaps()
         local changed = Unreleased.upgrade(S)
         if changed > 0 then
             olog("unreleased heroes replaced: " .. changed)

@@ -1,13 +1,39 @@
--- PI-02: a usable save must survive every interruption of a write. Needs no game files: luajit test/save.lua [Save.lua]
-local source = arg[1] or (arg[0]:match("^(.*)/[^/]*$") or ".") .. "/../mod/lua/Offline/Save.lua"
+-- PI-02: a usable save must survive every interruption of a write. Needs no game files: luajit test/save.lua [Save.lua [replacing|refusing]]
+-- Everything runs twice, unless one kind is asked for: with a rename that replaces the target (Android, Linux) and with one that refuses to (Windows).
+local source = arg[1] or (arg[0]:match("^(.*)[/\\][^/\\]*$") or ".") .. "/../mod/lua/Offline/Save.lua"
+local WINDOWS = package.config:sub(1, 1) == "\\"
 local dir = os.tmpname()
 os.remove(dir)
-assert(os.execute("mkdir '" .. dir .. "'") == 0)
+if WINDOWS then
+    if not dir:find("^%a:") then dir = (os.getenv("TEMP") or ".") .. "\\" .. dir:gsub("[\\/]", "") end
+    dir = dir:gsub("%.$", "") .. "_save"
+end
+local quoted = WINDOWS and '"' .. dir .. '"' or "'" .. dir .. "'"
+local made = os.execute("mkdir " .. quoted)
+assert(made == 0 or made == true)
 UnityEngine = { Application = { persistentDataPath = dir } }
 local P = dir .. "/offline_save.lua"
 local FILES = { P, P .. ".tmp", P .. ".bak", P .. ".bad" }
 
 local real = { open = io.open, rename = os.rename, remove = os.remove }
+local nativeRename = os.rename
+local function exists(path)
+    local f = real.open(path, "rb")
+    if f then f:close() end
+    return f ~= nil
+end
+-- the system's own rename does one of the two; the other one is built from it
+local RENAMES = {
+    { "replacing rename", WINDOWS and function(a, b)
+        if not exists(a) then return nil, "no such file" end
+        real.remove(b)
+        return nativeRename(a, b)
+    end or nativeRename },
+    { "refusing rename", WINDOWS and nativeRename or function(a, b)
+        if exists(b) then return nil, "file exists" end
+        return nativeRename(a, b)
+    end },
+}
 local function put(path, text)
     real.remove(path)
     if text then local f = assert(real.open(path, "wb")) f:write(text) f:close() end
@@ -47,7 +73,9 @@ local function start() return dofile(source) end          -- a fresh start of th
 local function value(t) return type(t) == "table" and t.heroes and t.v or nil end
 
 local bad, checks, shown = 0, 0, {}
+local mode
 local function expect(group, good, detail)
+    group = mode .. ", " .. group
     checks = checks + 1
     if good then return end
     bad = bad + 1
@@ -69,6 +97,7 @@ local function each(fn)
     end end end
 end
 
+local function suite()
 each(function(set, best, name)
     set()
     expect("load", value(start().Load()) == best, name .. " -> " .. tostring(value(start().Load())) .. ", wanted " .. tostring(best))
@@ -139,7 +168,74 @@ save.Write(odd)
 local back = start().Load()
 expect("content", back.heroes[101].name == odd.heroes[101].name and back.v == 1.5 and back.on == true and back.deep[1][1][1] == 7, "differs")
 
+-- the same table in two places is no loop
+local shared = { 5 }
+expect("shared table", save.Write({ heroes = {}, v = 1, a = shared, b = { shared } }) and start().Load().b[1][1] == 5, "lost")
+
+-- a key without a number of its own is left out and does not take the place of key 0
+save.Write({ heroes = {}, v = 2, list = { [0] = "zero", [1] = "one", [math.huge] = "inf", [-math.huge] = "-inf" } })
+back = start().Load()
+local keys = 0
+for _ in pairs(back.list) do keys = keys + 1 end
+expect("endless keys", back.list[0] == "zero" and back.list[1] == "one" and keys == 2, tostring(back.list[0]) .. ", " .. keys .. " keys")
+
+-- tables that cannot be written, or that Lua could not read again, are refused before any file is touched
+local function nested(levels)
+    local top = {}
+    local t = top
+    for _ = 1, levels do t.t = {} t = t.t end
+    return top
+end
+local loop, back1, back2 = {}, {}, {}
+loop.me = loop
+back1.other, back2.other = back2, back1
+local function read(path)
+    local f = real.open(path, "rb")
+    local s = f and f:read("*a")
+    if f then f:close() end
+    return s
+end
+for name, wrong in pairs({ ["250 levels"] = nested(250), ["100000 levels"] = nested(100000), loop = loop, ["loop of two"] = back1 }) do
+    put(P, record(600)) put(P .. ".tmp", nil) put(P .. ".bak", record(599)) put(P .. ".bad", "old")
+    local own = start()
+    own.Load()
+    for try = 1, 3 do
+        local good, wrote = pcall(own.Write, { heroes = {}, v = 601, wrong = wrong })
+        expect("unreadable", good and wrote == false, name .. ", try " .. try .. " -> " .. tostring(wrote))
+        expect("unreadable leaves the files", read(P) == record(600) and read(P .. ".bak") == record(599) and read(P .. ".bad") == "old"
+            and not read(P .. ".tmp"), name .. ", try " .. try)
+    end
+    -- the only good record is the unfinished file: also left where it is
+    put(P, "{") put(P .. ".bak", nil) put(P .. ".tmp", record(600))
+    own = start()
+    own.Load()
+    pcall(own.Write, { heroes = {}, v = 601, wrong = wrong })
+    expect("unreadable leaves the only record", read(P .. ".tmp") == record(600) and read(P) == "{" and value(start().Load()) == 600, name)
+    expect("write after an unreadable one", own.Write({ heroes = {}, v = 602 }) and value(start().Load()) == 602, name)
+end
+expect("150 levels", save.Write({ heroes = {}, v = 3, deep = nested(150) }) and value(start().Load()) == 3, "refused")
+
+-- a broken save next to an older broken one: both kinds of start again
+for _, from in ipairs({ ".bak", ".tmp" }) do
+    put(P, "{") put(P .. ".bad", "older") put(P .. ".bak", nil) put(P .. ".tmp", nil)
+    put(P .. from, record(7))
+    local own = start()
+    own.Load()
+    expect("broken twice", own.Write({ heroes = {}, v = 8 }) and value(start().Load()) == 8, from)
+    expect("the broken file is kept", read(P .. ".bad") == "{", from .. " " .. tostring(read(P .. ".bad")))
+end
+end
+
+for _, kind in ipairs(RENAMES) do if not arg[2] or kind[1]:find(arg[2], 1, true) then
+    local before, failed = checks, bad
+    mode, real.rename = kind[1], kind[2]
+    os.rename = real.rename
+    local good, why = xpcall(suite, debug.traceback)
+    io.open, os.rename, os.remove = real.open, nativeRename, real.remove
+    if not good then bad = bad + 1 print("FAIL " .. mode .. ": " .. tostring(why)) end
+    print(mode .. ": " .. checks - before .. " checks, " .. bad - failed .. " failed")
+end end
 for _, path in ipairs(FILES) do real.remove(path) end
-real.remove(dir)
+if WINDOWS then os.execute("rmdir " .. quoted) else real.remove(dir) end
 print(checks .. " checks, " .. bad .. " failed")
-os.exit(bad == 0 and 0 or 1)
+os.exit(bad == 0 and checks > 0 and 0 or 1)
