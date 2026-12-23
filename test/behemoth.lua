@@ -1,5 +1,7 @@
 -- Titan Behemoths: owning, raising, choosing skills, their place in the teams, the factory, and the vehicle of every team.
 dofile("crawl.lua")
+-- as if the shops did not sell the goods of the packs: the pack window is tried as well
+package.loaded["Offline/Server"].Api.inShops = function() return false end
 login(function(S)
     S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 200
     S.items[329], S.items[330] = 40, 40

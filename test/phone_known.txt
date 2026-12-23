@@ -25,5 +25,6 @@ quaternion.lua.txt:361:
 # --- empty tabs of the vehicle's evolution; a shortcut that comes before its page is loaded
 Invalid child index: 0>0
 wndmainui.lua.txt:161: field or property OnMenuClick does not exist
+wndmainui.lua.txt:1648: field or property MoveOutScreenCallBack does not exist
 # --- how long a window took, written by the game
 offTime = 

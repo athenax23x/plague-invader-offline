@@ -21,7 +21,26 @@ return function(api)
     end
 
     local function bought(id) return (api.save().firstOffers or {})["o" .. id] end
-    local function available(offer) return not offer.after or bought(offer.after) ~= nil end
+    local function gift(offer, day) return api.split(cfg("BaseFirstRecharge", offer.id).reward)[day] end
+    -- offers whose rewards are all in the shops are gone
+    local function needless(offer)
+        for day = 1, offer.days or 1 do if not api.giftInShops(gift(offer, day)) then return false end end
+        return true
+    end
+    local function available(offer) return (not offer.after or bought(offer.after) ~= nil) and not needless(offer) end
+    -- what was paid for stays until it is collected
+    local function shown(offer)
+        local mine = bought(offer.id)
+        for day = 1, mine and (offer.days or 1) or 0 do if not mine.got["d" .. day] then return true end end
+        return available(offer)
+    end
+    -- the game asks offer 1001 whether the window of all offers of its kind is there
+    local FIRST, KIND = 1001, 1
+    local function kind(offer) return cfg("BaseFirstRecharge", offer.id).type end
+    local function windowOpen()
+        for _, offer in ipairs(OFFERS) do if kind(offer) == KIND and shown(offer) then return true end end
+        return false
+    end
 
     -- An offer that is not there yet ends in the past, which hides its button. The others never run out:
     -- the original few days after registration are long over in most saves.
@@ -29,8 +48,9 @@ return function(api)
         local mine = bought(offer.id)
         local flags = {}
         for day = 1, offer.days or 1 do flags[day] = mine and mine.got["d" .. day] or 0 end
-        return { id = offer.id, type = cfg("BaseFirstRecharge", offer.id).type, rewardListStr = table.concat(flags, "#"), completeTime = mine and mine.time or 0,
-            endTime = available(offer) and NEVER or 1, createTime = 0, progress = mine and 1 or 0, targetValue = 1 }
+        local here = shown(offer)
+        return { id = offer.id, type = here and kind(offer) or 0, rewardListStr = table.concat(flags, "#"), completeTime = mine and mine.time or 0,
+            endTime = (here or offer.id == FIRST and windowOpen()) and NEVER or 1, createTime = 0, progress = mine and 1 or 0, targetValue = 1 }
     end
 
     function H.ProtoID_RoleFirstRecharge()
@@ -40,8 +60,6 @@ return function(api)
         end
         ok("ProtoID_RoleFirstRecharge", { roleFirstRechargeList = list, baseFirstRechargeList = base })
     end
-
-    local function gift(offer, day) return api.split(cfg("BaseFirstRecharge", offer.id).reward)[day] end
 
     local function pay(offer, day)
         local rewards = api.giftRewards(gift(offer, day))
@@ -80,6 +98,12 @@ return function(api)
     end
 
     ------------------------------------------------------------ the window led to the top-up shop
+    -- the window lists every offer of its kind that was sent
+    local listed = FirstRechargeData.GetServerFirstRecharge
+    function FirstRechargeData:GetServerFirstRecharge(id)
+        return listed(self, id) and (not byId[id] or shown(byId[id]))
+    end
+    function FirstRechargeModel.ShowFirstRechargeLogin() end          -- no advertising at login
     local function patchWindow()
         local window = require(uiTable.WndFirstCharge.script)
         local info, list, click, tab = window.InitBaseInfo, window.UpdateListReward, window.OnGoClick, window.CellOfTabItem

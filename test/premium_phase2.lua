@@ -15,6 +15,8 @@ do
 end
 local function days(n) moved = moved + n * 86400 end
 
+-- as if the shops had none of the goods: every offer is there and its machinery can be tried (build9_fixes.lua: which stay)
+package.loaded["Offline/Server"].Api.inShops = function() return false end
 login(function(S) S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 150 end)
 local shown = live()
 local Server = package.loaded["Offline/Server"]

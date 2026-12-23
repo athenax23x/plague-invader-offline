@@ -13,7 +13,7 @@ return function(api)
         { id = AFK, price = 2000, name = "AFK Perk", icon = "tex://UIDynamic/ItemIcon/ItemIcon_1006",
             title = "Double AFK rewards", tips = "Works at once", buff = "80031#80032",
             des = "AFK rewards and Fast Rewards pay twice as much when you collect them." },
-        { id = MAIN, price = 2500, name = "Main Stage Perk", icon = "tex://UIDynamic/ItemIcon/ItemIcon_1007",
+        { id = MAIN, price = 2500, name = "Main Stage Perk", icon = "tex://UIDynamic/ItemIcon/ItemIcon_1008",
             title = "Double rewards from main tasks", tips = "Works at once",
             des = "Main tasks pay twice the rewards. Tasks you finished before are paid once more by mail." },
         { id = DAILY, price = 500, name = "Daily Pack Perk", icon = 40001,

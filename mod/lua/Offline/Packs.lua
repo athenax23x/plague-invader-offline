@@ -9,7 +9,7 @@ return function(api)
     local GOLD_GEAR, RED_GEAR, PLATINUM_GEAR, RAINBOW_GEAR = 37010, 35111, 35114, 52166
     local TOY, RED_TOY, COLLECTIBLE, RED_COLLECTIBLE = 52322, 52323, 52303, 52304
     local WIDE_1, WIDE_2 = "ui://资源_VIP/bg_tequan_03", "ui://资源_VIP/bg_tequan_04"
-    local CARD_1, CARD_2 = "ui://资源_直购礼包/pic_zglibao_01", "ui://资源_直购礼包/pic_zglibao_02"
+    local CARD_1, CARD_2 = "tex://UIDynamic/ZhiGouLiBao/zhigoulibao_01", "tex://UIDynamic/ZhiGouLiBao/zhigoulibao_02"
     local ICON = "tex://UIDynamic/Activity1/anniu_"
 
     ------------------------------------------------------------ daily, weekly and monthly packs
@@ -71,14 +71,14 @@ return function(api)
                 { 604, 4000, 1, 12, "Behemoth Pack", DIAMOND, 1000, 54101, 5 } } } } },
     }
 
-    local packs, order, daily = {}, {}, {}
+    local packs, order, days = {}, {}, {}
     for _, page in ipairs(PAGES) do
-        for labNumber, lab in ipairs(page.labs) do
+        for _, lab in ipairs(page.labs) do
             for i, row in ipairs(lab.packs) do
                 local pack = { id = row[1], price = row[2], limit = row[3], quality = row[4], name = row[5], reset = lab.reset,
-                    items = { unpack(row, 6) }, gift = api.gift(990003000 + row[1], unpack(row, 6)), page = page, lab = lab, labNumber = labNumber, rank = i }
+                    items = { unpack(row, 6) }, gift = api.gift(990003000 + row[1], unpack(row, 6)), page = page, lab = lab, rank = i }
                 packs[pack.id], order[#order + 1] = pack, pack
-                if lab.reset == "day" and pack.id ~= ONE_TAP then daily[#daily + 1] = pack end
+                if lab.reset == "day" and pack.id ~= ONE_TAP then days[#days + 1] = pack end
             end
         end
     end
@@ -99,11 +99,17 @@ return function(api)
         api.markDirty()
     end
 
+    -- a pack is only there for what the shops do not have
+    local function daily()
+        local list = {}
+        for _, pack in ipairs(days) do if not api.giftInShops(pack.gift) then list[#list + 1] = pack end end
+        return list
+    end
     local function left(pack) return math.max(pack.limit - bought(pack), 0) end
     -- the One-Tap Pack is there for those who own the perk, and used up when nothing else is left for today
     local function restOfToday()
         local price, items, at = 0, {}, {}
-        for _, pack in ipairs(daily) do
+        for _, pack in ipairs(daily()) do
             local times = left(pack)
             price = price + pack.price * times
             for i = 1, times > 0 and #pack.items or 0, 2 do
@@ -117,10 +123,13 @@ return function(api)
         end
         return price, items
     end
-    local function onOffer(pack) return pack.id ~= ONE_TAP or api.hasPerk(api.PERK.Daily) end
+    local function onOffer(pack)
+        if pack.id == ONE_TAP then return api.hasPerk(api.PERK.Daily) and #daily() > 0 end
+        return not api.giftInShops(pack.gift)
+    end
     local function sold(pack)
         if pack.id ~= ONE_TAP then return bought(pack) end
-        for _, other in ipairs(daily) do if left(other) > 0 then return 0 end end
+        for _, other in ipairs(daily()) do if left(other) > 0 then return 0 end end
         return 1
     end
 
@@ -138,16 +147,21 @@ return function(api)
 
     function H.ProtoID_DrechargePackage()
         local base, gifts = {}, {}
+        local labels, count = {}, {}                -- the labels of a page are numbered without gaps
         for _, pack in ipairs(order) do
             if onOffer(pack) then
                 local page, lab = pack.page, pack.lab
+                if not labels[lab] then
+                    count[page] = (count[page] or 0) + 1
+                    labels[lab] = count[page]
+                end
                 if pack.id == ONE_TAP then
                     local price, items = restOfToday()
                     pack.price = price
                     api.gift(pack.gift, unpack(items))
                 end
                 gifts[#gifts + 1] = pack.gift
-                base[#base + 1] = { id = pack.id, page = page.page, pageName = page.name, pagePic = page.icon, lab = pack.labNumber,
+                base[#base + 1] = { id = pack.id, page = page.page, pageName = page.name, pagePic = page.icon, lab = labels[lab],
                     labName = lab.name, name = pack.name, background = lab.background or (pack.rank % 2 == 1 and CARD_1 or CARD_2),
                     quality = pack.quality, payType = PAY_DIAMOND, payId = pack.price, buyLimit = pack.limit,
                     reward = pack.gift, rank = pack.rank, sort = page.sort or 99, discount = "none", isShow = 1,
@@ -165,7 +179,7 @@ return function(api)
             or sold(pack) >= pack.limit and "sudah habis"
         if problem then return api.refuse(name, problem) end
         local rewards = {}
-        for _, one in ipairs(pack.id == ONE_TAP and daily or { pack }) do
+        for _, one in ipairs(pack.id == ONE_TAP and daily() or { pack }) do
             for _ = 1, pack.id == ONE_TAP and left(one) or 1 do
                 for _, r in ipairs(api.giftRewards(one.gift)) do rewards[#rewards + 1] = r end
                 count(one, 1)
@@ -207,6 +221,19 @@ return function(api)
         end
     end
 
+    -- the buttons of a small window whose packs are all in the shops lead to the shop
+    local SHOP_FOR = { [WISH] = 401, [TITAN] = 408, [FACTORY] = 409 }
+    function api.shopInstead(name, data)
+        local page = name == "WndDirectPurchaseLocal" and type(data) == "table" and tonumber(data.page)
+        if page and SHOP_FOR[page] and #DataMgr.Get(DrechargeData):GetDrechargeInfo(page) == 0 then return SHOP_FOR[page] end
+    end
+    local show = UIWindManage.ShowWind
+    function UIWindManage.ShowWind(name, data, ...)
+        local shop = api.shopInstead(name, data)
+        if shop then return show("WndShopMain", { type = shop, style = SHOP_STYLE.City }) end
+        return show(name, data, ...)
+    end
+
     -- the two small windows end with a message every second when a week runs out while they are open
     local function patchSmallWindow()
         local window = require(uiTable.WndDirectPurchaseLocal.script)
@@ -237,8 +264,9 @@ return function(api)
     local cardGift = api.gift(990004001, CARD_ITEM, 1, DIAMOND, 1000, SSS_SHARD, 30)
     api.sell(CARD_PAY, CARD_PRICE)
     local function weekEnd() return (select(2, api.period("week"))) end
+    local function cardOpen() return api.packsOpen() and not api.giftInShops(cardGift) end
     api.activity({ id = CARD_ACTIVITY, activityType = 17, entryClassify = "0", name = "Super Weekly Card", sort = 901,
-        activityButton = ICON .. "icon_03", endTime = weekEnd, open = function() return api.packsOpen() end })
+        activityButton = ICON .. "icon_03", endTime = weekEnd, open = cardOpen })
 
     local function cardsBought()
         local own = api.save().weekCard
@@ -302,7 +330,7 @@ return function(api)
 
     function api.orders.ActivityRepeatPackage(payId, id, activityId)
         if id ~= CARD or activityId ~= CARD_ACTIVITY or payId ~= CARD_PAY then return "barang tidak ada" end
-        if not api.packsOpen() then return "belum tersedia" end
+        if not cardOpen() then return "belum tersedia" end
         if cardsBought() >= CARD_LIMIT then return "sudah dibeli minggu ini" end
         api.save().weekCard = { n = cardsBought() + 1, since = api.period("week") }
         local rewards = api.giftRewards(cardGift)
@@ -327,16 +355,23 @@ return function(api)
     ------------------------------------------------------------ Piggy Bank
     -- S.piggy = { points = diamonds inside, n = opened this week, since = first day of that week }
     local BANK, PER_POINT = 9202, 20
-    local BANKS = {
+    local ALL_BANKS = {
         { full = 1000, price = 500, payId = 9000041, items = { SHARD, 60, CORE, 1 }, text = "Golden Hero Shard x60, Core Module x1" },
         { full = 3000, price = 1500, payId = 9000042, items = { SSS_CARD, 1, RED_GEAR, 1 }, text = "SSS Hero Choice Card x1, Red Gear Set x1" },
         { full = 6000, price = 3000, payId = 9000043, items = { 50315, 1, STAR6, 1, PLATINUM_GEAR, 1 },
             text = "Five Factions SSS Card x1, 6-Star Reserve Officer x1, Platinum Gear Set x1" },
     }
-    for i, bank in ipairs(BANKS) do
+    for i, bank in ipairs(ALL_BANKS) do
         api.sell(bank.payId, bank.price)
         bank.gift = api.gift(990004010 + i, DIAMOND, bank.full, unpack(bank.items))
     end
+
+    local function banks()
+        local list = {}
+        for _, bank in ipairs(ALL_BANKS) do if not api.giftInShops(bank.gift) then list[#list + 1] = bank end end
+        return list
+    end
+    local function bankOpen() return api.packsOpen() and #banks() > 0 end
 
     local function piggy()
         local own, since = api.save().piggy, api.period("week")
@@ -345,16 +380,20 @@ return function(api)
         if own.since < since then return { points = own.points, n = 0, since = since } end
         return own
     end
-    local function bankNow() return BANKS[math.min(piggy().n + 1, #BANKS)] end
-    api.activity({ id = BANK, activityType = 36, entryClassify = "0", name = "Piggy Bank", sort = 902, paramStr = tostring(#BANKS),
-        activityButton = ICON .. "icon_04", endTime = weekEnd, open = function() return api.packsOpen() end,
+    local function bankNow()
+        local list = banks()
+        return list[math.min(piggy().n + 1, #list)]
+    end
+    api.activity({ id = BANK, activityType = 36, entryClassify = "0", name = "Piggy Bank", sort = 902, paramStr = function() return tostring(#banks()) end,
+        activityButton = ICON .. "icon_04", endTime = weekEnd, open = bankOpen,
         content = "Playing fills the bank: every action adds 20 diamonds and every battle won 100. A full bank can be opened"
-            .. " and also holds heroes and gear. Three banks a week, each larger than the one before.",
-        red = function() return piggy().n < #BANKS and piggy().points >= bankNow().full end })
+            .. " and also holds what the shops do not sell. The banks start again every Monday.",
+        red = function() return piggy().n < #banks() and piggy().points >= bankNow().full end })
 
     function H.ProtoID_ActivityRolePiggyBankPack()
         local own, bank = piggy(), bankNow()
-        local grade = math.min(own.n + 1, #BANKS)
+        if not bank then return end
+        local grade = math.min(own.n + 1, #banks())
         ok("ProtoID_ActivityRolePiggyBankPack", {
             rolePiggyBankPack = { id = grade, activityId = BANK, progress = math.min(own.points, bank.full), endTime = weekEnd(),
                 buyCount = own.n, addProgress = 0, firstActivationPrompt = 0 },
@@ -365,10 +404,11 @@ return function(api)
     function H.ProtoID_ActivityPiggyBankPackBuy() api.refuse("ProtoID_ActivityPiggyBankPackBuy", "barang tidak ada") end
 
     function api.orders.ActivityPiggyBankPack(payId, grade)
-        local own, bank = piggy(), BANKS[grade or 0]
+        local own, list = piggy(), banks()
+        local bank = list[grade or 0]
         if not bank or bank.payId ~= payId then return "barang tidak ada" end
         if not api.packsOpen() then return "belum tersedia" end
-        if own.n >= #BANKS or grade ~= own.n + 1 then return "sudah dibeli" end
+        if own.n >= #list or grade ~= own.n + 1 then return "sudah dibeli" end
         if own.points < bank.full then return "belum penuh" end
         own.points, own.n = 0, own.n + 1
         api.save().piggy = own
@@ -385,7 +425,7 @@ return function(api)
     local bankMoved
     api.onPlay[#api.onPlay + 1] = function(points)
         local own = piggy()
-        if own.n >= #BANKS or own.points >= bankNow().full then return end
+        if own.n >= #banks() or own.points >= bankNow().full then return end
         own.points = math.min(own.points + points * PER_POINT, bankNow().full)
         api.save().piggy = own
         api.markDirty()
@@ -417,6 +457,13 @@ return function(api)
         step.free, step.paid = api.gift(990005000 + i, unpack(step[3])), api.gift(990005100 + i, unpack(step[4]))
     end
 
+    local function offered(step) return not (api.giftInShops(step.free) and api.giftInShops(step.paid)) end
+    local function steps()
+        local list = {}
+        for _, step in ipairs(STEPS) do if offered(step) then list[#list + 1] = step end end
+        return list
+    end
+
     local function chapterPacks()
         local own = api.save().chapterPacks or {}
         return { free = own.free or {}, paid = own.paid or {} }
@@ -430,22 +477,22 @@ return function(api)
     end
     local function stepRecords()
         local list = {}
-        for i, step in ipairs(STEPS) do list[i] = stepRecord(step) end
+        for i, step in ipairs(steps()) do list[i] = stepRecord(step) end
         return list
     end
     api.activity({ id = CHAPTERS, activityType = 60, entryClassify = "0", name = "Campaign Packs", sort = 903,
         activityButton = ICON .. "icon_05", bannerPic1 = WIDE_2, bannerText4 = "Reach chapters to open packs",
         content = "Every chapter in this list opens a free gift and a pack for diamonds. Each can be taken once.",
-        open = function() return api.packsOpen() end, red = function()
+        open = function() return api.packsOpen() and #steps() > 0 end, red = function()
             local own = chapterPacks()
-            for _, step in ipairs(STEPS) do if reached(step) and not own.free[step.key] then return true end end
+            for _, step in ipairs(steps()) do if reached(step) and not own.free[step.key] then return true end end
             return false
         end })
 
     function H.ProtoID_GetConditionPackageInfo(p)
         if tonumber(p.activityId) ~= CHAPTERS then return api.refuse("ProtoID_GetConditionPackageInfo", "paket tidak ada") end
         local list, gifts = {}, {}
-        for i, step in ipairs(STEPS) do
+        for i, step in ipairs(steps()) do
             list[i] = { id = step.id, activityId = CHAPTERS, type = 1, param1 = step.chapter, paramStr = "0#0", pic = "",
                 freeReplaceItem = "", payReplaceItem = "", freeGift = step.free,
                 payGift = step.paid, buyLimit = CHAPTER_LIMIT, payType = PAY_DIAMOND, payId = step.price }
@@ -459,7 +506,7 @@ return function(api)
     -- one tap collects the free gifts of every chapter reached
     function H.ProtoID_DrawConditionPackage(p)
         local own, rewards, some = chapterPacks(), {}, false
-        for _, step in ipairs(tonumber(p.activityId) == CHAPTERS and api.packsOpen() and STEPS or {}) do
+        for _, step in ipairs(tonumber(p.activityId) == CHAPTERS and api.packsOpen() and steps() or {}) do
             if reached(step) and not own.free[step.key] then
                 own.free[step.key], some = 1, true
                 for _, r in ipairs(api.giftRewards(step.free)) do rewards[#rewards + 1] = r end
@@ -476,7 +523,7 @@ return function(api)
     function H.ProtoID_ConditionPackageItemBuy(p)
         local name, step = "ProtoID_ConditionPackageItemBuy", STEPS[(tonumber(p.baseId) or 0) - CHAPTERS * 100]
         local own = chapterPacks()
-        local problem = (not step or tonumber(p.activityId) ~= CHAPTERS or not api.packsOpen()) and "paket tidak ada"
+        local problem = (not step or not offered(step) or tonumber(p.activityId) ~= CHAPTERS or not api.packsOpen()) and "paket tidak ada"
             or not reached(step) and "belum terbuka" or (own.paid[step.key] or 0) >= CHAPTER_LIMIT and "sudah dibeli"
         if problem then return api.refuse(name, problem) end
         own.paid[step.key] = (own.paid[step.key] or 0) + 1

@@ -10,7 +10,7 @@ return function(api)
     local SHARD, SSS_SHARD, SS_CARD, SSS_CARD = 55011, 55041, 50002, 50003
     local CORE, GOLD_CORE, AWAKEN, IRON, TOY = 320, 321, 317, 701, 52322
     local GOLD_GEAR, RED_GEAR, PLATINUM_GEAR, RAINBOW_GEAR = 37010, 35111, 35114, 52166
-    local PICTURE, BUTTON = "ui://资源_VIP/bg_tequan_0", "tex://UIDynamic/Activity1/anniu_icon_0"
+    local PICTURE, BUTTON = "ui://资源_VIP/bg_tequan_0", "tex://UIDynamic/Activity1/Activity1_01/anniu_icon_0"
 
     local kinds = RoleSystemOpenModel.BaseSystemType
     local function system(id) return function() return (RoleSystemOpenModel.CheckSystemOpenByType(id, false, false)) end end
@@ -86,7 +86,14 @@ return function(api)
     end
     local FULL = (LEVELS - 1) * LEVEL_EXP
     local function levelOf(own) return math.floor(own.exp / LEVEL_EXP) + 1 end
-    local function isOpen(pass) return api.packsOpen() and (not pass.open or pass.open()) end
+    -- a pass whose prizes are all in the shops is gone, but one that was paid for runs to the end of its month
+    local function needless(pass)
+        local own, ids = progress(pass), {}
+        if own.lane1 or own.lane2 then return false end
+        for i, item in ipairs(pass.items) do ids[i] = item[1] end
+        return api.inShops(ids)
+    end
+    local function isOpen(pass) return api.packsOpen() and (not pass.open or pass.open()) and not needless(pass) end
 
     local function waiting(pass, own)
         for lane = 0, pass.lanes do

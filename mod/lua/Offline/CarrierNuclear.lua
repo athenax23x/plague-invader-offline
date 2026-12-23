@@ -2,21 +2,37 @@
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local BOARD, BAG = 0, 1
-    local COLS, TOTAL, START_UNLOCK = 6, 60, 12
+    local COLS, TOTAL = 6, 60
     local ROWS = TOTAL / COLS
 
-    local function newGrid()
+    -- cells that are open from the start; the client counts the bought ones, and their price, from here
+    local function openCells(pos)
+        local rule = cfg("BaseGameConfig", GameConfigModel.CarrierNuclear)
+        return pos == BAG and rule.param3 or rule.param2
+    end
+
+    local function newGrid(pos)
         local g = {}
         for i = 0, TOTAL - 1 do
-            g[i + 1] = { id = i, state = i < START_UNLOCK and 1 or 0, coreId = 0 }
+            g[i + 1] = { id = i, state = i < openCells(pos) and 1 or 0, coreId = 0 }
         end
         return g
     end
 
+    local opened
     local function state()
         local S = api.save()
         if not S.nuclear then
-            S.nuclear = { nextId = 1, cores = {}, [BOARD] = newGrid(), [BAG] = newGrid() }
+            S.nuclear = { nextId = 1, cores = {}, [BOARD] = newGrid(BOARD), [BAG] = newGrid(BAG) }
+        end
+        if not opened then          -- older saves began with fewer cells
+            opened = true
+            for _, pos in ipairs({ BOARD, BAG }) do
+                for i = 1, openCells(pos) do
+                    local cell = S.nuclear[pos][i]
+                    if cell.state == 0 then cell.state = 1 api.markDirty() end
+                end
+            end
         end
         return S.nuclear
     end
@@ -434,20 +450,29 @@ return function(api)
         pushEffective(n)
     end
 
-    function H.ProtoID_TitanCoreUnlock(p)
-        local n = state()
-        local pos = tonumber(p.type or p.position) or BOARD
-        local grid = n[pos]
-        if not grid then return send("ProtoID_TitanCoreUnlock", 0, { msg = "tidak bisa" }) end
-        local list = {}
-        for i = 1, TOTAL do
-            if grid[i].state == 0 then
-                grid[i].state = 1
-                list[#list + 1] = api.copy(grid[i])
-                break
-            end
+    local function nextLocked(pos)
+        for _, cell in ipairs(state()[pos]) do if cell.state == 0 then return cell end end
+    end
+    local function unlock(pos)
+        local cell = nextLocked(pos)
+        if cell then
+            cell.state = 1
+            api.markDirty()
         end
-        if #list > 0 then api.markDirty() end
-        ok("ProtoID_TitanCoreUnlock", { type = pos, list = list })
+        ok("ProtoID_TitanCoreUnlock", { type = pos, list = { cell and api.copy(cell) } })
+    end
+
+    function H.ProtoID_TitanCoreUnlock(p)
+        local pos = tonumber(p.type or p.position) or BOARD
+        if pos ~= BOARD and pos ~= BAG then return send("ProtoID_TitanCoreUnlock", 0, { msg = "tidak bisa" }) end
+        unlock(pos)
+    end
+
+    -- the shop's part of it (ProtoID_ShopBuy); returns what is wrong
+    function api.buyCoreCell(bag, coin, price)
+        local pos = bag and BAG or BOARD
+        if not nextLocked(pos) then return "semua slot sudah terbuka" end
+        if not api.pay(coin, price) then return "diamond kurang" end
+        unlock(pos)
     end
 end

@@ -86,8 +86,8 @@ return function(api)
             lastAutoRefreshDate = now, forceRefreshDat = now, nextRefreshTime = midnight }
     end
 
-    -- Sent at login. The shop window puts shops it has no goods for at the end of its tabs, and then opens the wrong one.
-    function api.allShops()
+    -- the shops the player can walk into
+    local function shopTypes()
         if api.openEventShops then
             local good, why = pcall(api.openEventShops)
             if not good then api.olog("event shop failed: " .. tostring(why)) end
@@ -98,13 +98,49 @@ return function(api)
             local id = system and RoleSystemOpenModel.GetBaseSystemOpenIdByType(system)
             if seen[shopType] or (id and api.locked[id]) or #rowsFor(shopType) == 0 then return end
             seen[shopType] = true
-            list[#list + 1] = shopInfo(shopType)
+            list[#list + 1] = shopType
         end
         for _, style in ipairs({ SHOP_STYLE.City, SHOP_STYLE.Special, SHOP_STYLE.Friend }) do
             for _, shopType in ipairs(data:GetShopMenuListByStyle(style)) do put(shopType) end
         end
         put(SHOP_TYPE.MonthCarShop)
         return list
+    end
+
+    -- Sent at login. The shop window puts shops it has no goods for at the end of its tabs, and then opens the wrong one.
+    function api.allShops()
+        local list = shopTypes()
+        for i, shopType in ipairs(list) do list[i] = shopInfo(shopType) end
+        return list
+    end
+
+    -- Everything the shops always have for an endless currency; goods that share their place with others come and go.
+    local sold, soldAt
+    local function goods()
+        if sold and soldAt == api.save().roleLevel then return sold end
+        sold, soldAt = {}, api.save().roleLevel
+        for _, shopType in ipairs(shopTypes()) do
+            local places = {}
+            for _, row in ipairs(rowsFor(shopType)) do
+                if available(row) then places[row.sort] = places[row.sort] == nil and row end
+            end
+            for _, row in pairs(places) do
+                if row and api.isCurrency(row.cointype) then sold[row.itemID] = true end
+            end
+        end
+        return sold
+    end
+    -- item ids: true when the shops have every one of them, so an offer with these contents adds nothing
+    function api.inShops(ids)
+        for _, id in ipairs(ids) do
+            if not api.isCurrency(id) and not goods()[id] then return false end
+        end
+        return true
+    end
+    function api.giftInShops(gift)
+        local ids = {}
+        for i, r in ipairs(api.giftRewards(gift)) do ids[i] = r.a end
+        return api.inShops(ids)
     end
 
     function H.ProtoID_PushShopInfo(p)
@@ -138,6 +174,13 @@ return function(api)
     function H.ProtoID_ShopBuy(p)
         local ids, numbers = asList(p.shopIdList), asList(p.numberList)
         local function no(text) return send("ProtoID_ShopBuy", 0, { msg = text }) end
+        -- a cell of the Titan Core is a row of a shop without goods: what it sells is the cell
+        local cell = #ids == 1 and api.whole(ids[1]) and cfg("BaseShop", api.whole(ids[1]))
+        if cell and (cell.shopType == SHOP_TYPE.CarrierNuclearBoard or cell.shopType == SHOP_TYPE.CarrierNuclearBag) then
+            local problem = api.buyCoreCell(cell.shopType == SHOP_TYPE.CarrierNuclearBag, cell.cointype, cell.coinNum)
+            if problem then return no(problem) end
+            return ok("ProtoID_ShopBuy", { rewardList = {}, shopInfo = shopInfo(cell.shopType) })
+        end
         local shelves, order, taken = {}, {}, {}
         local newHeroes, coins, costs = 0, {}, {}
 

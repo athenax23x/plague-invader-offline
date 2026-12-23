@@ -7,7 +7,7 @@ return function(api)
     local PAGE, PHOTO, BOAT, COLLECT, RAFFLE, SHOP = 9400, 9401, 9402, 9403, 9404, 9405
     local BOAT_RANK, RAFFLE_RANK, BOAT_GOALS, COLLECT_GOALS = 9412, 9414, 9422, 9423
     local IN_PAGE, BADGE, DIAMOND, OTHERS = "32", 835, 1, 100
-    local PAGE_ART, EVENT_ART = "ui://资源_主题场景活动/", "tex://UIDynamic/Activity1/anniu_"
+    local PAGE_ART, EVENT_ART = "ui://资源_主题场景活动/", "tex://UIDynamic/Activity1/Activity1_01/anniu_"
     local function open() return api.packsOpen() end
     local function weekEnd() return (select(2, api.period("week"))) end
 

@@ -3,7 +3,7 @@
 return function(api)
     local H, ok, cfg = api.H, api.ok, api.cfg
     local MISSIONS, SIGN_IN = 9431, 9432
-    local ART, DIAMOND = "tex://UIDynamic/Activity1/anniu_", 1
+    local ART, DIAMOND = "tex://UIDynamic/Activity1/Activity1_01/anniu_", 1
     local function open() return api.packsOpen() end
     local lastGift = 990009000
     local function gift(...)

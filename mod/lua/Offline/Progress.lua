@@ -398,6 +398,23 @@ return function(api)
         return 0, 0, 0
     end
 
+    -- everything to its last level; the path of an awakening and the skills that were picked stay
+    function api.maxPotentials(h)
+        local all = state().potential
+        for _, p in ipairs(potentialRows(h)) do
+            local level = p.row.level
+            while true do
+                local row = cfg("BasePotential", p.row.id - p.row.level + level + 1)
+                if not row or row.heroid ~= p.row.heroid or row.sort ~= p.row.sort then break end
+                level = level + 1
+            end
+            all[h.id] = all[h.id] or {}
+            local own = all[h.id][p.row.sort] or {}
+            all[h.id][p.row.sort] = own
+            own.level = level
+        end
+    end
+
     local function potentialInfo(heroId)
         local h = api.save().heroes[heroId]
         local base, mine = {}, {}

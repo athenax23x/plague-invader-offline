@@ -1132,6 +1132,30 @@ local api = {
     save = function() return S end, later = function(fn) Server.Later(fn) end, formationRecord = formationRecord,
 }
 Server.Api = api
+
+-- Max: stars, level, potentials, awakening and what the hero wears, all at once and for free.
+function Server.MaxHero(heroId)
+    local h = S.heroes[tonumber(heroId) or 0]
+    local base = h and cfg("BaseHero", h.baseId)
+    if not base then return false end
+    while h.star < base.maxStar and cfg("BaseHeroStar", h.baseId * 100 + h.star + 1) do h.star = h.star + 1 end
+    local row = cfg("BaseHeroStar", h.baseId * 100 + h.star)
+    h.lv = math.max(h.lv, row and row.maxLv or 1)
+    api.maxPotentials(h)
+    markDirty()
+    ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = { heroRecord(h) } })
+    H.ProtoID_GetPotentialInfo({ heroId = h.id })
+    api.maxGear(h.id)
+    -- what follows a new level or star, like the shared level of the resonance
+    for _, name in ipairs({ "ProtoID_HeroLvUp", "ProtoID_HeroStarUp" }) do
+        for _, fn in ipairs(onRequest) do
+            local fine, problem = pcall(fn, name, { heroId = h.id })
+            if not fine then olog("after " .. name .. ": " .. tostring(problem)) end
+        end
+    end
+    return true
+end
+
 Server.PENDING = PENDING
 Server.UNFINISHED = UNFINISHED
 battles[BattleType.EBoss] = function(_, isWin)
@@ -1150,6 +1174,19 @@ local function blankSave()
     return { version = 1, nextHeroId = 100, heroes = {}, formations = {}, items = {}, roleName = "Commander",
         roleLevel = 1, regTime = now * 1000, curCamp = 1, hangBegin = now, drawCount = {}, drawDay = "",
         chapter = { curChapter = 1, curFloor = 0, drawChapterBoxListStr = "" } }
+end
+
+-- Stage 37-10 is the last one that a feature waits for. A save from before this rule that is well on its way (chapter 8)
+-- is taken there once; new accounts and those still at the beginning play their way.
+local ALL_OPEN, ON_ITS_WAY = { 37, 10 }, 8
+local function skipAhead()
+    if S.stageSkip then return end
+    S.stageSkip, dirty = 1, true
+    local at = S.chapter
+    if at.curChapter < ON_ITS_WAY or at.curChapter * 1000 + at.curFloor >= ALL_OPEN[1] * 1000 + ALL_OPEN[2] then return end
+    olog("stage " .. at.curChapter .. "-" .. at.curFloor .. " moved to " .. table.concat(ALL_OPEN, "-"))
+    S.stageSkip = at.curChapter * 1000 + at.curFloor
+    at.curChapter, at.curFloor = ALL_OPEN[1], ALL_OPEN[2]
 end
 
 -- Save.Load only asks for heroes: what else every save needs is filled in, and nothing that is there is changed.
@@ -1186,6 +1223,7 @@ local function newSave()
         if h then slots[#slots + 1] = h.id .. "," .. i .. ";" end
     end
     S.formations[FORMATION_STAGE] = { type = FORMATION_STAGE, heroListStr = table.concat(slots) }
+    S.stageSkip = 1
     dirty = true
 end
 
@@ -1198,6 +1236,7 @@ function Server.Init()
     else
         olog("save loaded")
         fillGaps()
+        skipAhead()
     end
 end
 

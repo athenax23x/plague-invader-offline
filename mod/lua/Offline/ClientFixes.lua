@@ -103,6 +103,85 @@ return function(Server, log)
                 return start(self, ...)
             end
         end,
+        -- the street board hid both ways to Mecha Evolution: the button for the skins and the icon on the main map
+        mechaEvolution = function()
+            require "UI/CarrierMain/ComCarrierMain"
+            local page, open = ComCarrierMain, RoleSystemOpenModel.CheckSystemOpenByType
+            local kind = RoleSystemOpenModel.BaseSystemType.CarrierEvolution
+            local refresh = page.RefrreshInfo_MenuInfo
+            function page:RefrreshInfo_MenuInfo(...)
+                refresh(self, ...)
+                self.BtnSkin.visible = (open(kind, false, false))
+            end
+            local list = ActivityModel.GetMainShowList
+            function ActivityModel.GetMainShowList(place, tab, ...)
+                local icons = list(place, tab, ...)
+                for _, icon in ipairs(MainIconModel.GetMainIconByArenaAndTab(place, tab, true)) do
+                    if icon.type == MainIconModel.FunctionType.CarrierEvolution and open(kind, false, false) then
+                        local at = 1
+                        while icons[at] and (icons[at].base and icons[at].base.iconPosition or icons[at].activity.sort) <= icon.iconPosition do at = at + 1 end
+                        table.insert(icons, at, { base = icon })
+                    end
+                end
+                return icons
+            end
+        end,
+        -- the purse listens from the moment it is made, and on the phone also after its window is gone
+        purse = function()
+            require "UI/CommonUI/ComMoneyMain"
+            local event, listen = HandlerBag.WND_EVENT_UPDATE_MONEY, ComMoneyMain.OnShownRegisterEvent
+            function ComMoneyMain:OnShownRegisterEvent(...)
+                listen(self, ...)
+                local changed = self.moneyCallBack
+                WindEvent.RemoveListener(event, changed)
+                local function guarded(...)
+                    local alive, update = pcall(function() return self.UpdateMoneyList end)
+                    if not alive or not update then return WindEvent.RemoveListener(event, guarded) end
+                    return changed(...)
+                end
+                self.moneyCallBack = guarded
+                WindEvent.AddListener(event, guarded)
+            end
+        end,
+        -- one button that takes a hero as far as it goes
+        maxHero = function()
+            local hero = require(uiTable.WndHeroMain.script)
+            local init, tabs = hero.DoInit, hero.UpdateBtnReBoth
+            local function raise(window)
+                local id = window.heroEntity:Id()
+                local good, why = pcall(Server.MaxHero, id)
+                if not good then return log("max hero failed: " .. tostring(why)) end
+                api.later(function()
+                    if not UIWindManage.IsShowWind("WndHeroMain") then return end
+                    WindEvent.Broadcast(HandlerHero.WND_EVENT_HERO_MAIN_CHANGE_TYPE, HREO_TAB.LevelUp)
+                    WindEvent.Broadcast(HandlerHero.WND_EVENT_HERO_MAIN_UPDATE, id)
+                    window:UpdateView(id)
+                    GlobalFunc.ShowTipWin("Hero maxed")
+                end)
+            end
+            function hero:DoInit(...)
+                init(self, ...)
+                self.offlineMax = false                 -- on the phone a field that was never set is an error, not nil
+                local button = UIPackage.CreateObject("公共ICON", "BtnCommon")
+                if not button then return end
+                button.title = "MAX"
+                button:SetScale(0.55, 0.55)               -- 400 x 140 at full size
+                button:SetXY(840, 40)
+                button.onClick:Set(function()
+                    UIModel.ShowCommonTip({ btnType = WND_COMMON_BTN_TYPE.TowButton, sureFun = function() raise(self) end,
+                        des = "Raise this hero to the highest level, stars, potentials and awakening, and max the gear it wears?" })
+                end, self)
+                self:AddChild(button)
+                self.offlineMax = button
+            end
+            -- called for every tab and every hero
+            function hero:UpdateBtnReBoth(...)
+                tabs(self, ...)
+                if not self.offlineMax then return end
+                self.offlineMax.visible = self.showType == COM_HERO_TYPE.Hero
+                    and (self.curHeroTab == HREO_TAB.LevelUp or self.curHeroTab == HREO_TAB.Equip or self.curHeroTab == HREO_TAB.Star)
+            end
+        end,
         -- after a lost fight on the map the window forgets its own mark, and the next reward stays on the screen
         eventReward = function()
             local reward = require(uiTable.WndEventShowReward.script)

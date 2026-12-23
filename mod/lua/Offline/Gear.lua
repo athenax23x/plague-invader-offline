@@ -750,6 +750,64 @@ return function(api)
         return out
     end
 
+    ---------------------------------------------------------------- everything a hero wears, raised as far as it goes
+    local function maxPiece(kind, g)
+        local info, c = KINDS[kind], row(kind, g)
+        while c and (g.setId or 0) == 0 and cfg(info.table, c.id + 1) do
+            c = cfg(info.table, c.id + 1)
+            g.quality = c.id % 100
+            if kind == "rune" and c.attrId == 0 then g.setId = randomSet(g.equipId, g.quality) or 0 break end
+        end
+        if kind == "equip" then g.skills, g.newSkills = rollSkills(g, g.skills), nil end
+        local limit
+        if (g.setId or 0) > 0 then
+            while setStarRow(g, (g.setStar or 0) + 1) do g.setStar = (g.setStar or 0) + 1 end
+            limit = setStarRow(g, g.setStar or 0)
+        end
+        while refineRow(g, (g.star or 0) + 1) and not (limit and (g.star or 0) >= limit.refineLvMax) do
+            g.starExp = math.max(g.starExp or 0, refineRow(g, g.star or 0).exp)
+            g.star = (g.star or 0) + 1
+        end
+    end
+
+    local function toyScore(heroId, g)
+        local toy, h = cfg("BaseToy", g.toyId), api.save().heroes[heroId]
+        return (toy and toy.exclusiveHeroId == h.baseId and 1e6 or 0) + (g.star or 0) * 1000 + (toy and toy.quality or 0)
+    end
+
+    -- free places are filled from the bag first
+    function api.maxGear(heroId)
+        for kind, info in pairs(KINDS) do
+            local ch = change(kind)
+            for slot = info.first, info.last do
+                local g = bestFree(kind, slot, heroId)
+                if g and g.heroId ~= heroId then wear(ch, g.id, heroId, slot) end
+            end
+            for _, g in pairs(copyKeys(G()[kind])) do
+                if g.heroId == heroId then
+                    maxPiece(kind, g)
+                    ch.ids[#ch.ids + 1] = g.id
+                end
+            end
+            ch.heroes[heroId] = true
+            commit(ch)
+        end
+        local ch, worn, best = change("toy")
+        for _, g in pairs(G().toy) do
+            if g.heroId == heroId then worn = g end
+            if g.heroId == 0 and (not best or toyScore(heroId, g) > toyScore(heroId, best)) then best = g end
+        end
+        if not worn and best then
+            putOn(ch, best, heroId)
+            for _, g in pairs(G().toy) do if g.heroId == heroId then worn = g end end
+        end
+        if not worn then return end
+        while cfg("BaseToyStar", worn.toyId * 100 + worn.star + 1) do worn.star = worn.star + 1 end
+        ch.heroes[heroId] = true
+        ch.ids[#ch.ids + 1] = worn.id
+        commit(ch)
+    end
+
     ---------------------------------------------------------------- toys
     local function wearToy(name, p)
         local g, heroId = G().toy[tonumber(p.id)], tonumber(p.heroId)

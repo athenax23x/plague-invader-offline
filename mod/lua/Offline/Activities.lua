@@ -66,7 +66,7 @@ return function(api)
             paramStr = "", content = "", bannerPic1 = "", bannerPic2 = "", bannerPic3 = "", bannerText1 = "",
             bannerText2 = "", bannerText3 = "", bannerText4 = "", bannerPic4 = "", itemTextShow = "", activityButton = "" }
         for key, value in pairs(a) do
-            if (key == "beginTime" or key == "endTime" or key == "subType") and type(value) == "function" then value = value() end
+            if (key == "beginTime" or key == "endTime" or key == "subType" or key == "paramStr") and type(value) == "function" then value = value() end
             if type(value) ~= "function" then one[key] = value end
         end
         if one.showEndTime == 0 then one.showEndTime = one.endTime end          -- shown as long as it runs
