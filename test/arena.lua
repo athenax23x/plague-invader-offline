@@ -39,9 +39,42 @@ step("loss", function() data:ClearAttackResult() attack(1) HandlerBattle.SendBat
 expect("loss keeps rank", data:GetSelfData():Rank() == target:Rank() and data:GetAttackResult().isWin == false, data:GetSelfData():Rank())
 step("skip", function() data:ClearAttackResult() attack(1) HandlerArena.SendArenaAttackResult(fightId(BattleType.ENArena)) end)
 expect("skip gives a result", data:GetAttackResult().isWin ~= nil, data:GetAttackResult().isWin)
+-- every quick fight counts for the tasks; daily 10007 asks for arena fights
+local function counted() return api.save().stats.arena or 0, api.save().tasks.daily.arena or 0 end
+local function daily10007()
+    HandlerTask.SendRoleDailyTaskList() frames(3)
+    for _, v in DataMgr.Get(TaskData):MapDailyTask():pairs() do if v:Id() == 10007 then return v end end
+end
+api.save().tasks.daily.arena = 0
+local total, today = counted()
+expect("daily 10007 starts open", daily10007():State() == 1 and daily10007():Progress() == 0, daily10007():Progress())
 step("quick fights", function() HandlerArena.SendArenaAttackTimes(4999, 5) end)
+local total5, today5 = counted()
+expect("five quick fights count as five", total5 == total + 5 and today5 == today + 5, total5 - total .. "/" .. today5 - today)
+expect("daily 10007 sees them", daily10007():State() == 2, daily10007():State() .. ":" .. daily10007():Progress())
 expect("free fights are counted", data:GetRoleArena().timesRemain == 12, data:GetRoleArena().timesRemain)
 expect("quick rewards", #data:GetRewardList() == 5, #data:GetRewardList())
+-- refused requests count nothing; a count out of range counts the fights that were really run
+local function quick(name, rank, count, fights)
+    local before, day = counted()
+    local used, points = api.save().arena.used, api.save().arena.points
+    step(name, function() HandlerArena.SendArenaAttackTimes(rank, count) end)
+    local after, later = counted()
+    expect(name .. ": counted", after - before == fights and later - day == fights, after - before .. "/" .. later - day)
+    expect(name .. ": paid", api.save().arena.used - used == fights and api.save().arena.points - points == 2 * fights,
+        api.save().arena.used - used .. "/" .. api.save().arena.points - points)
+end
+local arena, tickets = api.save().arena, api.save().items[MONEY_TYPE.Arena_Battle]
+local used, points = arena.used, arena.points
+quick("stronger place", 1, 5, 0)
+quick("own place", arena.rank, 5, 0)
+arena.used, api.save().items[MONEY_TYPE.Arena_Battle] = 16, nil
+quick("four free fights for five", 4999, 5, 0)
+arena.used = 0
+quick("too many", 4999, 50, 5)
+quick("zero", 4999, 0, 1)
+quick("two and a half", 4999, 2.5, 2)
+arena.used, arena.points, api.save().items[MONEY_TYPE.Arena_Battle] = used, points, tickets
 step("points gift", function() HandlerArena.SendGetArenaIntegralReward(1) end)
 expect("gift taken once", #data:GetRoleArena().giftsGotList == 1, #data:GetRoleArena().giftsGotList)
 open("ArenaReward")

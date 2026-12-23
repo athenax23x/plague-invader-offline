@@ -234,7 +234,7 @@ return function(api)
 
     -- quick fights against a weaker place always win and do not move the ladder
     function H.ProtoID_ArenaAttackTimes(p)
-        local count = math.max(1, math.min(tonumber(p.count) or 1, 5))
+        local count = math.max(1, math.min(math.floor(tonumber(p.count) or 1), 5))
         if (tonumber(p.targetRank) or 0) <= data().rank or not pay(count) then
             send("ProtoID_ArenaAttackTimes", 0, { msg = "tiket arena habis" })
             return
@@ -246,7 +246,7 @@ return function(api)
         end
         data().points = data().points + count * 2
         api.markDirty()
-        api.event("arena")
+        api.event("arena", count)
         ok("ProtoID_ArenaAttackTimes", { rewardList = list, arenaInfo = roleArena() })
     end
 
