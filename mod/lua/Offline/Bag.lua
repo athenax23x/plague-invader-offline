@@ -41,6 +41,27 @@ return function(api)
         end
     end
 
+    -- What `count` choice boxes give, nil when the choice makes no sense. Each box pays one entry. The window sends one pick
+    -- with the number 1 and means all the boxes; otherwise the numbers say how many boxes go to each pick.
+    local function choices(giftId, count, picks, numbers)
+        if type(picks) ~= "table" or type(numbers or {}) ~= "table" then return end
+        local list, boxes = {}, 0
+        for i, id in ipairs(picks) do
+            local itemId, n = api.whole(id), 1
+            if numbers and numbers[i] ~= nil then n = api.whole(numbers[i]) end
+            local each = itemId and chosen(giftId, itemId)
+            if not each or not n then return end
+            boxes = boxes + n
+            list[i] = { a = itemId, b = each * n }
+        end
+        if #list == 1 and boxes == 1 then
+            list[1].b = list[1].b * count
+        elseif boxes ~= count then
+            return
+        end
+        return merge(list)
+    end
+
     -- what one hour of AFK gives of an item; before it is unlocked, what the first stage with it gives
     local function perHour(itemId)
         for _, r in ipairs(api.afkRewards(3600)) do if r.a == itemId then return r.b end end
@@ -114,11 +135,10 @@ return function(api)
 
     ---------------------------------------------------------------- everything else
     function H.ProtoID_UseItemGift(p)
-        local itemId, count = (tonumber(p.id) or 0) - ID, math.floor(tonumber(p.count) or 0)
+        local itemId, count = (api.whole(p.id) or 0) - ID, api.whole(p.count)
         local base, have = cfg("BaseItem", itemId), api.save().items[itemId] or 0
         local function no(code) return send("ProtoID_UseItemGift", code or 0, { msg = "item tidak bisa dipakai" }) end
-        count = math.min(math.max(count, 1), have)
-        if not base or count < 1 then return no() end
+        if not base or not count or count > have then return no() end
         local kind, value, list = base.effectType1, tonumber(base.effectValue1) or 0, nil
         if kind == SHARD then
             local need = math.max(tonumber(base.synthesisCount) or 1, 1)
@@ -126,12 +146,8 @@ return function(api)
             if times < 1 then return no(1018) end
             count, list = times * need, open(value, times)
         elseif kind == CHOICE then
-            local picks, amounts = p.chooseItemIDList or {}, p.chooseCountList or {}
-            list = {}
-            for i, id in ipairs(picks) do
-                local each = chosen(value, tonumber(id))
-                if each then list[#list + 1] = { a = tonumber(id), b = each * count * math.max(tonumber(amounts[i]) or 1, 1) } end
-            end
+            list = choices(value, count, p.chooseItemIDList, p.chooseCountList)
+            if not list then return no() end
         elseif kind == AFK then
             local id = tonumber(base.effectValueStr) or 0
             list = { { a = id, b = math.max(math.floor(perHour(id) * value * count), 1) } }

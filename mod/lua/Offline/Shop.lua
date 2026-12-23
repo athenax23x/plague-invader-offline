@@ -127,47 +127,60 @@ return function(api)
         ok("ProtoID_RefreshShop", { shopInfo = shopInfo(shopType) })
     end
 
+    -- lists arrive as tables or as "5#6" texts; what is no number stays as it is and is refused later
+    local function asList(value)
+        if type(value) == "table" then return value end
+        local list = {}
+        for part in tostring(value or ""):gmatch("[^#,;|%s]+") do list[#list + 1] = part end
+        return list
+    end
+
+    -- All or nothing: the whole order is checked before any stock, cost or reward changes.
     function H.ProtoID_ShopBuy(p)
-        local ids, numbers = p.shopIdList or {}, p.numberList or {}
-        if type(ids) ~= "table" then ids = api.split(ids) end
-        if type(numbers) ~= "table" then numbers = api.split(numbers) end
-        local S, rewards, touched, shopType = api.save(), {}, {}, nil
+        local ids, numbers = asList(p.shopIdList), asList(p.numberList)
+        local function no(text) return send("ProtoID_ShopBuy", 0, { msg = text }) end
+        local shelves, order, taken = {}, {}, {}
+        local newHeroes, coins, costs = 0, {}, {}
+
+        local function onShelf(row)
+            shelves[row.shopType] = shelves[row.shopType] or shop(row.shopType).items
+            for _, item in ipairs(shelves[row.shopType]) do if item.shopId == row.id then return item end end
+        end
+
         for i, shopId in ipairs(ids) do
-            local row = cfg("BaseShop", tonumber(shopId))
-            local n = math.max(math.floor(tonumber(numbers[i]) or 1), 1)
-            if row and cfg("BaseItem", row.itemID).type == ITEM_TYPE.Hero then      -- heroes above the limit would be lost
-                local heroes = 0
-                for _ in pairs(S.heroes) do heroes = heroes + 1 end
-                if heroes + n * row.itemNum > HeroModel.MaxHaveNum() then
-                    send("ProtoID_ShopBuy", 0, { msg = "tempat hero penuh" })
-                    return
-                end
+            local id, n = api.whole(shopId), 1
+            if numbers[i] ~= nil then n = api.whole(numbers[i]) end
+            local row = id and cfg("BaseShop", id)
+            local base = row and cfg("BaseItem", row.itemID)
+            local item = base and onShelf(row)
+            if not n or not item then return no("barang tidak valid") end
+            taken[item] = (taken[item] or 0) + n
+            if item.leftCnt >= 0 and taken[item] > item.leftCnt then return no("stok habis") end
+            if base.type == ITEM_TYPE.Hero then newHeroes = newHeroes + n * row.itemNum end
+            local coin, cost = row.cointype, (row.coinNum or 0) * n
+            if cost > 0 and not api.isCurrency(coin) then
+                if not costs[coin] then coins[#coins + 1] = coin end
+                costs[coin] = (costs[coin] or 0) + cost
             end
-            if row then
-                for _, item in ipairs(shop(row.shopType).items) do
-                    if item.shopId == row.id then
-                        if item.leftCnt >= 0 then n = math.min(n, item.leftCnt) end
-                        local cost = (row.coinNum or 0) * n
-                        local paid = api.isCurrency(row.cointype) or cost == 0
-                        if not paid and (S.items[row.cointype] or 0) >= cost then
-                            api.addItem(row.cointype, -cost)
-                            paid = true
-                        end
-                        if paid and n > 0 then
-                            if item.leftCnt >= 0 then item.leftCnt = item.leftCnt - n end
-                            rewards[#rewards + 1] = { a = row.itemID, b = row.itemNum * n }
-                            shopType = row.shopType
-                            touched[row.shopType] = true
-                        end
-                        break
-                    end
-                end
-            end
+            order[#order + 1] = { row = row, item = item, n = n }
         end
-        if #rewards == 0 then
-            send("ProtoID_ShopBuy", 0, { msg = "stok habis atau bahan kurang" })
-            return
+        if #order == 0 then return no("barang tidak valid") end
+        if newHeroes > 0 then                                    -- heroes above the limit would be lost
+            for _ in pairs(api.save().heroes) do newHeroes = newHeroes + 1 end
+            if newHeroes > HeroModel.MaxHaveNum() then return no("tempat hero penuh") end
         end
+        local amounts = {}
+        for i, coin in ipairs(coins) do amounts[i] = string.format("%.0f", costs[coin]) end
+        if #coins > 0 and not api.pay(table.concat(coins, "#"), table.concat(amounts, "#")) then return no("bahan kurang") end
+
+        local rewards, touched, shopType = {}, {}, nil
+        for i, o in ipairs(order) do
+            if o.item.leftCnt >= 0 then o.item.leftCnt = o.item.leftCnt - o.n end
+            rewards[i] = { a = o.row.itemID, b = o.row.itemNum * o.n }
+            shopType = o.row.shopType
+            touched[shopType] = true
+        end
+        api.markDirty()
         api.grant(rewards)
         api.event("shopBuy")
         for st in pairs(touched) do

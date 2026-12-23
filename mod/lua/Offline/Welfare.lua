@@ -83,7 +83,7 @@ return function(api)
 
     local function claim(m)
         m.state, m.receiveTime = 2, os.time() * 1000
-        api.grant(m.gift)
+        if m.gift and #m.gift > 0 then api.grant(m.gift) end
         api.markDirty()
     end
 
@@ -93,7 +93,7 @@ return function(api)
         for _, m in ipairs(list) do last = math.max(last, m.id) end
         table.insert(list, 1, { id = last + 1, title = title, senderName = "Mode Offline", content = content,
             sendTime = os.time() * 1000, expire = -1, expireTime = -1, type = 1, case = 0, state = 0,
-            receiveTime = 0, titleParamList = "", contentParamList = "", systemJump = "", gift = gift })
+            receiveTime = 0, titleParamList = "", contentParamList = "", systemJump = "", gift = gift or {} })
         api.markDirty()
     end
 

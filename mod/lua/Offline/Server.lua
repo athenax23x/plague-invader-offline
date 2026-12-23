@@ -69,6 +69,12 @@ local function split(str)
     return list
 end
 
+-- A quantity or an id of a request: 1, 2, 3 ... or nil for anything else (zero, negative, broken, endless, no number)
+local function whole(value)
+    local n = tonumber(value)
+    if n and n >= 1 and n <= BIG and n == math.floor(n) then return n end
+end
+
 ---------------------------------------------------------------- feature unlocks
 -- Features that need other players, real money or a third party SDK stay locked.
 local LOCKED = {}
@@ -467,21 +473,33 @@ local function addItem(id, count)
     pushItems({ id })
 end
 
--- takes every "id#id" / "count#count" pair, or nothing when one of them is short
-local function pay(idText, countText)
-    local ids, counts = split(idText), split(countText)
-    for i, id in ipairs(ids) do
-        local need = counts[i] or 0
-        if id > 0 and need > 0 and not isCurrency(id) and (S.items[id] or 0) < need then return false end
+-- a number or a "5#6" text as a list; nil when it holds anything but whole numbers from 0 up
+local function amounts(value)
+    if value == nil then return {} end
+    if type(value) == "number" then
+        return value >= 0 and value < 1e15 and value == math.floor(value) and { value } or nil
     end
-    local used = {}
+    if type(value) ~= "string" or value:find("[^%d#,;|%s]") then return nil end
+    return split(value)
+end
+
+-- takes every "id#id" / "count#count" pair, or nothing when one of them is short or makes no sense
+local function pay(idText, countText)
+    local ids, counts = amounts(idText), amounts(countText)
+    if not ids or not counts then return false end
+    local total, used = {}, {}
     for i, id in ipairs(ids) do
-        local need = counts[i] or 0
-        if id > 0 and not isCurrency(id) and need > 0 then
-            S.items[id] = S.items[id] - need
-            used[#used + 1] = id
+        local need = counts[i]
+        if id > 0 and not need then return false end
+        if id > 0 and need > 0 and not isCurrency(id) then
+            if not total[id] then used[#used + 1] = id end
+            total[id] = (total[id] or 0) + need           -- an item can be listed more than once
         end
     end
+    for _, id in ipairs(used) do
+        if (S.items[id] or 0) < total[id] then return false end
+    end
+    for _, id in ipairs(used) do S.items[id] = S.items[id] - total[id] end
     if #used > 0 then
         markDirty()
         pushItems(used)
@@ -906,11 +924,14 @@ function H.ProtoID_ChallengeBossResult(p)
 end
 
 function H.ProtoID_ReceiveChapterBox(p)
-    local chapter = cfg("BaseChapter", tonumber(p.baseId))
+    local chapter = cfg("BaseChapter", whole(p.baseId) or 0)
     local taken = {}
     for _, id in ipairs(split(S.chapter.drawChapterBoxListStr)) do taken[id] = true end
-    local rewards = {}
-    if chapter and not taken[chapter.id] then
+    local rewards, at = {}, S.chapter
+    -- the same rule as the game's list of cleared chapters
+    local cleared = chapter and (chapter.id < at.curChapter
+        or (chapter.id == at.curChapter and at.curFloor >= chapter.pointNum))
+    if cleared and not taken[chapter.id] then
         local list = split(S.chapter.drawChapterBoxListStr)
         list[#list + 1] = chapter.id
         S.chapter.drawChapterBoxListStr = table.concat(list, ",")
@@ -1085,7 +1106,7 @@ local api = {
     refreshHeroes = refreshHeroes, heroTotal = heroTotal, statValues = statValues,
     battles = battles,
     H = H, ok = ok, send = send, cfg = cfg, markDirty = markDirty, olog = olog, split = split, copy = copy,
-    grant = grant, assemble = assemble, afkRewards = afkRewards, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, itemRecord = itemRecord,
+    grant = grant, assemble = assemble, afkRewards = afkRewards, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, whole = whole, itemRecord = itemRecord,
     heroRecord = heroRecord, addHero = addHero, pushOpen = pushOpen, roleRecord = roleRecord,
     BIG = BIG, ROLE_ID = ROLE_ID, vipLevel = vipLevel, onEnterGame = {},
     pushHang = function() ok("ProtoID_PushHangUpInfo", { roleHang = hangRecord() }) end,

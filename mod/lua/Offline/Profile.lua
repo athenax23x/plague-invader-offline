@@ -33,7 +33,7 @@ return function(api)
     end
 
     local function raise(name, row)
-        if not row or row.upLvItemId == 0 or not api.pay({ { a = row.upLvItemId, b = row.upLvItemCnt } }) then
+        if not row or row.upLvItemId == 0 or not api.pay(row.upLvItemId, row.upLvItemCnt) then
             return fail(name, "bahan tidak cukup")
         end
         local p, before = profile(), row.id - 1

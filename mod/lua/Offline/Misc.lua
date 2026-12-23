@@ -201,7 +201,9 @@ return function(api)
     end
 
     function H.ProtoID_GetHeroRollbackGift(p)
-        local kind, id = tonumber(p.type), tonumber(p.baseId)
+        local kind, id = api.whole(p.type), api.whole(p.baseId)
+        -- the hero book is the only one with a gift button
+        if kind ~= ATLAS_TYPE.Hero or not id or not cfg("BaseHero", id) then return fail("ProtoID_GetHeroRollbackGift") end
         local key = kind .. "_" .. id
         if state().book[key] then return fail("ProtoID_GetHeroRollbackGift") end
         state().book[key] = true
@@ -225,12 +227,16 @@ return function(api)
     end
 
     local byItem
-    api.grantByType[ITEM_TYPE.SecretTreasure] = function(item, count)
+    local function treasureOf(itemId)
         if not byItem then
             byItem = {}
-            each("BaseSecretTreasure", function(row) byItem[row.treasureItem] = row.id end)
+            each("BaseSecretTreasure", function(row) byItem[row.treasureItem] = { id = row.id, chip = row.universalItemId } end)
         end
-        local id = byItem[item.id]
+        return byItem[itemId]
+    end
+
+    api.grantByType[ITEM_TYPE.SecretTreasure] = function(item, count)
+        local id = treasureOf(item.id) and treasureOf(item.id).id
         if id and not state().treasure[id] then
             state().treasure[id] = 1
             count = count - 1
@@ -265,16 +271,18 @@ return function(api)
             roleSecretTreasureList = treasureList() })
     end
 
+    -- The exchange window: general collectibles of one quality (universalItemId) become the collectible that was open
+    -- (treasureItem), one for one. BaseSecretTreasure says which kind each collectible takes.
     function H.ProtoID_TransformSecretTreasure(p)
-        local count = math.floor(tonumber(p.count) or 0)
-        local srcId, dstId = tonumber(p.treasureItem), tonumber(p.universalItemId)
-        if count < 1 or not srcId or not dstId or not cfg("BaseItem", srcId) or not cfg("BaseItem", dstId) then
+        local count, wanted, chip = api.whole(p.count), api.whole(p.treasureItem), api.whole(p.universalItemId)
+        local row = wanted and treasureOf(wanted)
+        if not count or not row or not chip or row.chip ~= chip or api.isCurrency(chip) then
             return fail("ProtoID_TransformSecretTreasure", "bahan tidak valid")
         end
-        if not api.pay(tostring(srcId), tostring(count)) then
+        if not api.pay(chip, count) then
             return fail("ProtoID_TransformSecretTreasure", "bahan kurang")
         end
-        api.addItem(dstId, count)
+        api.grant({ { a = wanted, b = count } })
         ok("ProtoID_TransformSecretTreasure", {})
     end
 
