@@ -50,6 +50,16 @@ Idle's pack replaces Plague's. 2,888 of its 5,390 bundles (931 of 1,195 MB) are 
 - Going back to Build 7 after installing this: Build 7 does not remove the 77 client files, so its campaign would run on the wrong tables. Go back only with a build that has the new `ModInstaller`.
 - Guild, friend and share events need other players and stay closed.
 
+## Build 8
+
+Made on the owner's word on 23 December 2026 from a clean checkout of `9bd924c`, unsigned, sent to the owner directly. Not merged. Contents checked as in the table above. The ARM64 file is the same as in Build 7.
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `com.anotherworld.android.apk` | 28,414,911 | `3a3880326a5c840d2431b4541630d13b01363b1499760bb7841e85208cc66f97` |
+| `config.arm64_v8a.apk` | 117,343,559 | `e92616ab76767a8352c223e572b5554cff6f8bade628d7859e5d7758c9e67271` |
+| `AndroidManifest.xml` for the asset pack | 1,632 | `fb9385ba7081872c08e147148b52b0587d628efcc8c6bb5c7600897ea6665871` |
+
 ## Next action
 
-Build 8 on the owner's word: the owner replaces the manifest inside a copy of Idle's `install_time_pack.apk`, signs the three files with one key and installs them over the old build. Merging also needs the owner's word.
+The owner replaces the manifest inside a copy of Idle's `install_time_pack.apk`, signs the three files with the key of the build before and installs them together over it, without uninstalling. First evidence needed: the game starts, the old save is there, and one campaign fight runs. Merging needs the owner's word.

@@ -58,7 +58,7 @@ If starting new work from the latest tip, create a separate branch from `$tip` (
 7. **Early features and computer opponents** (`origin/feat/championship` @ `8f944cd`) — **PASS in the Linux simulator, QA NOT RUN** ([RIVALS-8f944cd.md](reports/RIVALS-8f944cd.md)): no feature waits for the campaign, and Normal, Pinnacle and 3v3 Arena and the Championship have opponents in six levels. 90/90 suite, 57,638/57,638 `test/save.lua`.
 8. **Idle Survivors features and asset pack** (`origin/feat/idle-client` @ `9bd924c`) — **PASS in the Linux simulator, Android and QA NOT RUN** ([IDLE-PORT-9bd924c.md](reports/IDLE-PORT-9bd924c.md)): everything from Idle Survivors except Explore the Street and features that need other players. Tests need the merged client, see README on that branch. 97/97 suite, 57,638/57,638 `test/save.lua`.
 9. **Next work:**
-   - Build 8 waits for the owner's word. Its first start on the phone must show that the new asset pack loads. Independent QA of `71af4f4..9bd924c` is still open. A PR toward `main` needs the owner's word. The owner signs APKs.
+   - Build 8 was made from `9bd924c` and sent to the owner unsigned on 23 December 2026. Its first start on the phone must show that the new asset pack loads. Independent QA of `71af4f4..9bd924c` is still open. A PR toward `main` needs the owner's word. The owner signs APKs.
    - Later backlog: any remaining event-only cash windows needing custom offline event schedules.
    - Always keep [Private inputs and reproduction](reports/INPUTS.md) rules: no APKs, keys, extracted game data, personal saves, or raw logs in Git.
 
