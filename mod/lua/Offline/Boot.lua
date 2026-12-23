@@ -184,7 +184,7 @@ for name in string.gmatch([[ChatMain WndChatOption WndChatFace
     WndContinueRecharge WndDayRechargeIntegral WndDailyRecharge WndDailyPay
     WndMonthFundShop WndBuyDailyGift WndCommunity WndSVIPQRCode WndInvite WndUseInviteCode
     WndGiftCode WndFriendMain WndFriendManage WndRankActivity
-    WndPeopleRankActivity WndMergeActivityRank WndWarOderMain WndWarOderBuy WndWarOderExp
+    WndPeopleRankActivity WndMergeActivityRank
     WndChampionBattleMain WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do
     ONLINE_ONLY[name] = true
 end

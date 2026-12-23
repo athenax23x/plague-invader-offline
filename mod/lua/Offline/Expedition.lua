@@ -264,6 +264,7 @@ return function(api)
         end
         if (isWin and not boss) then
             run.wave = run.wave + 1
+            api.passExp("expedition", 1)
             local key = "d" .. run.level
             d.best[key] = math.max(d.best[key] or 0, run.wave)
             collect(run, row.waveReward)
@@ -283,6 +284,7 @@ return function(api)
         if boss and boxes > 0 then
             local key = "d" .. run.level
             d.pass[key] = (d.pass[key] or 0) + 1
+            api.passExp("expedition", 1)
         end
         local rewards = finish()
         ok("ProtoID_ExpeditionBattleEnd", { isWin = isWin or boxes > 0, rewardList = rewards, roleExpedition = record() })

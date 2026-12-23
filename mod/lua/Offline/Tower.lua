@@ -159,6 +159,7 @@ return function(api)
         if not row or floor ~= cleared(w, camp) + 1 then return {} end
         w["camp" .. camp] = floor
         w.dayPass[camp] = (w.dayPass[camp] or 0) + 1
+        api.passExp("camp" .. camp, 1)
         local rewards = api.giftRewards(row.reward)
         api.grant(rewards)
         api.markDirty()

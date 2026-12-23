@@ -70,6 +70,7 @@ return function(api)
         end
         api.grant(rewards)
         api.markDirty()
+        api.passExp("campaign", 1)
         return rewards
     end
 
