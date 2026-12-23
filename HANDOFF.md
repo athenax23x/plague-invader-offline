@@ -11,7 +11,8 @@ The owner's first priority is **campaign progression and the side quests it requ
 | GitHub branch | Purpose |
 | --- | --- |
 | [docs/claude-cloud-handoff](https://github.com/athenax23x/plague-invader-offline/tree/docs/claude-cloud-handoff) | This guide and all verified reports. Always read the latest remote copy first. |
-| [fix/phone-build8](https://github.com/athenax23x/plague-invader-offline/tree/fix/phone-build8) | **Latest combined source tip** (`37f2d30`, tree `b4c1a578`). `9bd924c` plus the fixes from the first phone run of Build 8 and a strict interface simulator. 99/99 and 8/8 walks on Linux; **Android and independent QA NOT RUN**. See [PHONE-BUILD8-FIX-37f2d30.md](reports/PHONE-BUILD8-FIX-37f2d30.md). |
+| [fix/phone-build9](https://github.com/athenax23x/plague-invader-offline/tree/fix/phone-build9) | **Latest combined source tip** (`06e693e`, tree `044c3c18`). `37f2d30` plus the findings of the phone run of Build 9. 104/104 and 8/8 walks on Linux; **Android and independent QA NOT RUN**. See [PHONE-BUILD9-FIX-06e693e.md](reports/PHONE-BUILD9-FIX-06e693e.md). |
+| [fix/phone-build8](https://github.com/athenax23x/plague-invader-offline/tree/fix/phone-build8) | Contained in the tip, source of Build 9 (`37f2d30`, tree `b4c1a578`). `9bd924c` plus the fixes from the first phone run of Build 8 and a strict interface simulator. 99/99 and 8/8 walks on Linux; **Android and independent QA NOT RUN**. See [PHONE-BUILD8-FIX-37f2d30.md](reports/PHONE-BUILD8-FIX-37f2d30.md). |
 | [feat/idle-client](https://github.com/athenax23x/plague-invader-offline/tree/feat/idle-client) | Contained in the tip, source of Build 8 (`9bd924c`, tree `9b08f8fb`). Everything below on the client and asset pack of Idle Survivors, with its features. Simulator 97/97 on Linux; **Android and independent QA NOT RUN**. See [IDLE-PORT-9bd924c.md](reports/IDLE-PORT-9bd924c.md). |
 | [feat/championship](https://github.com/athenax23x/plague-invader-offline/tree/feat/championship) | Contained in the tip, and the fallback that still uses Plague's own asset pack (`8f944cd`, tree `0b33adf7`). Everything below plus all features open early and computer opponents in every arena and the Championship. Simulator 90/90 on Linux; **independent QA NOT RUN**. See [RIVALS-8f944cd.md](reports/RIVALS-8f944cd.md). |
 | [test/strict-lists](https://github.com/athenax23x/plague-invader-offline/tree/test/strict-lists) | Contained in the tip (`1ff487f`, tree `7ff599ac`). `a4abc19` plus a stricter simulator; the mod is the same. |
@@ -33,17 +34,17 @@ Use a clean cloud workspace with access to this repository. Check current branch
 git status --short --branch
 git fetch origin \
   refs/heads/docs/claude-cloud-handoff:refs/remotes/origin/docs/claude-cloud-handoff \
-  refs/heads/fix/phone-build8:refs/remotes/origin/fix/phone-build8 \
+  refs/heads/fix/phone-build9:refs/remotes/origin/fix/phone-build9 \
   refs/heads/fix/save-economy-hardening:refs/remotes/origin/fix/save-economy-hardening
 git show origin/docs/claude-cloud-handoff:reports/CHECKPOINTS.md
 
 # Verify latest combined tip (phone fixes on top of everything before)
-tip=origin/fix/phone-build8
-test "$(git rev-parse "$tip")" = 37f2d30a14a7d8194dddaaf2518bdcb561faef09 || exit 1
-test "$(git rev-parse "$tip^{tree}")" = b4c1a57878a326cad16432f018ddcca957b07358 || exit 1
+tip=origin/fix/phone-build9
+test "$(git rev-parse "$tip")" = 06e693e985124c02149363861f51186225371540 || exit 1
+test "$(git rev-parse "$tip^{tree}")" = 044c3c183ec646e4bcad2e6a5f572703cf17fea8 || exit 1
 ```
 
-If starting new work from the latest tip, create a separate branch from `$tip` (check `reports/CHECKPOINTS.md` first to see whether independent QA of `37f2d30` passed). Keep `main` (`29f52a6`) and `backup/build-7-85c137b` (`1678bed`) untouched. Read [AGENTS.md](AGENTS.md), [CODEMAP.md](CODEMAP.md), and only the relevant module/test files. Access any report from a source branch with `git show origin/docs/claude-cloud-handoff:reports/<FILE>.md`. The Windows checkout, T3 sessions and private Drive connections do not follow you into the cloud — remember **no merge to `main`, no force push, no APK signing, and no private assets/logs/saves/keys in Git**.
+If starting new work from the latest tip, create a separate branch from `$tip` (check `reports/CHECKPOINTS.md` first to see whether independent QA of `06e693e` passed). Keep `main` (`29f52a6`) and `backup/build-7-85c137b` (`1678bed`) untouched. Read [AGENTS.md](AGENTS.md), [CODEMAP.md](CODEMAP.md), and only the relevant module/test files. Access any report from a source branch with `git show origin/docs/claude-cloud-handoff:reports/<FILE>.md`. The Windows checkout, T3 sessions and private Drive connections do not follow you into the cloud — remember **no merge to `main`, no force push, no APK signing, and no private assets/logs/saves/keys in Git**.
 
 ## What is already done (stacked cleanly on Build 7 `85c137b` → `71af4f4`)
 
@@ -60,7 +61,7 @@ If starting new work from the latest tip, create a separate branch from `$tip` (
 8. **Idle Survivors features and asset pack** (`origin/feat/idle-client` @ `9bd924c`) — **PASS in the Linux simulator, Android and QA NOT RUN** ([IDLE-PORT-9bd924c.md](reports/IDLE-PORT-9bd924c.md)): everything from Idle Survivors except Explore the Street and features that need other players. Tests need the merged client, see README on that branch. 97/97 suite, 57,638/57,638 `test/save.lua`.
 9. **First phone run of Build 8** (`origin/fix/phone-build8` @ `37f2d30`) — **PASS in the Linux simulator, Android and QA NOT RUN** ([PHONE-BUILD8-FIX-37f2d30.md](reports/PHONE-BUILD8-FIX-37f2d30.md)): black map and city pages and ten smaller faults.
 10. **Next work:**
-   - Build 8 loads its asset pack on the phone but is not playable. Build 9 was made from `37f2d30` and given to the owner unsigned; the phone result is open. Independent QA of `71af4f4..37f2d30` is still open. A PR toward `main` needs the owner's word. The owner signs APKs.
+   - Build 8 loads its asset pack on the phone but is not playable. Build 9 was made from `37f2d30` and given to the owner unsigned; the owner ran it and called it good overall; the findings are fixed in `06e693e` ([PHONE-BUILD9-FIX-06e693e.md](reports/PHONE-BUILD9-FIX-06e693e.md)), Build 10 is not made. Independent QA of `71af4f4..37f2d30` is still open. A PR toward `main` needs the owner's word. The owner signs APKs.
    - Later backlog: any remaining event-only cash windows needing custom offline event schedules.
    - Always keep [Private inputs and reproduction](reports/INPUTS.md) rules: no APKs, keys, extracted game data, personal saves, or raw logs in Git.
 
