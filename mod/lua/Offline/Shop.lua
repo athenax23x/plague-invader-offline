@@ -68,7 +68,7 @@ return function(api)
         local S = api.save()
         S.shop = S.shop or {}
         local s, today = S.shop[shopType], os.date("%Y%m%d")
-        if not s or s.day ~= today then
+        if not s or (s.day or "") < today then        -- a clock set back brings no new goods
             s = { day = today, items = stock(shopType), refreshTimes = 0 }
             S.shop[shopType] = s
             api.markDirty()

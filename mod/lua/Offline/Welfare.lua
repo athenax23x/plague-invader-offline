@@ -21,7 +21,7 @@ return function(api)
     -- status 1 = can claim today, 3 = already claimed
     local function signRecord()
         local s = signState()
-        local claimed = s.last == os.date("%Y%m%d")
+        local claimed = (s.last or "") >= os.date("%Y%m%d")        -- also when the clock was set back
         local no = s.no
         if not claimed then
             no = s.no + 1

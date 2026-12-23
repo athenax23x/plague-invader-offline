@@ -94,7 +94,7 @@ return function(api)
     local function exchangeRecord()
         local e = state().exchange
         local today = os.date("%Y%m%d")
-        if e.day ~= today then
+        if (e.day or "") < today then        -- a clock set back starts no new day
             e.day, e.used = today, { 0, 0, 0 }
             api.markDirty()
         end

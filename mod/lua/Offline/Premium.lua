@@ -147,7 +147,7 @@ return function(api)
         local c = cards()["c" .. id] or { untilTime = 0 }
         local left = running(id) and math.max(math.ceil((c.untilTime - os.time()) / DAY) - 1, 0) or -1
         return { id = id, roleId = api.ROLE_ID, lastCount = left, funRecharge = 0, expireTime = c.untilTime,
-            todayGet = id ~= DOUBLE and c.day == os.date("%Y%m%d") and 1 or 0 }
+            todayGet = id ~= DOUBLE and (c.day or "") >= os.date("%Y%m%d") and 1 or 0 }
     end
 
     function H.ProtoID_MonthFundInfo()
@@ -204,7 +204,7 @@ return function(api)
         local card, today = CARDS[tonumber(p.id) or 0], os.date("%Y%m%d")
         if not card or not running(card.id) then return refuse("ProtoID_GetMonthFundGift", "kartu tidak aktif") end
         local c = cards()["c" .. card.id]
-        if c.day == today then return refuse("ProtoID_GetMonthFundGift", "sudah diambil") end
+        if (c.day or "") >= today then return refuse("ProtoID_GetMonthFundGift", "sudah diambil") end
         c.day = today
         local rewards = { { a = card.item, b = card.count * (running(DOUBLE) and 2 or 1) } }
         api.grant(rewards)
@@ -221,7 +221,10 @@ return function(api)
 
     ------------------------------------------------------------ login, and running out while playing
     local wasOn
-    local function look() return tostring(subscribed()) .. tostring(running(1)) .. tostring(running(2)) .. os.date("%d") end
+    local function look()
+        return table.concat({ tostring(subscribed()), tostring(running(1)), tostring(running(2)), tostring(running(DOUBLE)),
+            os.date("%Y%m%d") }, " ")
+    end
     api.onRequest[#api.onRequest + 1] = function()
         if not wasOn or wasOn == look() then return end
         wasOn = look()

@@ -12,11 +12,12 @@ return function(api)
             S.tasks = t
         end
         local today, week = os.date("%Y%m%d"), os.date("%Y%U")
-        if t.day ~= today then
+        -- later than, not different from: a clock set back starts no new day or week
+        if (t.day or "") < today then
             t.day, t.daily, t.claimed = today, {}, {}
             api.markDirty()
         end
-        if t.week ~= week then
+        if (t.week or "") < week then
             t.week, t.weekValue, t.drawIDList = week, 0, {}
             api.markDirty()
         end

@@ -702,7 +702,7 @@ end
 
 local function countDraw(funcType, n)
     local today = os.date("%Y%m%d")
-    if S.drawDay ~= today then
+    if (S.drawDay or "") < today then        -- a clock set back starts no new day
         S.drawDay = today
         for _, c in pairs(S.drawCount) do c.day = 0 end
     end
