@@ -48,7 +48,7 @@ check("five points are not enough", S.carrier.evolveRank == 1, S.carrier.evolveR
 UIWindManage.HideWind("WndCarrierEvolutionMain")
 
 S.chapter.curChapter, S.chapter.curFloor = 40, 1
-step("the rest of the vehicle", function() HandlerCarrier.Send_CarrierUpStar(6) HandlerCarrier.(37) end)
+step("the rest of the vehicle", function() HandlerCarrier.Send_CarrierUpStar(6) HandlerCarrier.Send_CarrierTransform(37) end)
 step("tasks again", function() HandlerCarrier.Send_AddCarrierTaskList() end)
 for form = 2, 5 do
     openPage()
