@@ -2,6 +2,8 @@
 
 **23 December 2026 · Build 7 · Plague Invader 1.0.38 (56) · ARM64**
 
+**Owner decision, 23 December 2026.** After campaign work, make every premium item in Plague Offline purchasable with existing Diamonds, including paid Perks. This supersedes the Idle audit recommendation to skip paid packs. Prices are undecided. Build 7 does not include this change.
+
 The owner's first priority is **campaign progression and the side quests it requires**. Check the latest [checkpoint register](reports/CHECKPOINTS.md) before choosing work. Reply to the owner in Indonesian. Write repository reports in English.
 
 ## Start on the correct source
