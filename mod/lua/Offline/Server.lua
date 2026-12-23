@@ -63,6 +63,12 @@ local function event(key, n)
     markDirty()
 end
 
+-- whether `today` is a later day than the saved one; a clock set back is not, a stamp that is no date always is
+local function newDay(saved, today)
+    saved = tostring(saved or "")
+    return not saved:find("^%d%d%d%d%d%d%d%d$") or saved < today
+end
+
 local function split(str)
     local list = {}
     for n in string.gmatch(tostring(str or ""), "%d+") do list[#list + 1] = tonumber(n) end
@@ -1105,6 +1111,7 @@ local api = {
     grant = grant, assemble = assemble, afkRewards = afkRewards, addItem = addItem, pay = pay, giftRewards = giftRewards, isCurrency = isCurrency, whole = whole, itemRecord = itemRecord,
     heroRecord = heroRecord, addHero = addHero, pushOpen = pushOpen, roleRecord = roleRecord,
     BIG = BIG, ROLE_ID = ROLE_ID, vipLevel = vipLevel, onEnterGame = {},
+    newDay = newDay,
     pushHang = function() ok("ProtoID_PushHangUpInfo", { roleHang = hangRecord() }) end,
     event = event, onEvent = onEvent, onRequest = onRequest, onHero = onHero, onGone = onGone, locked = LOCKED, grantRewards = grant,
     save = function() return S end, later = function(fn) Server.Later(fn) end, formationRecord = formationRecord,

@@ -10,7 +10,7 @@ return function(api)
                 chapterInfo = "", pause = 0, pass = {}, passTime = {} }
         end
         local today = os.date("%Y%m%d")
-        if S.godgun.day ~= today then
+        if api.newDay(S.godgun.day, today) then
             S.godgun.day = today
             S.godgun.playTimes = DAILY_TRIES
             S.godgun.buyDayTimes = 0

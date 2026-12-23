@@ -28,7 +28,7 @@ return function(api)
         local S, today = api.save(), os.date("%Y%m%d")
         S.march = S.march or {}
         local m = S.march
-        if m.day ~= today then
+        if api.newDay(m.day, today) then
             m.day, m.resets, m.refreshes = today, 0, 0
             newRun(m)
             api.markDirty()

@@ -9,7 +9,7 @@ return function(api)
             S.miniGame = { day = "", dayLotteryCnt = 0, buySweepCnt = 0 }
         end
         local today = os.date("%Y%m%d")
-        if S.miniGame.day ~= today then
+        if api.newDay(S.miniGame.day, today) then
             S.miniGame.day = today
             S.miniGame.dayLotteryCnt = 0
             S.miniGame.buySweepCnt = 0

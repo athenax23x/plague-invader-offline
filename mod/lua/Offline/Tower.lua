@@ -32,7 +32,7 @@ return function(api)
         local S = api.save()
         S.tower = S.tower or { day = "", dayPass = {}, exDrawn = {} }
         local w, today = S.tower, os.date("%Y%m%d")
-        if w.day ~= today then
+        if api.newDay(w.day, today) then
             w.yesterday99 = w.openSky and cleared(w, SKY) or w.camp99 or 0
             -- nothing cleared yet: nothing to collect
             w.yesterdayClaimed = w.yesterday99 == 0
@@ -95,7 +95,7 @@ return function(api)
     -- how many are left today; count uses that many up
     function api.instantWins(systemId, count)
         local S, today = api.save(), os.date("%Y%m%d")
-        if not S.instant or S.instant.day ~= today then S.instant = { day = today, used = {} } end
+        if not S.instant or api.newDay(S.instant.day, today) then S.instant = { day = today, used = {} } end
         local used, key = S.instant.used, "s" .. systemId
         if (count or 0) > 0 then
             used[key] = (used[key] or 0) + count

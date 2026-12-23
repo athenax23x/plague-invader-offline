@@ -10,7 +10,7 @@ return function(api)
                 baseId = 0, hp = 0, bossHp = 0, pause = 0, pass = {} }
         end
         local today = os.date("%Y%m%d")
-        if S.giant.day ~= today then
+        if api.newDay(S.giant.day, today) then
             S.giant.day = today
             S.giant.playTimes = DAILY_TRIES
             S.giant.buyDayTimes = 0

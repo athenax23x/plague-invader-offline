@@ -10,7 +10,7 @@ return function(api)
                 baseId = 0, intearal = 0, stageInfo = "", levels = {} }
         end
         local today = os.date("%Y%m%d")
-        if S.digitalStorm.day ~= today then
+        if api.newDay(S.digitalStorm.day, today) then
             S.digitalStorm.day = today
             S.digitalStorm.playTimes = DAILY_TRIES
             S.digitalStorm.buyDayTimes = 0

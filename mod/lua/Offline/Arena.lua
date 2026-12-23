@@ -14,7 +14,7 @@ return function(api)
         local S, today = api.save(), os.date("%Y%m%d")
         S.arena = S.arena or { rank = LAST, best = LAST, moved = {}, records = {}, nextRecord = 1, vow = "" }
         local a = S.arena
-        if a.day ~= today then a.day, a.used, a.points, a.gifts = today, 0, 0, {} end
+        if api.newDay(a.day, today) then a.day, a.used, a.points, a.gifts = today, 0, 0, {} end
         return a
     end
 
@@ -276,7 +276,7 @@ return function(api)
     -- yesterday's place is paid by mail on the first login of a new day
     api.onEnterGame[#api.onEnterGame + 1] = function()
         local a = data()
-        if a.paidDay ~= a.day then
+        if api.newDay(a.paidDay, a.day) then
             if a.paidDay and a.rank < LAST then
                 local t = ConfigMgr.Get(ConfigData.BaseArenaDaliyReward)
                 for i = 1, t:GetCount() do
