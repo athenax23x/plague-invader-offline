@@ -199,8 +199,10 @@ return function(api)
         me.carPoint = me.carPoint + row.carPoint
         local rewards = api.giftRewards(row.reward)
         api.grant(rewards)
-        reply("ProtoID_DrawCarrierEvolveTaskReward",
-            { task = { id = row.id, state = 3, progress = target }, rewardList = rewards })
+        api.markDirty()
+        -- no new list here: the open page keeps the one it has and would miss every later claim
+        ok("ProtoID_DrawCarrierEvolveTaskReward", { roleCarrierObj = record(),
+            task = { id = row.id, state = 3, progress = target }, rewardList = rewards })
         for _, t in ipairs(taskList()) do
             if t.state ~= 3 then return end
         end

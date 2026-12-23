@@ -28,6 +28,7 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "second_watch second_watch"
   echo "core_login core_login"; echo "core_login_early core_login early"
   echo "daily_box daily_box"
+  echo "vehicle_forms vehicle_forms"
 })
 jobs="$jobs"$'\nphone_log phone_log'
 names=$(cut -d' ' -f1 <<< "$jobs"); twice=$(sort <<< "$names" | uniq -d)
