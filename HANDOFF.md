@@ -2,7 +2,7 @@
 
 **23 December 2026 · Build 7 · Plague Invader 1.0.38 (56) · ARM64**
 
-**Owner decision, 23 December 2026.** After campaign work, make every premium item in Plague Offline purchasable with existing Diamonds, including paid Perks. This supersedes the Idle audit recommendation to skip paid packs. Prices are undecided. Build 7 does not include this change.
+**Owner decision, 23 December 2026.** After campaign work, make every premium item in Plague Offline purchasable with existing Diamonds, including paid Perks. This supersedes the Idle audit recommendation to skip paid packs. **Diamonds remain unlimited (`999,999,999`),** confirmed by the owner on 23 December 2026 — so Diamond-returning products do not create finite-currency loops, and "buy with Diamonds" acts as an unlock/claim flow. Prices are undecided. Build 7 does not include this change.
 
 The owner's first priority is **campaign progression and the side quests it requires**. Check the latest [checkpoint register](reports/CHECKPOINTS.md) before choosing work. Reply to the owner in Indonesian. Write repository reports in English.
 
@@ -31,7 +31,7 @@ If starting new work from this baseline, create a separate branch for the specif
 
 1. [Campaign and quest audit](reports/CAMPAIGN.md). Reconciled Build 7 audit complete; local-only candidate `56e6eee` (3 per-bug branches covering B3.1 MAIN 49 / old-save MAIN 42 & 51, AFK fragments / MAIN 17, and concurrent tower results) awaits independent QA before any push or merge.
 2. [Save Integrity and Economy Stress Test QA](reports/SAVE-ECONOMY-QA.md), [Build 7 independent QA](reports/INDEPENDENT-QA.md), [Build 7 QA](reports/QA.md) and [all 67 simulator results](reports/SUITE.md). Review the Save Integrity (1 P1, 2 P2, 3 P3) and Economy Stress Test (1 P1, 10 P2) findings before hardening or finite-currency changes. [Crawler triage](reports/CRAWLER.md) explains the 18 diagnostic errors and 13 unsupported request types.
-3. [Premium, top-up and Perks audit](reports/PREMIUM.md) and [181-row product inventory](reports/inventory.csv). Static mapping complete. Pending owner decision after campaign work: keep Diamonds unlimited (`999,999,999`) or convert to a real finite balance before pricing and implementation.
+3. [Premium, top-up and Perks audit](reports/PREMIUM.md) and [181-row product inventory](reports/inventory.csv). Static mapping complete. Owner confirmed **Diamonds stay unlimited (`999,999,999`)**; implementation remains queued after campaign work, with prices and server-only pack contents to be defined.
 4. [Private inputs and reproduction](reports/INPUTS.md). Two standalone checks can run without Drive. Keep private input files, APKs, keys, extracted game data, personal saves and raw logs outside Git.
 5. [Idle Survivors audit](reports/IDLE.md). Backlog after campaign (corrected for 10,000 Draw Gift Box and Ultimate Card). No Idle features are in Build 7.
 

@@ -244,7 +244,7 @@ Perks can loop too if the offline version copies the Diamond credit that came wi
 
 ### Decision for the owner, after the campaign work
 
-Keep Diamonds unlimited, or make them a real balance? If they stay unlimited, "buy with Diamonds" is a free claim and loops do not matter. If they become a balance, a starting amount, earning rules and save migration are needed first, and the products above need purchase limits.
+**Decided by owner (23 December 2026): Keep Diamonds unlimited (`999,999,999`).** Because Diamonds remain unlimited, "buy with Diamonds" acts as a free unlock/claim flow, the 17 Diamond-returning products above do not create finite-currency loops, and no finite-balance save migration is required. Remaining work after campaign: assign Diamond display prices, decide server-side contents for empty/server-only packs, and fix the two Plague client bugs noted above (inverted timed Ad Perk check and condition-pack undefined variable).
 
 ## 10. Unresolved
 
