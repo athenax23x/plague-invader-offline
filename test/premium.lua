@@ -54,9 +54,9 @@ local page = main.m_curItem
 expect("with the perk page", type(page) == "table" and #page.tbAllGiftTab == 2, type(page) == "table" and #page.tbAllGiftTab)
 page:onClickGiftLab(WelfareModel.Type.Subscribe)
 frames(3)
-local PERKS = { 2, 3, 5, 6, 7, 8, 10 }
+local PERKS = { 2, 3, 5, 6, 7, 8, 10, 11 }
 local perkList = page.m_curItem.mapSubscribe
-expect("seven perks are listed", perkList:Size() == 7, perkList:Size())
+expect("eight perks are listed", perkList:Size() == 8, perkList:Size())
 local function row(id)
     local item = SubscribeItem:New()
     item:InitInfo(perkList:Find(id))
@@ -172,7 +172,7 @@ expect("nothing was saved for those", next(api.save().perks or {}) == nil, "")
 HandlerServer.SendClientCall(netEventIDs.ProtoID_GetMailList)
 frames(3)
 local mails = #(api.save().mail or {})
-for _, id in ipairs({ 2, 3, 5, 6, 8, 10 }) do
+for _, id in ipairs({ 2, 3, 5, 6, 8, 10, 11 }) do
     local item = row(id)
     local good = answer("ProtoID_GetActivityPrivilegeGift", function() fixedGifts(function() item:OnGetClick() frames(3) end) end)
     expect("perk " .. id .. " is bought with its button", good, "")

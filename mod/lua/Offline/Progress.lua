@@ -349,10 +349,35 @@ return function(api)
         return out
     end
 
+    -- the skill picked, in the strength of the level reached, and its place in the list; the last but one digit tells
+    -- which of the two paths of an awakening a skill belongs to
+    local function chosenSkill(row, own)
+        local first, place, n = 0, 1, 0
+        for text in tostring(row.skills):gmatch("%d+") do
+            local id = tonumber(text)
+            n = n + 1
+            if id == own.skill then return id, n end
+            if n == 1 or own.skill and row.sort == 6 and math.floor(id / 10) == math.floor(own.skill / 10) then first, place = id, n end
+        end
+        return row.sort ~= 6 and own.skill or first, place
+    end
+
     local function potentialRecord(heroId, row, own)
-        return { id = heroId * 100 + row.sort, roleHeroId = heroId, sort = row.sort,
-            skillsId = own.skill or tonumber(tostring(row.skills):match("%d+")) or 0,
+        return { id = heroId * 100 + row.sort, roleHeroId = heroId, sort = row.sort, skillsId = (chosenSkill(row, own)),
             changeSkillTimes = own.changes or 0 }
+    end
+
+    -- how far a hero is awakened: how often, the path chosen (1 or 2), and 1 when there is something to take back.
+    -- Heroes of the higher grades come awakened once, and keep that.
+    local function firstAwake(h) return cfg("BaseHero", h.baseId).quality1 <= 4 and 0 or 6 end
+    function api.awakening(h)
+        for _, p in ipairs(potentialRows(h)) do
+            if p.row.sort == 6 then
+                local _, place = chosenSkill(p.row, p.own)
+                return p.row.wakeTimes, p.row.wakeTimes > 0 and place or 0, p.row.level > firstAwake(h) and 1 or 0
+            end
+        end
+        return 0, 0, 0
     end
 
     local function potentialInfo(heroId)
@@ -409,6 +434,37 @@ return function(api)
         ok("ProtoID_PotentialUpStar", { rolePotential = potentialRecord(h.id, nextRow, own),
             nextPotential = { id = nextRow.id }, backMaterialList = {}, roleRuneList = {}, roleEquipList = {},
             roleToyList = {} })
+    end
+
+    -- Awakening Reset: the level goes, everything it took comes back
+    function H.ProtoID_AwakenHeroReturn(p)
+        local h, row, own = potentialOf(tonumber(p.potentialId) or 0)
+        local first = h and firstAwake(h)
+        if not h or row.sort ~= 6 or row.level <= first then return fail("ProtoID_AwakenHeroReturn", "belum di-awaken") end
+        local rule = cfg("BaseGameConfig", GameConfigModel.AwakenRetrun)
+        local prices = api.split(rule.paramStr)
+        if not api.pay(tostring(rule.param2), tostring(prices[row.wakeTimes + 1] or prices[#prices])) then
+            return fail("ProtoID_AwakenHeroReturn", "item kurang")
+        end
+        local back, order = {}, {}
+        for level = first + 1, row.level do
+            local step = cfg("BasePotential", row.id - row.level + level)
+            local ids, counts = api.split(step.materialId), api.split(step.materialCount)
+            for i, id in ipairs(ids) do
+                if id > 0 then
+                    if not back[id] then order[#order + 1] = id end
+                    back[id] = (back[id] or 0) + (counts[i] or 0)
+                end
+            end
+        end
+        local rewards = {}
+        for i, id in ipairs(order) do rewards[i] = { a = id, b = back[id] } end
+        own.level, own.skill, own.changes = first, nil, nil
+        api.grant(rewards)
+        api.markDirty()
+        ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = { api.heroRecord(h) } })
+        H.ProtoID_GetPotentialInfo({ heroId = h.id })
+        ok("ProtoID_AwakenHeroReturn", { rewardList = rewards })
     end
 
     function H.ProtoID_PotentialChangeSkills(p)

@@ -228,6 +228,19 @@ fight("march", BattleType.ECampaian, function()
     end
     HandlerChampion.SendChampionChallenge(100 + node, target, team)
 end)
+fight("world boss", BattleType.EWorldBoss, function()
+    local S = package.loaded["Offline/Server"].Data()
+    -- heroes on the bench are sent in while the fight goes on
+    local bench = {}
+    for i, baseId in ipairs({ 30014, 40002, 50004, 40003, 50006, 30014 }) do
+        S.heroes[200 + i] = S.heroes[200 + i] or { id = 200 + i, baseId = baseId, star = 13, lv = 300, lock = 0 }
+        bench[i] = (200 + i) .. "," .. i .. ";"
+    end
+    S.formations[181] = { type = 181, heroListStr = table.concat(bench) }
+    HandlerWorldBoss.SendGetWorldBossList() play(1)
+    S.worldBoss.tries = 3
+    HandlerWorldBoss.SendFightWorldBoss(S.worldBoss.id)
+end)
 print(string.format("pressed: speed %d, auto %d, pause %d, skill %d; mecha clips %d, revives %d", pressed.speed or 0, pressed.auto or 0,
     pressed.pause or 0, pressed.skill or 0, WORLD.clips or 0, revives))
 local seen = {}

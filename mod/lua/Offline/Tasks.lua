@@ -29,7 +29,7 @@ return function(api)
     local COUNTED = { [4] = "draw", [6] = "arena", [7] = "shopBuy", [17] = "afk", [18] = "quickAfk",
         [21] = "dailyDone", [30] = "carrierUp", [38] = "dismiss", [44] = "exchange", [48] = "faction",
         [57] = "institute", [74] = "heroic", [201] = "synthesize", [217] = "recast", [235] = "expedition",
-        [240] = "cityEvent", [255] = "honorCore", [273] = "rename", [274] = "community" }
+        [240] = "cityEvent", [255] = "honorCore", [273] = "rename", [274] = "community", [320] = "worldBoss" }
     -- guild and world chat need other players, so these never block a quest chain
     local AUTO = { [110] = true, [291] = true }
 

@@ -89,3 +89,67 @@ do
 end
 print("waiting", next(ServerModel.CacheCountMap or {}))
 report("progress")
+---------------------------------------------------------------- awakened heroes: the mark, the third step, taking it back
+do
+  local function check(what, good, value) print((good and "ok   " or "FAIL ") .. what .. (good and "" or " (" .. tostring(value) .. ")")) end
+  local shown, api, pd = live(), Server.Api, DataMgr.Get(PotentialSystemData)
+  local H, S = api.H, api.save()
+  local hero = api.addHero(30014)
+  hero.star, hero.lv = 13, 240
+  local function up(n, choice)
+    for _ = 1, n do H.ProtoID_PotentialUpStar({ potentialId = hero.id * 100 + 6, awakeningSkill = choice or -1 }) frames(1) end
+  end
+  local function entity() return DataMgr.Get(HeroData):GetHeroEntityById(hero.id) end
+  step("hero list", function() HandlerHero.SendGetHeroList() HandlerPotentialSystem.SendGetPotentialInfo(hero.id) frames(5) end)
+  check("a new hero is not awakened", entity():AwakeningTimes() == 0 and entity():IsAwakeningUpStar() == 0, entity():AwakeningTimes())
+  up(6)
+  check("awakened once", entity():AwakeningTimes() == 1 and entity():AwakeningSkill() == 1 and entity():IsAwakeningUpStar() == 1, entity():AwakeningTimes())
+  up(5)
+  local second = api.split(ConfigMgr.Get(ConfigData.BasePotential):GetById(pd:GetPotentialCfg(hero.id, 6).id + 1).skills)
+  up(1, second[2])
+  check("twice, on the second path", entity():AwakeningTimes() == 2 and entity():AwakeningSkill() == 2, entity():AwakeningSkill())
+  up(6)
+  local last = pd:GetPotentialCfg(hero.id, 6)
+  check("three times: the same path, the stronger skill", entity():AwakeningTimes() == 3 and entity():AwakeningSkill() == 2
+      and pd:GetRolePotentialInfo(hero.id, 6).skillsId == api.split(last.skills)[2], pd:GetRolePotentialInfo(hero.id, 6).skillsId)
+  up(1)
+  check("no fourth time", pd:GetPotentialCfg(hero.id, 6).level == 18, pd:GetPotentialCfg(hero.id, 6).level)
+
+  S.items[317], S.items[328] = 5, 5
+  local strong = api.heroRecord(hero).power
+  step("the reset page", function() open("WndRebirthMain", { type = HREO_TAB.AwakenReturn, heroEntity = entity() }) frames(5) end)
+  if shown.WndRebirthMain.curHeroTab ~= HREO_TAB.AwakenReturn then shown.WndRebirthMain:OnListMenuClick(HREO_TAB.AwakenReturn) frames(5) end
+  local page = shown.WndRebirthMain.curItem
+  if page ~= 0 and page.OnConfirmClick then
+    page.heroEntity = entity()
+    page.potentialCfg = pd:GetPotentialCfg(hero.id, 6)
+    step("page with a hero", function() page:RefreshView_Hero() end)
+    local promised = {}
+    for _, r in ipairs(page.rewardList or {}) do promised[r:BaseId()] = r:Num() end
+    S.items[316] = 0
+    step("without the item", function() HandlerHero.SendAwakenHeroReturn(hero.id * 100 + 6) frames(3) end)
+    check("it needs its item", entity():AwakeningTimes() == 3, entity():AwakeningTimes())
+    S.items[316] = 10
+    step("reset", function() HandlerHero.SendAwakenHeroReturn(hero.id * 100 + 6) frames(5) end)
+    check("not awakened any more", entity():AwakeningTimes() == 0 and entity():IsAwakeningUpStar() == 0 and api.heroRecord(hero).power < strong,
+        entity():AwakeningTimes())
+    check("four of the item for the third awakening", S.items[316] == 6, S.items[316])
+    check("what the page promised comes back", S.items[317] == 5 + (promised[317] or -1) and S.items[328] == 5 + (promised[328] or -1),
+        S.items[317] .. " " .. S.items[328])
+  else check("the reset page is there", false, page) end
+  step("reset again", function() HandlerHero.SendAwakenHeroReturn(hero.id * 100 + 6) HandlerHero.SendAwakenHeroReturn(5) frames(3) end)
+  check("nothing more to take back", S.items[316] == 6, S.items[316])
+
+  -- a hero of a higher grade comes awakened once
+  local high = api.addHero(10019)
+  if high then
+    high.star, high.lv = 13, 240
+    UIWindManage.HideWind("WndRebirthMain")
+    step("its potentials", function() HandlerHero.SendGetHeroList() HandlerPotentialSystem.SendGetPotentialInfo(high.id) frames(5) end)
+    H.ProtoID_AwakenHeroReturn({ potentialId = high.id * 100 + 6 })
+    for _ = 1, 12 do H.ProtoID_PotentialUpStar({ potentialId = high.id * 100 + 6 }) end
+    H.ProtoID_AwakenHeroReturn({ potentialId = high.id * 100 + 6 })
+    HandlerPotentialSystem.SendGetPotentialInfo(high.id) frames(5)
+    check("and keeps the first awakening", pd:GetPotentialCfg(high.id, 6).level == 6, pd:GetPotentialCfg(high.id, 6).level)
+  end
+end

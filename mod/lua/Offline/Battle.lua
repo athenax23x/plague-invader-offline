@@ -21,10 +21,12 @@ return function(api)
     end
 
     -- state(heroId) may give the hero's left life (0-10000) and energy; 0 leaves the hero out
-    local function teamUnits(teamType, zoneType, list, state)
+    -- reserve: heroes who wait outside, there may be none
+    local function teamUnits(teamType, zoneType, list, state, reserve)
         local S = api.save()
         local f = S.formations[teamType]
-        if not f or not tostring(f.heroListStr):find("%d") then f = S.formations[100] end
+        if reserve and not f then return end
+        if not reserve and not f or not reserve and not tostring(f.heroListStr):find("%d") then f = S.formations[100] end
         for id, pos in string.gmatch(tostring(f and f.heroListStr or ""), "(%d+),(%d+)") do
             local h = S.heroes[tonumber(id)]
             local r = h and api.heroRecord(h)
@@ -38,6 +40,7 @@ return function(api)
                 addSpecials(u, (api.heroTotal(h)))
                 u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, h.star, r.level or h.lv
                 u.m_soleId, u.angry = h.id, energy
+                u.m_awakeningTimes, u.m_awakeningSkill = r.awakeningTimes, r.awakeningSkill
                 u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
                 list[#list + 1] = u
             end
@@ -84,6 +87,7 @@ return function(api)
                 false, skills)
             addSpecials(u, m.total)
             u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, m.hero.star, r.level or m.hero.lv
+            u.m_awakeningTimes, u.m_awakeningSkill = r.awakeningTimes, r.awakeningSkill
             u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
             list[#list + 1] = u
         end
@@ -296,7 +300,8 @@ return function(api)
     -- zoneId and teamType may be lists, one entry per round
     -- opts: buffs = picked buffs as api.fightBuffs takes them, state = left life of each hero, enemyFormation = other enemies on this map,
     -- enemyLife = life the enemies start with (0-10000), rivals = one team per round from api.botTeams, share = their part
-    -- of the strength of the player's own team
+    -- of the strength of the player's own team, reserve = team of the heroes who can be sent in during the fight,
+    -- enemyHp, enemyMax = exact life of the only enemy
     function api.startBattle(fightType, zoneId, teamType, opts)
         opts = opts or {}
         local zoneIds = type(zoneId) == "table" and zoneId or { zoneId }
@@ -321,6 +326,13 @@ return function(api)
             local skills, addBonuses = api.fightBuffs(opts.buffs or {})
             addBonuses(list)
             modeBonuses(fightType, list)
+            local reserve = {}
+            if opts.reserve then
+                teamUnits(opts.reserve, zone.type, reserve, nil, true)
+                for n, u in ipairs(reserve) do u.objId = #list + n end
+                addBonuses(reserve)
+                modeBonuses(fightType, reserve)
+            end
             local ratio = opts.rivals and strength(list, 2) > 0 and strength(list, 1) * (opts.share or 1) / strength(list, 2)
             for _, u in ipairs(ratio and list or {}) do
                 for _, name in ipairs(u.side == 2 and { "hp", "maxHp", "atk", "def" } or {}) do
@@ -331,10 +343,11 @@ return function(api)
                 if opts.enemyLife and u.side == 2 and u.attrInfo.hp then
                     u.attrInfo.hp = math.max(math.floor(u.attrInfo.maxHp * opts.enemyLife / 10000), 1)
                 end
+                if opts.enemyHp and u.side == 2 and u.attrInfo.hp then u.attrInfo.hp, u.attrInfo.maxHp = opts.enemyHp, opts.enemyMax end
             end
             mine, theirs = mine + strength(list, 1), theirs + strength(list, 2)
             rounds[i] = { units = list, stronger = strength(list, 1) >= strength(list, 2) }
-            ok("ProtoID_GoToBattle", { battleHeros = list, formationId = zoneIds[i], fightType = fightType,
+            ok("ProtoID_GoToBattle", { battleHeros = list, battleReinforceHeros = reserve, formationId = zoneIds[i], fightType = fightType,
                 index = i, maxIndex = #zones, bfId = lastId, isBack = 0, battleVerify = 0, battleVerifyLog = 0,
                 formationBuffList = skills })
         end

@@ -369,5 +369,5 @@ return function(api)
 
     ---------------------------------------------------------------- answers that are simply empty
     function H.ProtoID_GetRoleTimesLimit() ok("ProtoID_GetRoleTimesLimit",
-        { roleTimesLimit = { heroRollBackTimes = 0, heroHighRollBackTimes = 0, drawRedPacketTimes = 999 } }) end
+        { roleTimesLimit = { heroRollBackTimes = 0, heroHighRollBackTimes = 0, wakeRollBackCount = 0, drawRedPacketTimes = 999 } }) end
 end

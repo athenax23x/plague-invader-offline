@@ -3,7 +3,7 @@
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local DIAMOND, SYSTEM = 1, 76
-    local EVENT, AFK, MAIN, DAILY, MECHA, AD = 2, 3, 5, 6, 7, 10
+    local EVENT, AFK, MAIN, DAILY, MECHA, AD, CRUSADE = 2, 3, 5, 6, 7, 10, 11
 
     -- icon: a picture, or the item whose picture is used. The game's tables have no texts for these.
     local PERKS = {
@@ -28,6 +28,9 @@ return function(api)
         { id = AD, price = 500, name = "Ad Perk", icon = 400,
             title = "Ad rewards without watching ads", tips = "No ads offline",
             des = "The offline game shows no ads. The perk counts as owned wherever the game asks for it." },
+        { id = CRUSADE, price = 2000, name = "World Crusade Perk", icon = 330,
+            title = "Stronger heroes against the World Boss", tips = "Works at once", buff = "810030#810031",
+            des = "One more fight against every World Boss. All heroes deal 20% more damage and take 20% less in it." },
     }
     local byId = {}
     for _, perk in ipairs(PERKS) do byId[perk.id] = perk end
@@ -109,6 +112,7 @@ return function(api)
         end
         ok("ProtoID_GetActivityPrivilegeGift", { roleActivitys = records() })
         if perk.id == DAILY then H.ProtoID_DrechargePackage() end
+        if perk.id == CRUSADE then api.moreWorldBoss() end
     end
 
     ------------------------------------------------------------ what the game asks about perks
