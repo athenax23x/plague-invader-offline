@@ -66,7 +66,8 @@ return function(api)
         if kind == 41 then return (heroStat("lv", p2)) end
         if kind == 42 then return S.carrier and S.carrier.level or 1 end
         if kind == 43 then return towerBest({ 1, 2, 3, 4, 5 }) end
-        if kind == 45 then return S.resonanceSlots or 0 end
+        -- the slots themselves: some are open from the start and older saves have no count of them
+        if kind == 45 then return math.max(S.resonanceSlots or 0, api.openSlots()) end
         if kind == 104 then local n = 0 for _ in pairs(S.gear and S.gear.toy or {}) do n = n + 1 end return n end
         if kind == 222 then return (heroStat("quality", p2)) end
         if kind == 238 then
@@ -343,8 +344,23 @@ return function(api)
         end
     end
 
+    -- Build 7 began to count these two; what an older save already shows is not asked for again
+    local function countEarlier()
+        local S = api.save()
+        local before = { heroic = S.story and (S.story.group or 0) > 0 and 1 or 0,
+            expedition = S.expedition and S.expedition.fights or 0 }
+        S.stats = S.stats or {}
+        for key, n in pairs(before) do
+            if n > (S.stats[key] or 0) then
+                S.stats[key] = n
+                api.markDirty()
+            end
+        end
+    end
+
     api.onEnterGame[#api.onEnterGame + 1] = function()
         sent = {}
+        countEarlier()
         local main = mainRecord()
         changed("main", { id = main.mainTaskId, state = main.state, progress = main.progress })
         ok("ProtoID_UpdateMainTask", { roleMainTask = main })

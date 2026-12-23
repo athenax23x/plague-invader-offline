@@ -88,6 +88,7 @@ return function(api)
         for _ in pairs(state().slots) do n = n + 1 end
         return n
     end
+    api.openSlots = countSlots
 
     function H.ProtoID_ResonanceUnlockPos(p)
         local id = tonumber(p.baseId)
