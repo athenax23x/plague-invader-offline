@@ -79,6 +79,8 @@ return function(api)
         if not row then return send("ProtoID_FightSuperShot", 0, { msg = "level tidak ditemukan" }) end
         -- the page never shows this count: a run costs a game voucher and those do not run out
         g.playTimes = math.max(g.playTimes - 1, 0)
+        api.event("godGun")
+        api.event("miniGame")
         if sweep == 1 then
             g.integral = GodGunModel.GetSweepScore(diff) or 0
             local rewards = rewardFor(diff, g.integral)

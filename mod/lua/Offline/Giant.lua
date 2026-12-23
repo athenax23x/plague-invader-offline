@@ -100,6 +100,7 @@ return function(api)
         -- the page never shows this count: a run costs a game voucher and those do not run out
         g.playTimes = math.max(g.playTimes - 1, 0)
         api.event("titan")
+        api.event("miniGame")
         if isSweep == 1 then
             local score = scoreOf(row)
             local rewards = rewardFor(row, score)
