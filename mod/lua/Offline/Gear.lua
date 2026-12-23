@@ -93,7 +93,7 @@ return function(api)
     end
 
     -- one random skill per slot; two slots never hold the same kind of skill
-    local function rollSkills(g, keep)
+    local function rollSkills(g, keep, random)
         local c = row("equip", g)
         local out, taken = {}, {}
         for i, group in ipairs(api.split(tostring(c and c.skillRandom or ""))) do
@@ -110,7 +110,7 @@ return function(api)
                         sum = sum + r.weight
                     end
                 end
-                local at = math.random() * sum
+                local at = (random or math.random)() * sum
                 for _, r in ipairs(list) do
                     at = at - r.weight
                     if at <= 0 then pick = r.skillId break end
@@ -124,6 +124,9 @@ return function(api)
         end
         return out
     end
+
+    function api.rollWatchSkills(g, random) return rollSkills(g, nil, random) end
+    function api.gearReady() G() end
 
     -- saves from before stacks and watch skills existed
     local function tidy()

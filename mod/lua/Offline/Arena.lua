@@ -1,4 +1,5 @@
--- Arena: a ladder of 5000 computer players taken from the game's own robot table.
+-- Arena: a ladder of 5000 computer players. Names and faces come from the game's own robot table, their teams from
+-- Bots.lua: the offered opponents go from five steps below the player up to an equal, so there is always a choice.
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local LAST = 5000          -- the ladder's last place; also "not ranked yet"
@@ -23,11 +24,33 @@ return function(api)
 
     function api.robotName(id) return FIRST[id % #FIRST + 1] .. " " .. SECOND[id % #SECOND + 1] end
 
+    local function myPower()
+        local S = api.save()
+        if not S.power then api.roleRecord() end
+        return S.power or 0
+    end
+
+    -- how far below the player a place stands: the offered ones by their order, the rest by the ladder
+    local function gapAt(rank)
+        local targets = data().targets or {}
+        for i, place in ipairs(targets) do
+            if place == rank and #targets > 1 then
+                return math.floor((i - 1) * api.BOT_GAPS / (#targets - 1) + 0.5)
+            end
+        end
+        return api.botGap(rank, LAST)
+    end
+    local function shareAt(rank, id)
+        return api.botShare(gapAt(rank), rank <= 10 and 11 - rank or id)
+    end
+
     local function robotRecord(id, rank)
         local row = cfg("BaseArenaNpc", id)
         if not row then return end
-        return { id = -id, roleId = -id, serId = 1, rank = rank, power = row.arenaPower, score = row.arenaPower,
-            name = api.robotName(id), lv = row.lv, vipLv = 0,
+        local gap = gapAt(rank)
+        local power = math.floor(myPower() * shareAt(rank, id))
+        return { id = -id, roleId = -id, serId = 1, rank = rank, power = power, score = power,
+            name = api.robotName(id), lv = math.max(api.save().roleLevel - gap, 1), vipLv = 0,
             icon = row.icon, headFrame = 0, curHead = 0, image = 0, designation = 0, guildName = "", guildId = 0 }
     end
 
@@ -177,7 +200,7 @@ return function(api)
         -- the arena info is the answer: the game trips over a successful ProtoID_ArenaAttack
         H.ProtoID_GetArenaInfo()
         api.startBattle(BattleType.ENArena, PLAYER_ZONE, FORMATION_LOG_TYPE.Attack,
-            { enemyFormation = cfg("BaseArenaNpc", pending.id).formationId })
+            { rivals = api.botTeams(pending.id, gapAt(rank)), share = shareAt(rank, pending.id) })
     end
 
     -- settles the running fight once; the game shows it when it asks or when the fight is over
@@ -256,7 +279,17 @@ return function(api)
 
     -- the player's own team, shown when the player's card is opened from a list
     function H.ProtoID_GetRoleFormation(p)
-        local S, wanted = api.save(), tonumber(p.formationType) or 100
+        local S, wanted, id = api.save(), tonumber(p.formationType) or 100, tonumber(p.roleId) or 0
+        if id < 0 and cfg("BaseArenaNpc", -id) then
+            local rank = -id
+            for key, robot in pairs(data().moved) do if robot == -id then rank = tonumber(key:sub(2)) end end
+            local formation, list = api.botFormation(-id, gapAt(rank), wanted)
+            local info = api.roleRecord()
+            for key, value in pairs(robotRecord(-id, rank)) do info[key] = value end
+            info.heroPower, info.maxPower = info.power, info.power
+            ok("ProtoID_GetRoleFormation", { formation = formation, heroList = list, roleInfo = info })
+            return
+        end
         local f = S.formations[wanted]
         if not f or not tostring(f.heroListStr):find("%d") then f = S.formations[100] end
         if tonumber(p.roleId) ~= api.ROLE_ID or not f then

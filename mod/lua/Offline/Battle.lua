@@ -12,8 +12,7 @@ return function(api)
         atkSpeedpct = "atkSpeedpct", ignDefpct = "baseIgnoreDef", atkErpct = "atkErpct", pveDamageAdd = "pvDamageAdd",
         pveDamageReduce = "pvDamageReduce", parry = "parryProValue", rout = "routProValue", exDamageAdd = "exDamageAdd",
         exDamageReduce = "exDamageReduce", exrecoveryRate = "exrecoveryRate" }
-    local function addSpecials(u, h)
-        local total = api.heroTotal(h)
+    local function addSpecials(u, total)
         for column, name in pairs(SPECIAL) do
             local value = (total[column] or 0) + (total.special[column] or 0)
             if value ~= 0 then u.attrInfo[name] = (u.attrInfo[name] or 0) + value end
@@ -36,7 +35,7 @@ return function(api)
                 for _, skillId in ipairs(api.extraSkills(h)) do skills[#skills + 1] = skillId end
                 local u = builder():HeroCfgToHeroInfo(h.baseId, 1, tonumber(pos),
                     { hp = math.max(math.floor(r.hp * life / 10000), 1), maxHp = r.hp, atk = r.atk, def = r.def }, false, skills)
-                addSpecials(u, h)
+                addSpecials(u, (api.heroTotal(h)))
                 u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, h.star, r.level or h.lv
                 u.m_soleId, u.angry = h.id, energy
                 u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
@@ -61,6 +60,21 @@ return function(api)
             isFighting = false, speed = LEADER_SPEED * 0.01, attrInfo = {}, skillIds = {} }
         unit.objId, unit.waveNum, unit.realWaveNum, unit.isPos, unit.iType = #list + 1, 1, 1, 0, zoneType
         list[#list + 1] = unit
+    end
+
+    -- an opponent from Bots.lua, one fighter each; share is its part of the strength of the player's own team
+    local function rivalUnits(team, zoneType, list)
+        for _, m in ipairs(team) do
+            local r = m.record
+            local skills = { r.skill1, r.skill2, r.skill3, r.skill4 }
+            for _, skillId in ipairs(m.skills) do skills[#skills + 1] = skillId end
+            local u = builder():HeroCfgToHeroInfo(m.hero.baseId, 2, m.pos, { hp = r.hp, maxHp = r.hp, atk = r.atk, def = r.def },
+                false, skills)
+            addSpecials(u, m.total)
+            u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, m.hero.star, r.level or m.hero.lv
+            u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
+            list[#list + 1] = u
+        end
     end
 
     local function monsterUnit(heroId, quality, form, pos)
@@ -232,7 +246,8 @@ return function(api)
     -- one battle request per round; the game starts fighting when the last round arrives
     -- zoneId and teamType may be lists, one entry per round
     -- opts: buffs = picked buffs as api.fightBuffs takes them, state = left life of each hero, enemyFormation = other enemies on this map,
-    -- enemyLife = life the enemies start with (0-10000)
+    -- enemyLife = life the enemies start with (0-10000), rivals = one team per round from api.botTeams, share = their part
+    -- of the strength of the player's own team
     function api.startBattle(fightType, zoneId, teamType, opts)
         opts = opts or {}
         local zoneIds = type(zoneId) == "table" and zoneId or { zoneId }
@@ -251,10 +266,17 @@ return function(api)
             local list = {}
             teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
             leaderUnit(zone.type, list)
-            monsters(zone, list, opts.enemyFormation)
+            if opts.rivals then rivalUnits(opts.rivals[i] or opts.rivals[1], zone.type, list)
+            else monsters(zone, list, opts.enemyFormation) end
             local skills, addBonuses = api.fightBuffs(opts.buffs or {})
             addBonuses(list)
             modeBonuses(fightType, list)
+            local ratio = opts.rivals and strength(list, 2) > 0 and strength(list, 1) * (opts.share or 1) / strength(list, 2)
+            for _, u in ipairs(ratio and list or {}) do
+                for _, name in ipairs(u.side == 2 and { "hp", "maxHp", "atk", "def" } or {}) do
+                    u.attrInfo[name] = math.max(math.floor((u.attrInfo[name] or 0) * ratio), 1)
+                end
+            end
             for _, u in ipairs(list) do
                 if opts.enemyLife and u.side == 2 and u.attrInfo.hp then
                     u.attrInfo.hp = math.max(math.floor(u.attrInfo.maxHp * opts.enemyLife / 10000), 1)

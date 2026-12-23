@@ -109,7 +109,7 @@ expect("arena listeners still receive both replies", attacks == 2, attacks)
 local failures = 0
 local function onFailure() failures = failures + 1 end
 WindEvent.AddListener(HandlerArena.WND_EVENT_ROLE_FORMATION_INFO_FAIL, onFailure)
-step("unavailable team", function() HandlerArena.SendGetRoleFormation(-1, 101) end)
+step("unavailable team", function() HandlerArena.SendGetRoleFormation(-99999, 101) end)
 WindEvent.RemoveListener(HandlerArena.WND_EVENT_ROLE_FORMATION_INFO_FAIL, onFailure)
 expect("unavailable team reports failure only", failures == 1 and attacks == 2 and replies == 2 and empty == 0, failures)
 WindEvent.RemoveListener(HandlerChat.WND_EVENT_ROLE_FORMATION_INFO, onTeam)
