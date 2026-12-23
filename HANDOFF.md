@@ -6,14 +6,15 @@
 
 The owner's first priority is **campaign progression and the side quests it requires**. Check the latest [checkpoint register](reports/CHECKPOINTS.md) before choosing work. Reply to the owner in Indonesian. Write repository reports in English.
 
-**PvP direction (23 December 2026).** The owner gave a master prompt for offline Hero-vs-Hero play. The first deliverable, an audit, is in [reports/PVP-AUDIT-8ca4c74.md](reports/PVP-AUDIT-8ca4c74.md). No gameplay change has been approved yet; wait for the owner's go-ahead on the recommended first fix.
+**PvP direction (23 December 2026).** The owner gave a master prompt for offline Hero-vs-Hero play. The first deliverable, an audit, is in [reports/PVP-AUDIT-8ca4c74.md](reports/PVP-AUDIT-8ca4c74.md). The owner approved the recommended first fix: the watch effects now work in fights ([reports/WATCH-EFFECTS-3d51e19.md](reports/WATCH-EFFECTS-3d51e19.md)). Nothing else from the audit is approved yet.
 
 ## Start on the correct source
 
 | GitHub branch | Purpose |
 | --- | --- |
 | [docs/claude-cloud-handoff](https://github.com/athenax23x/plague-invader-offline/tree/docs/claude-cloud-handoff) | This guide and all verified reports. Always read the latest remote copy first. |
-| [fix/phone-build10](https://github.com/athenax23x/plague-invader-offline/tree/fix/phone-build10) | **Latest combined source tip** (`8ca4c74`, tree `93301c11`). `8a3d6ae` plus the findings of the phone run of Build 10 and the feature audit (`e728e1a`), then line-ups that count in fights between heroes. 106/106 and 8/8 walks on Linux; Android and independent QA NOT RUN. See [BUILD10-AUDIT.md](reports/BUILD10-AUDIT.md) and [LINEUP-8ca4c74.md](reports/LINEUP-8ca4c74.md). |
+| [fix/watch-attribute-skills](https://github.com/athenax23x/plague-invader-offline/tree/fix/watch-attribute-skills) | **Latest combined source tip** (`3d51e19`, tree `6d140b74`). `fix/phone-build10` (`8ca4c74`) plus watch effects that work in fights. 107/107 and 8/8 walks on Linux; Android and independent QA NOT RUN. See [WATCH-EFFECTS-3d51e19.md](reports/WATCH-EFFECTS-3d51e19.md). |
+| [fix/phone-build10](https://github.com/athenax23x/plague-invader-offline/tree/fix/phone-build10) | Previous combined tip (`8ca4c74`, tree `93301c11`). `8a3d6ae` plus the findings of the phone run of Build 10 and the feature audit (`e728e1a`), then line-ups that count in fights between heroes. 106/106 and 8/8 walks on Linux; Android and independent QA NOT RUN. See [BUILD10-AUDIT.md](reports/BUILD10-AUDIT.md) and [LINEUP-8ca4c74.md](reports/LINEUP-8ca4c74.md). |
 | [fix/phone-build9](https://github.com/athenax23x/plague-invader-offline/tree/fix/phone-build9) | Contained in the tip, source of Build 10 (`8a3d6ae`, tree `6b2d317c`). `37f2d30` plus the findings of the phone run of Build 9. 104/104 and 8/8 walks on Linux. Its parent `06e693e` passed independent simulator QA; **Android and re-QA NOT RUN**. See [PHONE-BUILD9-FIX-06e693e.md](reports/PHONE-BUILD9-FIX-06e693e.md). |
 | [fix/phone-build8](https://github.com/athenax23x/plague-invader-offline/tree/fix/phone-build8) | Contained in the tip, source of Build 9 (`37f2d30`, tree `b4c1a578`). `9bd924c` plus the fixes from the first phone run of Build 8 and a strict interface simulator. 99/99 and 8/8 walks on Linux; **Android and independent QA NOT RUN**. See [PHONE-BUILD8-FIX-37f2d30.md](reports/PHONE-BUILD8-FIX-37f2d30.md). |
 | [feat/idle-client](https://github.com/athenax23x/plague-invader-offline/tree/feat/idle-client) | Contained in the tip, source of Build 8 (`9bd924c`, tree `9b08f8fb`). Everything below on the client and asset pack of Idle Survivors, with its features. Simulator 97/97 on Linux; **Android and independent QA NOT RUN**. See [IDLE-PORT-9bd924c.md](reports/IDLE-PORT-9bd924c.md). |
@@ -38,13 +39,14 @@ git status --short --branch
 git fetch origin \
   refs/heads/docs/claude-cloud-handoff:refs/remotes/origin/docs/claude-cloud-handoff \
   refs/heads/fix/phone-build10:refs/remotes/origin/fix/phone-build10 \
+  refs/heads/fix/watch-attribute-skills:refs/remotes/origin/fix/watch-attribute-skills \
   refs/heads/fix/save-economy-hardening:refs/remotes/origin/fix/save-economy-hardening
 git show origin/docs/claude-cloud-handoff:reports/CHECKPOINTS.md
 
 # Verify latest combined tip (phone fixes on top of everything before)
-tip=origin/fix/phone-build10
-test "$(git rev-parse "$tip")" = 8ca4c74990f533979418bcd875d382e8a50bef07 || exit 1
-test "$(git rev-parse "$tip^{tree}")" = 93301c1112cae2442e6d975708930fb07d0f93b8 || exit 1
+tip=origin/fix/watch-attribute-skills
+test "$(git rev-parse "$tip")" = 3d51e194cf709538daceb059fb9e094d491379df || exit 1
+test "$(git rev-parse "$tip^{tree}")" = 6d140b7410ef4532db2e6be5bb30d99919be14c5 || exit 1
 ```
 
 If starting new work from the latest tip, create a separate branch from `$tip` (check `reports/CHECKPOINTS.md` first). Keep `main` (`29f52a6`) and `backup/build-7-85c137b` (`1678bed`) untouched. Read [AGENTS.md](AGENTS.md), [CODEMAP.md](CODEMAP.md), and only the relevant module/test files. Access any report from a source branch with `git show origin/docs/claude-cloud-handoff:reports/<FILE>.md`. The Windows checkout, T3 sessions and private Drive connections do not follow you into the cloud — remember **no merge to `main`, no force push, no APK signing, and no private assets/logs/saves/keys in Git**.
