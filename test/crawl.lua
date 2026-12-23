@@ -72,6 +72,10 @@ mockMT.__call = function(t, a, b, c)
         end
     end
     if method == "SetVirtual" or method == "SetVirtualAndLoop" then rawset(a, "__virtual", true) end
+    if method == "RemoveChildrenToPool" and type(a) == "table" then rawset(a, "__numItems", 0) end
+    if method == "AddItemFromPool" and type(a) == "table" and type(rawget(a, "__numItems")) == "number" then
+        rawset(a, "__numItems", rawget(a, "__numItems") + 1)
+    end
     if method == "ScrollToView" and type(a) == "table" and type(b) == "number" then
         -- as FairyGUI does it: only an empty virtual list lets this pass
         local n = rawget(a, "__numItems")

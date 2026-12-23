@@ -69,9 +69,11 @@ api.save().maxPower, api.save().power = 90000000, 0
 api.markDirty() frames(10)
 expect("best strength is sent when it changes", role100:MaxPower() == 90000000, role100:MaxPower())
 local exp = api.save().expedition
-for level = 1, 15 do exp.pass["d" .. level] = 9 end
+local LEVELS = 1
+while ConfigMgr.Get(ConfigData.BaseExpedition):GetById((LEVELS + 1) * 1000 + 1) do LEVELS = LEVELS + 1 end
+for level = 1, LEVELS - 1 do exp.pass["d" .. level] = 9 end
 local count = 0
-for level = 2, 16 do
+for level = 2, LEVELS do
     step("level " .. level, function()
         HandlerExpedition.SendRoleExpeditionInfo() frames(5)
         if not ExpeditionModel.CheckIsLevelOpen(level) then print("     level " .. level .. " closed by condition") return end
