@@ -25,6 +25,29 @@ return function(api)
         return list
     end
 
+    ------------------------------------------------------------ days, weeks, months
+    -- The running "day", "week" (from Monday) or "month": the date it began, to be compared with `<` so that a clock
+    -- set back starts no new one, and the second it ends.
+    function api.period(kind)
+        local t, length = os.date("*t"), 1
+        local first = t.day
+        if kind == "week" then first, length = t.day - (t.wday + 5) % 7, 7 end
+        if kind == "month" then first = 1 end
+        local function at(day, month) return os.time({ year = t.year, month = month, day = day, hour = 0 }) end
+        return os.date("%Y%m%d", at(first, t.month)), kind == "month" and at(1, t.month + 1) or at(first + length, t.month)
+    end
+
+    ------------------------------------------------------------ playing
+    -- api.onPlay: functions(points) for what fills up by playing. An action is one point, a battle won is five.
+    api.onPlay = {}
+    local function played(points)
+        for _, fn in ipairs(api.onPlay) do fn(points) end
+    end
+    api.onEvent[#api.onEvent + 1] = function(_, count) played(math.min(count, 10)) end
+    api.onRequest[#api.onRequest + 1] = function(name, p)
+        if name == "ProtoID_BattleEnd" and tonumber(p.pause) ~= 1 and (p.isWin == true or tonumber(p.isWin) == 1) then played(5) end
+    end
+
     ------------------------------------------------------------ activities
     -- open(): whether it is there at all; red(): whether there is something to collect
     function api.activity(fields)

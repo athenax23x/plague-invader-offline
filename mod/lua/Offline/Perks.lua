@@ -3,7 +3,7 @@
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local DIAMOND, SYSTEM = 1, 76
-    local EVENT, AFK, MAIN, MECHA, AD = 2, 3, 5, 7, 10
+    local EVENT, AFK, MAIN, DAILY, MECHA, AD = 2, 3, 5, 6, 7, 10
 
     -- icon: a picture, or the item whose picture is used. The game's tables have no texts for these.
     local PERKS = {
@@ -16,9 +16,9 @@ return function(api)
         { id = MAIN, price = 2500, name = "Main Stage Perk", icon = "tex://UIDynamic/ItemIcon/ItemIcon_1007",
             title = "Double rewards from main tasks", tips = "Works at once",
             des = "Main tasks pay twice the rewards. Tasks you finished before are paid once more by mail." },
-        { id = 6, price = 500, name = "Daily Pack Perk", icon = 40001,
-            title = "Buy all daily packs with one tap", tips = "No effect offline",
-            des = "Daily packs were sold for real money and are not part of the offline game, so this perk has no effect here." },
+        { id = DAILY, price = 500, name = "Daily Pack Perk", icon = 40001,
+            title = "Buy all daily packs with one tap", tips = "Works at once",
+            des = "Adds the One-Tap Pack to the daily packs: it buys every daily pack you have not bought today." },
         { id = MECHA, price = 3000, name = "Mecha Perk", icon = 301,
             title = "Access to every vehicle part", tips = "Already active offline",
             des = "The offline game gives everyone the vehicle benefits of this perk, with or without buying it." },
@@ -49,7 +49,7 @@ return function(api)
         end
         return list
     end
-    api.PERK = { Event = EVENT, Afk = AFK, Main = MAIN }
+    api.PERK = { Event = EVENT, Afk = AFK, Main = MAIN, Daily = DAILY }
 
     local function records()
         local list = {}
@@ -108,6 +108,7 @@ return function(api)
             end
         end
         ok("ProtoID_GetActivityPrivilegeGift", { roleActivitys = records() })
+        if perk.id == DAILY then H.ProtoID_DrechargePackage() end
     end
 
     ------------------------------------------------------------ what the game asks about perks
@@ -131,16 +132,19 @@ return function(api)
         return list
     end
 
-    -- the page is a tab of the pack window, which stays shut and hidden as long as no pack is for sale
+    -- The page is a tab of the pack window. Both open together: before that the packs stay hidden, and without any
+    -- pack to buy the window would stay shut.
     local function pageOpen()
         local kinds = RoleSystemOpenModel.BaseSystemType
         return RoleSystemOpenModel.CheckSystemOpenByType(kinds.ActivityPricilege, false, false)
             or RoleSystemOpenModel.CheckSystemOpenByType(kinds.SubscribePrivilege, false, false)
     end
+    api.packsOpen = pageOpen
     local packs = DrechargeData.GetDrechargeInfo
     function DrechargeData:GetDrechargeInfo(page)
+        if not page and not pageOpen() then return {} end
         local list = packs(self, page)
-        if page or (list and next(list)) or not pageOpen() then return list end
+        if page or (list and next(list)) then return list end
         return { true }          -- only ever asked whether it is empty
     end
 
