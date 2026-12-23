@@ -18,9 +18,10 @@ return function(api)
     -- The windows look the price up in the shop server's list and then ask for an order number. That list stays
     -- empty, so nothing else in the game believes there is a cash shop; only these entries are found in it.
     local prices, orders = {}, {}
-    local function sell(payId, diamonds)
+    -- extra: diamonds that come with it, for the windows that show them
+    local function sell(payId, diamonds, extra)
         prices[payId] = { id = payId, payId = payId, type = 2, name = "", goodsId = "", price = diamonds .. " Diamonds",
-            diamond = 0, vipExp = diamonds }          -- one V EXP for every diamond
+            diamond = extra or 0, vipExp = diamonds }          -- one V EXP for every diamond
     end
     -- for the other modules that sell something: orders.<name>(payId, number, ...) returns a text when it refuses
     api.sell, api.orders = sell, orders

@@ -370,6 +370,24 @@ return function(api)
     -- how far a hero is awakened: how often, the path chosen (1 or 2), and 1 when there is something to take back.
     -- Heroes of the higher grades come awakened once, and keep that.
     local function firstAwake(h) return cfg("BaseHero", h.baseId).quality1 <= 4 and 0 or 6 end
+    -- for a hero that is not the player's own: awakened so often on that path, or forgotten again without `times`
+    function api.awaken(h, times, path)
+        local all = state().potential
+        all[h.id] = nil
+        for _, p in ipairs(times and potentialRows(h) or {}) do
+            if p.row.sort == 6 then
+                local level, last, skills = 0, nil, nil
+                while true do
+                    local row = cfg("BasePotential", p.row.id - p.row.level + level)
+                    if not row or row.heroid ~= p.row.heroid or row.sort ~= 6 or row.wakeTimes > times then break end
+                    last, level = level, level + 1
+                    skills = api.split(row.skills)
+                end
+                if last then all[h.id] = { [6] = { level = last, skill = skills[path] } } end
+            end
+        end
+    end
+
     function api.awakening(h)
         for _, p in ipairs(potentialRows(h)) do
             if p.row.sort == 6 then

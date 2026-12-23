@@ -236,17 +236,56 @@ return function(api)
         return { id = CARD, baseId = CARD, relateId = CARD_ACTIVITY, buyTimes = cardsBought(), beginTime = 0, endTime = weekEnd() }
     end
 
+    ------------------------------------------------------------ packs of the events
+    -- api.eventPack{ id, relateId = the activity, name, price = diamonds or 0, limit, reset = "day" or "week", gift, worth }
+    -- S.eventPacks = { p<id> = { n = bought, since = first day of that day or week } }
+    local eventPacks = {}
+    function api.eventPack(pack)
+        eventPacks[#eventPacks + 1] = pack
+        eventPacks[pack.id] = pack
+    end
+    local function packsBought(pack)
+        local own = (api.save().eventPacks or {})["p" .. pack.id]
+        return own and own.since >= api.period(pack.reset) and own.n or 0
+    end
+    local function eventRecord(pack)
+        return { id = pack.id, baseId = pack.id, relateId = pack.relateId, buyTimes = packsBought(pack), beginTime = 0, endTime = weekEnd() }
+    end
+
+    function H.ProtoID_GetRepeatPackageGift(p)
+        local pack = eventPacks[tonumber(p.id) or 0]
+        if not pack or not api.packsOpen() then return api.refuse("ProtoID_GetRepeatPackageGift", "paket tidak ada") end
+        if packsBought(pack) >= pack.limit then return api.refuse("ProtoID_GetRepeatPackageGift", "sudah habis") end
+        local S = api.save()
+        S.eventPacks = S.eventPacks or {}
+        S.eventPacks["p" .. pack.id] = { n = packsBought(pack) + 1, since = (api.period(pack.reset)) }
+        local rewards = api.giftRewards(pack.gift)
+        api.grant(rewards)
+        api.markDirty()
+        ok("ProtoID_ActivityRepeatGiftUpdate", { roleActivity = { eventRecord(pack) }, rewardList = rewards })
+        ok("ProtoID_GetRepeatPackageGift", {})
+    end
+
     local cardWeek
     function H.ProtoID_RepeatPackageList()
         -- a new week: the activity carries the time at which the card ends
         local week = api.period("week")
         if cardWeek and cardWeek ~= week then H.ProtoID_ActivityInfoList() end
         cardWeek = week
-        ok("ProtoID_RepeatPackageList", { roleActivityRepeatPackageList = { cardRecord() }, activityGift = api.giftRows({ cardGift }),
-            activityRepeatPackageList = { { id = CARD, relateId = CARD_ACTIVITY, name = "Super Weekly Card", param = "1#1000",
-                background = "", background1 = WIDE_1, background2 = "", background3 = "", payType = PAY_ID, payId = CARD_PAY,
-                discount = CARD_PRICE * 3 .. " Diamonds", buyLimit = CARD_LIMIT, reward = cardGift, vipCondition = "0#999", lvmin = 0,
-                lvmax = 99999, reTimeType = RESET.week, exBuyLimit = "", quality = 10, sort = 1, rank = 1 } } })
+        local mine, gifts = { cardRecord() }, { cardGift }
+        local rows = { { id = CARD, relateId = CARD_ACTIVITY, name = "Super Weekly Card", param = "1#1000",
+            background = "", background1 = WIDE_1, background2 = "", background3 = "", payType = PAY_ID, payId = CARD_PAY,
+            discount = CARD_PRICE * 3 .. " Diamonds", buyLimit = CARD_LIMIT, reward = cardGift, vipCondition = "0#999", lvmin = 0,
+            lvmax = 99999, reTimeType = RESET.week, exBuyLimit = "", quality = 10, sort = 1, rank = 1 } }
+        for i, pack in ipairs(eventPacks) do
+            mine[#mine + 1], gifts[#gifts + 1] = eventRecord(pack), pack.gift
+            rows[#rows + 1] = { id = pack.id, relateId = pack.relateId, name = pack.name, param = "", background = "",
+                background1 = WIDE_1, background2 = "", background3 = "", payType = PAY_DIAMOND, payId = pack.price,
+                discount = pack.worth or "", buyLimit = pack.limit, reward = pack.gift, vipCondition = "0#999", lvmin = 0,
+                lvmax = 99999, reTimeType = RESET[pack.reset], exBuyLimit = "", quality = 8, sort = i, rank = i }
+        end
+        ok("ProtoID_RepeatPackageList", { roleActivityRepeatPackageList = mine, activityGift = api.giftRows(gifts),
+            activityRepeatPackageList = rows })
     end
 
     function api.orders.ActivityRepeatPackage(payId, id, activityId)

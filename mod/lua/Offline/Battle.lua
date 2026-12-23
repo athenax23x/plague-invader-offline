@@ -50,7 +50,7 @@ return function(api)
     -- the commander's vehicle, or a placeholder before the vehicle is unlocked
     local function leaderUnit(zoneType, list, teamType)
         local unit
-        if RoleSystemOpenModel.CheckSystemOpenByType(106, false, false) then
+        if teamType and RoleSystemOpenModel.CheckSystemOpenByType(106, false, false) then
             local own = api.vehicleFor(teamType)         -- modes with several teams have a vehicle in each
             local fine, heroId = pcall(CarrierModel.GetCarrierSkin_HeroId, own and own.skinId, own and own.partId)
             if fine and heroId and cfg("BaseHero", heroId) then
@@ -77,13 +77,13 @@ return function(api)
         list[#list + 1] = u
     end
 
-    -- an opponent from Bots.lua, one fighter each; share is its part of the strength of the player's own team
-    local function rivalUnits(team, zoneType, list)
+    -- a team from Bots.lua, one fighter each; share is its part of the strength of the player's own team
+    local function rivalUnits(team, zoneType, list, side)
         for _, m in ipairs(team) do
             local r = m.record
             local skills = { r.skill1, r.skill2, r.skill3, r.skill4 }
             for _, skillId in ipairs(m.skills) do skills[#skills + 1] = skillId end
-            local u = builder():HeroCfgToHeroInfo(m.hero.baseId, 2, m.pos, { hp = r.hp, maxHp = r.hp, atk = r.atk, def = r.def },
+            local u = builder():HeroCfgToHeroInfo(m.hero.baseId, side or 2, m.pos, { hp = r.hp, maxHp = r.hp, atk = r.atk, def = r.def },
                 false, skills)
             addSpecials(u, m.total)
             u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, m.hero.star, r.level or m.hero.lv
@@ -301,7 +301,8 @@ return function(api)
     -- opts: buffs = picked buffs as api.fightBuffs takes them, state = left life of each hero, enemyFormation = other enemies on this map,
     -- enemyLife = life the enemies start with (0-10000), rivals = one team per round from api.botTeams, share = their part
     -- of the strength of the player's own team, reserve = team of the heroes who can be sent in during the fight,
-    -- enemyHp, enemyMax = exact life of the only enemy
+    -- enemyHp, enemyMax = exact life of the only enemy, team = fighters from api.fighters who take the place of the
+    -- player's own heroes, without vehicle and Behemoth
     function api.startBattle(fightType, zoneId, teamType, opts)
         opts = opts or {}
         local zoneIds = type(zoneId) == "table" and zoneId or { zoneId }
@@ -318,9 +319,14 @@ return function(api)
         local mine, theirs, rounds = 0, 0, {}
         for i, zone in ipairs(zones) do
             local list = {}
-            teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
-            leaderUnit(zone.type, list, teams[i] or teams[1])
-            behemothUnit(fightType, zone.type, list, teams[i] or teams[1])
+            if opts.team then
+                rivalUnits(opts.team, zone.type, list, 1)
+                leaderUnit(zone.type, list)
+            else
+                teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
+                leaderUnit(zone.type, list, teams[i] or teams[1])
+                behemothUnit(fightType, zone.type, list, teams[i] or teams[1])
+            end
             if opts.rivals then rivalUnits(opts.rivals[i] or opts.rivals[1], zone.type, list)
             else monsters(zone, list, opts.enemyFormation) end
             local skills, addBonuses = api.fightBuffs(opts.buffs or {})

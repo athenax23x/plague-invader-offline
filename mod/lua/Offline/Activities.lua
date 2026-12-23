@@ -57,15 +57,19 @@ return function(api)
         return fields
     end
 
+    -- the tabs of the event window: { id, showType, entryName, entryIcon, sort }
+    api.entryTypes = {}
+
     local function record(a)
         local one = { subType = 0, entryClassify = "", entryType = 0, sort = a.id, relateId = a.id, reuseRelateId = 0,
             timeType = 1, showBeginTime = 0, showEndTime = NEVER, beginTime = 0, endTime = NEVER, redItem = "",
             paramStr = "", content = "", bannerPic1 = "", bannerPic2 = "", bannerPic3 = "", bannerText1 = "",
-            bannerText2 = "", bannerText3 = "", bannerText4 = "", activityButton = "" }
+            bannerText2 = "", bannerText3 = "", bannerText4 = "", bannerPic4 = "", itemTextShow = "", activityButton = "" }
         for key, value in pairs(a) do
-            if key == "endTime" and type(value) == "function" then value = value() end
+            if (key == "endTime" or key == "subType") and type(value) == "function" then value = value() end
             if type(value) ~= "function" then one[key] = value end
         end
+        if one.showEndTime == 0 then one.showEndTime = one.endTime end          -- shown as long as it runs
         return one
     end
 
@@ -92,7 +96,7 @@ return function(api)
             if a.open() then list[#list + 1] = record(a) end
         end
         sent = openNow()
-        ok("ProtoID_ActivityInfoList", { activities = list, redDotInfos = redDots(), activityEntryTypeList = {},
+        ok("ProtoID_ActivityInfoList", { activities = list, redDotInfos = redDots(), activityEntryTypeList = api.entryTypes,
             conditionChangeList = {}, activitytargettype = {}, baseLangType = {} })
     end
 
@@ -103,6 +107,7 @@ return function(api)
 
     function api.pushRed() ok("ProtoID_UpdateActivityRed", { redDotInfos = redDots() }) end
     function H.ProtoID_ActivityOnClick() ok("ProtoID_ActivityOnClick", {}) end
+    function H.ProtoID_ActivityClickButton() ok("ProtoID_ActivityClickButton", {}) end
 
     -- at every login: a change of language loads the tables again
     api.onEnterGame[#api.onEnterGame + 1] = function()

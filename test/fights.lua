@@ -241,6 +241,15 @@ fight("world boss", BattleType.EWorldBoss, function()
     S.worldBoss.tries = 3
     HandlerWorldBoss.SendFightWorldBoss(S.worldBoss.id)
 end)
+fight("hero photo", BattleType.EHeroPhoto, function()
+    local S = package.loaded["Offline/Server"].Data()
+    S.formations[120] = { type = 120, heroListStr = "", supportHeroListStr = "510014,1;550001,2;620015,3;530014,4;560001,5;" }
+    local photo = 1
+    while S.events.photos["p" .. photo] do photo = photo + 1 end
+    if photo > 7 then S.events.photos, photo = {}, 1 end
+    print("photo " .. photo)
+    HandlerHeroPhoto.SendHeroPhotoFight(9401, photo)
+end)
 print(string.format("pressed: speed %d, auto %d, pause %d, skill %d; mecha clips %d, revives %d", pressed.speed or 0, pressed.auto or 0,
     pressed.pause or 0, pressed.skill or 0, WORLD.clips or 0, revives))
 local seen = {}

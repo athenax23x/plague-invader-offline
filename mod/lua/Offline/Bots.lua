@@ -195,7 +195,8 @@ return function(api)
         local function each(put)
             for _, m in ipairs(list) do
                 S.heroes[m.hero.id] = put and m.hero or nil
-                for kind, pieces in pairs(m.gear) do
+                if m.awake then api.awaken(m.hero, put and m.awake or nil, m.path) end
+                for kind, pieces in pairs(m.gear or {}) do
                     for _, g in ipairs(pieces) do S.gear[kind][g.id] = put and g or nil end
                 end
             end
@@ -210,23 +211,26 @@ return function(api)
         return result
     end
 
-    -- One fighter for the battle: its record, extra skills and total of stats. Battle.lua fits the team to its strength.
+    -- One fighter for the battle each: its record, extra skills and total of stats. Entries of the list: hero as the save
+    -- keeps it, pos, and maybe gear, awake = how often it is awakened, path = on which of the two paths.
+    function api.fighters(list)
+        return visiting(list, function()
+            local out = {}
+            for _, m in ipairs(list) do
+                local r = api.heroRecord(m.hero)
+                if r then
+                    out[#out + 1] = { hero = m.hero, pos = m.pos, record = r, skills = api.extraSkills(m.hero),
+                        total = api.heroTotal(m.hero) }
+                end
+            end
+            return out
+        end) or {}
+    end
+
+    -- Battle.lua fits the teams to their strength.
     function api.botTeams(botId, gap, count)
         local used, teams = {}, {}
-        for team = 1, count or 1 do
-            local list = lineup(botId, gap, team, used)
-            teams[team] = visiting(list, function()
-                local out = {}
-                for i, m in ipairs(list) do
-                    local r = api.heroRecord(m.hero)
-                    if r then
-                        out[#out + 1] = { hero = m.hero, pos = m.pos, record = r, skills = api.extraSkills(m.hero),
-                            total = api.heroTotal(m.hero) }
-                    end
-                end
-                return out
-            end) or {}
-        end
+        for team = 1, count or 1 do teams[team] = api.fighters(lineup(botId, gap, team, used)) end
         return teams
     end
 
