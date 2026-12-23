@@ -194,14 +194,22 @@ return function(api)
         end
     end
 
-    local function place(n, lvRow, pos, cellId, cells)
+    -- The client fits a single new core into its grids, which it has only after ProtoID_GetTitanCoreInfo. That answer
+    -- brings all cores, so one that comes earlier is left to it.
+    local add = CarrierNuclearData.AddCarrierNuclear
+    function CarrierNuclearData:AddCarrierNuclear(result)
+        if next(self:GetNuclearGrid(result.core.position)) then add(self, result) end
+    end
+
+    -- quiet: during a login nothing is pushed, the client asks for the info right after it
+    local function place(n, lvRow, pos, cellId, cells, quiet)
         local core = { id = n.nextId, position = pos, cellId = cellId, cellType = cfg("BaseCoreType", lvRow.coreType).cellType,
             type = lvRow.coreType, lv = lvRow.coreLv, coreLvId = lvRow.id, exp = 0 }
         n.nextId = n.nextId + 1
         n.cores[core.id] = core
         setCells(n[pos], cells, true, core.id)
         api.markDirty()
-        ok("ProtoID_PushCoreUpdate", { core = coreRecord(core) })
+        if not quiet then ok("ProtoID_PushCoreUpdate", { core = coreRecord(core) }) end
     end
 
     -- whether all cores in a list of rewards find a place
@@ -224,12 +232,12 @@ return function(api)
     end
 
     -- "Lv. 1 Guardian Core" and the like are cores, not things to keep in the bag. One without a place waits there.
-    local function settle(base, count)
+    local function settle(base, count, quiet)
         local lvRow, n = cfg("BaseCoreLv", base.effectValue1), state()
         for placed = 0, count - 1 do
             local pos, cellId, cells = spotFor(n, cfg("BaseCoreType", lvRow.coreType).cellType)
             if not pos then return count - placed end
-            place(n, lvRow, pos, cellId, cells)
+            place(n, lvRow, pos, cellId, cells, quiet)
         end
         return 0
     end
@@ -247,7 +255,7 @@ return function(api)
         end
         for _, base in ipairs(waiting) do
             local count = api.save().items[base.id]
-            local left = settle(base, count)
+            local left = settle(base, count, true)
             if left < count then api.addItem(base.id, left - count) end
         end
     end
