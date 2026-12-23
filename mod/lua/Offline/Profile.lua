@@ -120,7 +120,8 @@ return function(api)
     ------------------------------------------------------------ extra player data, V gifts
     local function extend()
         return { id = api.ROLE_ID, ownerId = api.ROLE_ID, newsDrawStr = "", resonateUnfixEquip = api.save().unfixGear == true,
-            drawTopGiftStr = table.concat(api.save().rankGifts or {}, ","), drawVipGiftList = api.copy(profile().vipGifts) }
+            drawTopGiftStr = table.concat(api.save().rankGifts or {}, ","), drawVipGiftList = api.copy(profile().vipGifts),
+            isBuyFund = api.growthBought() }
     end
     function api.pushExtend() ok("ProtoID_RoleExtendInfo", { roleExtend = extend() }) end
 

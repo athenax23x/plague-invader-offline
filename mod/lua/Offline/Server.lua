@@ -80,7 +80,7 @@ end
 local LOCKED = {}
 for _, t in ipairs({ 20, 51, 60, 61, 62, 63, 64, 65, 72, 73, 77, 80, 98, 100, 101, 103, 109,
     133, 171, 172, 173, 182, 184,                                   -- other players
-    125, 140, 141, 142, 147, 166, 176, 177 }) do                               -- money / SDK
+    125, 142, 147, 166, 176, 177 }) do                               -- money / SDK
     LOCKED[t * 100] = true
 end
 
@@ -803,10 +803,6 @@ function H.ProtoID_GetPaymentList()
     ok("ProtoID_GetPaymentList", { group = {}, paymentList = {}, payTimes = {}, generateStateOrderList = {} })
 end
 
-function H.ProtoID_ActivityInfoList()
-    ok("ProtoID_ActivityInfoList", { activities = {}, redDotInfos = {}, activityEntryTypeList = {},
-        conditionChangeList = {}, activitytargettype = {}, baseLangType = {} })
-end
 function H.ProtoID_Notify_Lantern() ok("ProtoID_Notify_Lantern", { LanternInfoList = {} }) end
 
 function H.ProtoID_GetSeverOpenList() ok("ProtoID_GetSeverOpenList", { openHeroList = Unreleased.openList() }) end
@@ -1119,7 +1115,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Premium", "Offline/FirstOffers", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/MiniGame" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Premium", "Offline/Activities", "Offline/FirstOffers", "Offline/Funds", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Arena", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/MiniGame" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end

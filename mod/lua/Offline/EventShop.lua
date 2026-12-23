@@ -65,6 +65,7 @@ return function(api)
         t._cacheByIdMap[id] = row
         return row
     end
+    api.addRow = add
 
     local function fill(tab, place)
         local ids, rows = {}, {}

@@ -219,8 +219,7 @@ local function shut(panel, onlyTabs)
 end
 local T = WelfareModel.Type
 shut(HandlerJumpTo.SecondPanel.GetDiamond)
-shut(HandlerJumpTo.SecondPanel.WndWelfareMain, { [T.MonthFund] = true, [T.GrowthFund] = true,
-    [T.Subscribe] = true, [T.SubscribePri] = true, [T.WarOrder] = true, [T.ActivityNews] = true, [T.ComSdk] = true,
+shut(HandlerJumpTo.SecondPanel.WndWelfareMain, { [T.Subscribe] = true, [T.SubscribePri] = true, [T.WarOrder] = true, [T.ActivityNews] = true, [T.ComSdk] = true,
     [T.SVIP] = true, [T.FriendInvite] = true })
 
 ---------------------------------------------------------------- offline comforts
