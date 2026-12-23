@@ -121,7 +121,8 @@ return function(api)
     local function extend()
         return { id = api.ROLE_ID, ownerId = api.ROLE_ID, newsDrawStr = "", resonateUnfixEquip = api.save().unfixGear == true,
             drawTopGiftStr = table.concat(api.save().rankGifts or {}, ","), drawVipGiftList = api.copy(profile().vipGifts),
-            isBuyFund = api.growthBought() }
+            isBuyFund = api.growthBought(),
+            openMergeTips = true }          -- the Championship would tell about merged servers
     end
     function api.pushExtend() ok("ProtoID_RoleExtendInfo", { roleExtend = extend() }) end
 

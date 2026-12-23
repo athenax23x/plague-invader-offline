@@ -199,7 +199,7 @@ for name in string.gmatch([[ChatMain WndChatOption WndChatFace
     WndMonthFundShop WndBuyDailyGift WndCommunity WndSVIPQRCode WndInvite WndUseInviteCode
     WndGiftCode WndFriendMain WndFriendManage WndRankActivity
     WndPeopleRankActivity WndMergeActivityRank
-    WndChampionBattleMain WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do
+    WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do
     ONLINE_ONLY[name] = true
 end
 OfflineRedirect = { WndVipMain = "WndVipPrivileges" }   -- the top-up page: V gifts instead
@@ -317,9 +317,48 @@ if loaded and type(fighting) == "table" and type(fighting.OnPassClick) == "funct
             local zone = Battlefield:Instance():GetBFZone(Battlefield:Instance():GetBattlefiledID(self._battleType))
             if zone then zone:OnSetBattleOverState() end
             if self._battleType == BattleType.ESkyArena then Server.Api.finishSky() end
+        elseif self._battleType == BattleType.EChampione and not shutButton then
+            Server.Api.finishCup()
         end
         return pass(self, clickItem, ...)
     end
+end
+
+-- Championship: the server fought every round at a fixed hour and players watched the recording. Here the player's own
+-- round waits for a tap on the button that played it.
+local cup, battle = pcall(function()
+    require(uiTable.Champion_MyBattle.script)
+    require(uiTable.ChampionGuess.script)
+    return Champion_MyBattle
+end)
+if cup and type(battle) == "table" then
+    local round, play, clock = battle.RefreshInfo_Round, battle.OnPlayBackClick, battle.RefreshInfo_BattleTime
+    local function ready()
+        return ChampionBattleModel.Chk_Round_Guess() and (ChampionBattleModel.Chk_Battle_Score() or ChampionBattleModel.Chk_Battle_Champion())
+    end
+    function battle:RefreshInfo_Round(...)
+        round(self, ...)
+        if not ready() or self.Ctrl_Type.selectedIndex ~= 1 then return end
+        self.Com_BattleStart:GetController("Ctrl_State"):SetSelectedIndex(1)
+        self.Com_BattleStart:GetChild("Btn_PlayBack").title = "TANDING"
+    end
+    function battle:OnPlayBackClick(...)
+        if ready() then return Server.Api.startCup() end
+        return play(self, ...)
+    end
+    function battle:RefreshInfo_BattleTime(...)
+        clock(self, ...)
+        if ready() then self.Text_TimeUp.text = "Tekan TANDING untuk mulai ronde ini" end
+    end
+    -- the main window calls this after a new team is saved; the page never had it
+    battle.UpdateBattleFormation = battle.UpdateBattleFormation or battle.CallBack_formationChange
+    local tick = ChampionGuess.UpdateTime
+    function ChampionGuess:UpdateTime(...)
+        tick(self, ...)
+        if ready() then self.Text_Time.text = "Tebakan ditutup saat kamu tanding" end
+    end
+else
+    OfflineLog("championship setup failed: " .. tostring(battle))
 end
 
 local trash, reason = pcall(require, "Offline/HeroTrash")

@@ -101,6 +101,11 @@ return function(api)
         return list, own
     end
 
+    -- the Championship brings one team by the same rules
+    api.botRole, api.botRecord, api.selfRecord, api.teamPowers = botRole, botRecord, selfRecord, teamPowers
+    api.botOf, api.ROBOTS = botOf, ROBOTS
+    api.cardModes = { SKY, PEAK }
+
     ------------------------------------------------------------ the player's standing, new days and seasons
     local function gift(name, kind, value, by)
         local t = ConfigMgr.Get(ConfigData[name])
@@ -176,7 +181,7 @@ return function(api)
     function api.botCard(roleId, formationType)
         local gap, npc = botOf(roleId)
         if not gap then return end
-        for _, mode in ipairs(MODES) do
+        for _, mode in ipairs(api.cardModes) do
             for team, kind in ipairs(mode.teams) do
                 if kind == formationType then
                     local powers, sum = teamPowers(mode)
@@ -184,7 +189,7 @@ return function(api)
                     local info = api.roleRecord()
                     for key, value in pairs(botRecord(roleId, 0, sum)) do info[key] = value end
                     info.heroPower, info.maxPower = info.power, info.power
-                    return { formation = formation, heroList = list, roleInfo = info, power = formation.power }
+                    return { formation = formation, heroList = list, carrierList = {}, roleInfo = info, power = formation.power }
                 end
             end
         end
