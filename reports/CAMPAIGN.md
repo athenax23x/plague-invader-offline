@@ -2,13 +2,18 @@
 
 [Register](CHECKPOINTS.md) · [QA results](QA.md) · [Save & economy QA](SAVE-ECONOMY-QA.md) · [Setup](INPUTS.md)
 
-## Latest campaign audit and local candidate (independent QA complete)
+## Latest campaign candidate — `a7b4538` (`fix/campaign-quest-polish`, VERIFIED in simulator)
+
+Reconciled 23 December 2026: Claude Code High fixed both edge-case defects from `56e6eee` QA plus the Arena 5× quick-fight counter on local branch `fix/campaign-quest-polish` at `a7b45380a3aff4dabe8d759625483811f4f84c16` (tree `9755a63f0eb9ca1471f1d199d06440a60221d327`, 3 commits on top of `56e6eee`: `83b2dd3` Q2.7 AFK tickets via `api.assemble`, `84cbdef` Q1.3b `api.openSlots()`, `a7b4538` Q4.1 Arena `count` + `math.floor`).
+
+> **Local-only candidate — NOT pushed, NOT merged.**
+> **Independent QA verdict ([CAMPAIGN-QA-a7b4538.md](CAMPAIGN-QA-a7b4538.md)):** **PASS** — diff/tree audit PASS, **69/69** simulator suite PASS, **48/48** `adv_b7.lua` PASS, **36/36** independent negative/edge-case QA PASS, **4/4** cold reload PASS, **0 regressions / 0 new defects**. Android **NOT RUN**.
+
+### Previous campaign candidate (`56e6eee`, superseded by `a7b4538`)
 
 Reconciled 23 December 2026 from Claude Code High's Build 7 campaign & Main Quest audit on baseline `85c137b28443173649fb5a5334bbeb3e7313d60b` (GitHub `1678bed`, verified tree `812d6bc80d56919d0f095c73b19f6e7309737ea8`), followed by [Independent QA on `56e6eee`](CAMPAIGN-QA-56e6eee.md) (Antigravity High).
 
-> **Local-only candidate — NOT pushed, NOT merged.**
-> Combined local branch: `fix/campaign-quest-flows` at `56e6eee7a72d4e4f5f51f025a34c6f6a3e957c82` (tree `10226ef8edc00b4410cba267735c9e187fd54de1`).
-> **Independent QA verdict:** 69/69 simulator suite **PASS**, 48/48 `adv_b7.lua` **PASS**, 3/3 cold reload **PASS**, all three primary fixes verified; **2 edge-case defects found** (`Q2.7` P2/Moderate: AFK tickets `10021–10026` bypass `assemble()` and grant raw `Chapter_Chip` `30004`; `Q1.3b` P3/Low: `Tasks.lua:70` `math.max` trusts inflated stale `S.resonanceSlots`). Android **NOT RUN**. Three independent per-bug local branches built from `85c137b`:
+> Combined local branch: `fix/campaign-quest-flows` at `56e6eee7a72d4e4f5f51f025a34c6f6a3e957c82` (tree `10226ef8edc00b4410cba267735c9e187fd54de1`). Independent QA passed 69/69 suite, 48/48 `adv_b7`, 3/3 cold reload, and caught `Q2.7` + `Q1.3b` (both now fixed and verified in `a7b4538`). Three original per-bug local branches built from `85c137b`:
 
 | Bug | Local branch & SHA | Before (Build 7 `85c137b`) | After (author-reported, pending independent QA) |
 | --- | --- | --- | --- |
