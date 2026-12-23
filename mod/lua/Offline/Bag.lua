@@ -124,14 +124,14 @@ return function(api)
 
     -- every day that has come since the box was opened first
     function H.ProtoID_UseRepeatGift(p)
-        local itemId = (tonumber(p.id) or 0) - ID
+        local itemId = (api.whole(p.id) or 0) - ID
         local base = cfg("BaseItem", itemId)
         local row = base and (api.save().items[itemId] or 0) > 0 and cfg("BaseRepeatProps", base.effectValue1)
         if not row then return send("ProtoID_UseRepeatGift", 0, { msg = "item tidak ada" }) end
         boxRecord(itemId)
         local box, gifts, list = boxes()["b" .. itemId], api.split(row.giftId), {}
         local days = api.split(row.param)
-        local today = TimeModel.GetOffDay(box.created, os.time()) + 1
+        local today = api.daysSince(box.created) + 1          -- 0 or less with the clock set back
         if base.type == CORE_MODULE then list = openModule(box, gifts) or {} end
         while base.type ~= CORE_MODULE and gifts[box.drawn + 1] and today >= (days[box.drawn + 1] or 1) do
             box.drawn = box.drawn + 1
