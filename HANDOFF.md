@@ -11,7 +11,8 @@ The owner's first priority is **campaign progression and the side quests it requ
 | GitHub branch | Purpose |
 | --- | --- |
 | [docs/claude-cloud-handoff](https://github.com/athenax23x/plague-invader-offline/tree/docs/claude-cloud-handoff) | This guide and all verified reports. Always read the latest remote copy first. |
-| [fix/battle-late-fold](https://github.com/athenax23x/plague-invader-offline/tree/fix/battle-late-fold) | **Latest combined source tip** (`a4abc19`, tree `d5cc8156`). `71af4f4` plus the three QA fixes and all owner reports so far. Simulator 76/76 on Linux; **independent re-QA NOT RUN**. See [PHONE-REPORT-FIX-a4abc19.md](reports/PHONE-REPORT-FIX-a4abc19.md). |
+| [test/strict-lists](https://github.com/athenax23x/plague-invader-offline/tree/test/strict-lists) | **Latest combined source tip** (`1ff487f`, tree `7ff599ac`). `a4abc19` plus a stricter simulator; the mod is the same. |
+| [fix/battle-late-fold](https://github.com/athenax23x/plague-invader-offline/tree/fix/battle-late-fold) | Contained in the tip (`a4abc19`, tree `d5cc8156`). `71af4f4` plus the three QA fixes and all owner reports so far. Simulator 76/76 on Linux; **independent re-QA NOT RUN**. See [PHONE-REPORT-FIX-a4abc19.md](reports/PHONE-REPORT-FIX-a4abc19.md). |
 | [fix/vehicle-page-empty](https://github.com/athenax23x/plague-invader-offline/tree/fix/vehicle-page-empty) | Contained in the tip (`418ee40`). Vehicle evolution page. |
 | [fix/hero-filter-overlap](https://github.com/athenax23x/plague-invader-offline/tree/fix/hero-filter-overlap) | Contained in the tip (`3b8f93c`). Place of the hero filter button. See [PREMIUM-PHASE2-FIX-3b8f93c.md](reports/PREMIUM-PHASE2-FIX-3b8f93c.md). |
 | [fix/vehicle-task-list](https://github.com/athenax23x/plague-invader-offline/tree/fix/vehicle-task-list) | Contained in the tip (`27cb909`). Vehicle evolution task list. |
@@ -29,17 +30,17 @@ Use a clean cloud workspace with access to this repository. Check current branch
 git status --short --branch
 git fetch origin \
   refs/heads/docs/claude-cloud-handoff:refs/remotes/origin/docs/claude-cloud-handoff \
-  refs/heads/fix/battle-late-fold:refs/remotes/origin/fix/battle-late-fold \
+  refs/heads/test/strict-lists:refs/remotes/origin/test/strict-lists \
   refs/heads/fix/save-economy-hardening:refs/remotes/origin/fix/save-economy-hardening
 git show origin/docs/claude-cloud-handoff:reports/CHECKPOINTS.md
 
 # Verify latest combined tip (Premium Phase 2 + QA fixes + owner reports)
-tip=origin/fix/battle-late-fold
-test "$(git rev-parse "$tip")" = a4abc19e740424f42af910e0d474b83af288b3cc || exit 1
-test "$(git rev-parse "$tip^{tree}")" = d5cc815630dba74ad3bb7db29ce53f950bee7ae8 || exit 1
+tip=origin/test/strict-lists
+test "$(git rev-parse "$tip")" = 1ff487faa61b875ccac9fb15196c741920c5a3e9 || exit 1
+test "$(git rev-parse "$tip^{tree}")" = 7ff599ac961cafe69e3ddcdbdf245ccf56129676 || exit 1
 ```
 
-If starting new work from the latest tip, create a separate branch from `$tip` (check `reports/CHECKPOINTS.md` first to see whether independent re-QA of `a4abc19` passed). Keep `main` (`29f52a6`) and `backup/build-7-85c137b` (`1678bed`) untouched. Read [AGENTS.md](AGENTS.md), [CODEMAP.md](CODEMAP.md), and only the relevant module/test files. Access any report from a source branch with `git show origin/docs/claude-cloud-handoff:reports/<FILE>.md`. The Windows checkout, T3 sessions and private Drive connections do not follow you into the cloud — remember **no merge to `main`, no force push, no APK signing, and no private assets/logs/saves/keys in Git**.
+If starting new work from the latest tip, create a separate branch from `$tip` (check `reports/CHECKPOINTS.md` first to see whether independent re-QA of `1ff487f` passed). Keep `main` (`29f52a6`) and `backup/build-7-85c137b` (`1678bed`) untouched. Read [AGENTS.md](AGENTS.md), [CODEMAP.md](CODEMAP.md), and only the relevant module/test files. Access any report from a source branch with `git show origin/docs/claude-cloud-handoff:reports/<FILE>.md`. The Windows checkout, T3 sessions and private Drive connections do not follow you into the cloud — remember **no merge to `main`, no force push, no APK signing, and no private assets/logs/saves/keys in Git**.
 
 ## What is already done (stacked cleanly on Build 7 `85c137b` → `71af4f4`)
 
@@ -53,7 +54,7 @@ If starting new work from the latest tip, create a separate branch from `$tip` (
 5. **QA fixes and owner reports** (`origin/fix/hero-filter-overlap` @ `3b8f93c`) — **PASS in the Linux simulator, re-QA NOT RUN** ([PREMIUM-PHASE2-FIX-3b8f93c.md](reports/PREMIUM-PHASE2-FIX-3b8f93c.md)): the three defects above, the vehicle evolution task list and the hidden hero filter button. 76/76 suite, 57,638/57,638 `test/save.lua`.
 6. **Phone report** (`origin/fix/battle-late-fold` @ `a4abc19`) — **PASS in the Linux simulator, QA NOT RUN** ([PHONE-REPORT-FIX-a4abc19.md](reports/PHONE-REPORT-FIX-a4abc19.md)): the vehicle evolution page was empty or stale, and an error after fights. 76/76 suite.
 7. **Next work:**
-   - **The owner decides** between independent re-QA of `71af4f4..a4abc19`, a PR toward `main`, preparing Build 8 for the phone, or the Idle Survivors backlog. Do not start one without that decision. The owner signs APKs.
+   - **The owner decides** between independent re-QA of `71af4f4..1ff487f`, a PR toward `main`, preparing Build 8 for the phone, or the Idle Survivors backlog. Do not start one without that decision. The owner signs APKs.
    - Later backlog (only if owner prioritizes): [Idle Survivors audit](reports/IDLE.md) features, or any remaining event-only cash windows needing custom offline event schedules.
    - Always keep [Private inputs and reproduction](reports/INPUTS.md) rules: no APKs, keys, extracted game data, personal saves, or raw logs in Git.
 

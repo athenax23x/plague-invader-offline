@@ -29,6 +29,12 @@ The log's vehicle data mismatch (client and server figures differ) is a display 
 
 The screenshot also confirms why the hero filter button was hidden: it stood under the player's name bar. The place chosen in `3b8f93c` lies outside that bar.
 
+## Second phone log
+
+The owner opened the page from the main screen 12 seconds after starting the installed build, without the vehicle tab. The page stopped while drawing: no vehicle, no points, no tasks. The log gives `Invalid child index: 0>0` in `ScrollToView`, called from `RefreshInfo_TaskInfo`. This confirms the empty task list as the cause on the phone.
+
+The simulator had let an empty list scroll. `test/strict-lists` (`1ff487faa61b875ccac9fb15196c741920c5a3e9`, tree `7ff599ac961cafe69e3ddcdbdf245ccf56129676`, tests only) makes it refuse, as FairyGUI does. The Build 7 code then gives the same error; the fixed code passes 76/76. The page's second tab has no tasks in the game's tables and logs the same error when pressed; whether the phone shows that tab is not known.
+
 ## Results at `a4abc19`
 
 | Environment | Verdict | Evidence |
