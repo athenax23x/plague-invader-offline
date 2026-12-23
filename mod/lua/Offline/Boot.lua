@@ -234,6 +234,17 @@ HeroModel.GetHeroUpgradeNeedItem = function(hero)
 end
 ServerModel.ReConnectTime = 1000000000
 HandlerMessage.ShowTimeOutTips = function() end
+
+-- Both handlers receive GetRoleFormation. Chat already publishes the full team.
+-- Keep Arena's cache and its own event without sending a second, empty chat event.
+local arenaFormation = HandlerArena.onNetGetRoleFormation
+function HandlerArena.onNetGetRoleFormation(code, result)
+    if code ~= 1 then return arenaFormation(code, result) end
+    if result and result.formation then
+        DataMgr.Get(ArenaData):SetRoleFormationInfo(result)
+        WindEvent.Broadcast(HandlerArena.WND_EVENT_ARENA_ATTACK_RESULT, result)
+    end
+end
 -- called whenever extra player data arrives, but the game no longer has it
 FirstRechargeModel.GetRed = FirstRechargeModel.GetRed or function() return false end
 -- the game asks for red dots that no longer exist, which aborts the handler that asked
