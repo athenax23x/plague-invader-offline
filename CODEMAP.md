@@ -59,6 +59,9 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Ranking | [Rank.lua:96](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Rank.lua#L96) | `ProtoID_GetRankInfo` | `profile.lua` |
 | Task counters | [Tasks.lua:55](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Tasks.lua#L55) | `raw` | `tasks.lua`, `task_events.lua` |
 | Store or wrong tab | [Shop.lua:104](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Shop.lua#L104) | `ProtoID_PushShopInfo` | `shop.lua`, `shop_tabs.lua` |
+| Super Perks | `Perks.lua`, not in the baseline | `ProtoID_ActivityPrivilegeList`, `api.hasPerk`, `api.perkRewards` | `premium.lua` |
+| Subscribe Perks, Monthly Cards, V levels | `Premium.lua`, not in the baseline | `ProtoID_GetOrderId`, `orders` | `premium.lua`, `profile.lua` |
+| Extra city shop tabs (401 to 408) | `EventShop.lua`, not in the baseline | `TABS`, `api.openEventShops` | `event_shop.lua`, `shop_tabs.lua` |
 | Mail | [Welfare.lua:100](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Welfare.lua#L100) | `ProtoID_GetMailList` | `mail.lua` |
 | Sign-in | [Welfare.lua:34](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Welfare.lua#L34) | `ProtoID_GetSignInRewardInfo` | `mail.lua` |
 | Wish Recruit | [WishRecruit.lua:82](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/WishRecruit.lua#L82) | `ProtoID_WishSummonInfo` | `wish_recruit.lua` |
@@ -68,6 +71,12 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Digital Storm | [DigitalStorm.lua:78](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/DigitalStorm.lua#L78) | `ProtoID_PlayerDigitalStormLevelData` | `digital_storm.lua` |
 | Map event | [MapEvent.lua:48](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/MapEvent.lua#L48) | `ProtoID_RoleSceneEventInfo` | `map_event.lua` |
 | Arcade and Lucky Turn | [MiniGame.lua:74](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/MiniGame.lua#L74) | `ProtoID_NotifyMiniGameOpen` | `mini_game.lua`, `new_modules_ui.lua` |
+
+## Premium goods
+
+Diamonds never run out, so a purchase is an unlock. Super Perks use the game's own diamond price. Subscribe Perks, Monthly Cards and V levels only know cash: `Premium.lua` supplies their prices and answers the order request 2101 itself. Never answer 2101 with return code 1, because that starts the phone's store.
+
+`ui/conditiongiftpack/comconditiongiftpack.lua:260` in the client reads an undefined `shopInfo` when a condition pack has a diamond price. This is not patched. Condition packs are activity 60, and the offline activity list is empty, so the code cannot be reached. Fix that line first if condition packs are ever served for diamonds.
 
 ## Shared boundaries
 
