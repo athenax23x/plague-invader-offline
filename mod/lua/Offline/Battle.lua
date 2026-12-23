@@ -382,6 +382,40 @@ return function(api)
         api.battles[fight.fightType]({ fightType = fight.fightType, skipped = true }, fight.stronger)
     end
 
+    -- Watch effects that only add to a stat (skill type 100: attack, life, crit, leech, healing) were counted into the
+    -- hero by the original server: the engine has no such skill type and never runs them. Nor can they run as battle
+    -- buffs, because of the engine's bonuses of this kind only the highest one is kept, whatever it adds to.
+    -- Super Vampirism and Super Bloodthirst also carry a triggered part that their text does not mention; it stays off.
+    local WATCH_STAT = { [2023] = "suckCritBloodValue", [2032] = "toShieldCorrect" }   -- not among the picked buffs' stats
+    local watchStats                          -- skill id -> the bonuses it adds
+    local function addWatchStats(list)
+        if not watchStats then
+            watchStats = {}
+            local t = ConfigMgr.Get(ConfigData.BaseEquipSkillRandom)
+            for i = 1, t:GetCount() do
+                local random = t:GetByIndex(i)
+                local skill = random and cfg("BaseSkills", random.skillId)
+                if skill and skill.skillType == 100 then
+                    local rows = {}
+                    for buffId in tostring(skill.buffs or ""):gmatch("%d+") do
+                        local row = cfg("BaseSkillBuff", tonumber(buffId))
+                        if row and row.buffType == 100 then rows[#rows + 1] = row end
+                    end
+                    watchStats[skill.id] = rows
+                end
+            end
+        end
+        for _, u in ipairs(list) do
+            for _, skillId in ipairs(u.objType == DefineEnum.EUnitType.Hero and u.skillIds or {}) do
+                for _, row in ipairs(watchStats[skillId] or {}) do
+                    local name = WATCH_STAT[tonumber(row.tParam2)]
+                    if name then u.attrInfo[name] = (u.attrInfo[name] or 0) + row.percent
+                    else strengthen(u.attrInfo, row, 1) end
+                end
+            end
+        end
+    end
+
     -- one battle request per round; the game starts fighting when the last round arrives
     -- zoneId and teamType may be lists, one entry per round
     -- opts: buffs = picked buffs as api.fightBuffs takes them, state = left life of each hero, enemyFormation = other enemies on this map,
@@ -436,6 +470,9 @@ return function(api)
                 for _, skillId in ipairs(special) do skills[#skills + 1] = skillId end
                 if note then notes[#notes + 1] = (#zones > 1 and "Ronde " .. i .. "\n" or "") .. note end
             end
+            -- after the opponents have been fitted to the player, so that they do not follow the player's watches
+            addWatchStats(list)
+            addWatchStats(reserve)
             for _, u in ipairs(list) do
                 if opts.enemyLife and u.side == 2 and u.attrInfo.hp then
                     u.attrInfo.hp = math.max(math.floor(u.attrInfo.maxHp * opts.enemyLife / 10000), 1)

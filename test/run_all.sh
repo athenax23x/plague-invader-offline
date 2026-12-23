@@ -31,6 +31,7 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "build9_fixes build9_fixes"
   echo "build10_fixes build10_fixes"
   echo "lineup lineup"
+  echo "watch watch"
   for k in mid early far new; do echo "stage_skip_$k stage_skip $k"; done
   echo "hero_trash hero_trash"
   echo "afk_fragments afk_fragments"
