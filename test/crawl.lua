@@ -10,7 +10,8 @@ local NUM = { width = 1000, height = 640, x = 0, y = 0, selectedIndex = 0, value
     numChildren = 0, numControllers = 0, numTransitions = 0, scaleX = 1, scaleY = 1, alpha = 1, posX = 0,
     posY = 0, percX = 0, percY = 0, sortingOrder = 1, itemCount = 0, frame = 0, currentPage = 0,
     contentWidth = 1000, contentHeight = 640, viewWidth = 1000, viewHeight = 640, sourceWidth = 100,
-    sourceHeight = 100, rotation = 0, fillAmount = 0, contentScaleFactor = 1, pageCount = 0 }
+    sourceHeight = 100, rotation = 0, fillAmount = 0, contentScaleFactor = 1, pageCount = 0,
+    Length = 0 }    -- C# arrays are empty; some LuaJIT builds cannot compare a mock with a number
 local STR = { text = "", title = "", icon = "", url = "", selectedPage = "", titleColor = "" }
 local BOOL = { visible = true, touchable = true, enabled = true, grayed = false, isShowing = true,
     selected = false, isDisposed = false, playing = false, modal = false }
