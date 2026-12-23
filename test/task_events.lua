@@ -71,4 +71,103 @@ check("achievement 170001 claimable", a170001 ~= nil and a170001:State() == 2, a
 step("recast invalid watch", function() HandlerEquip.SendRingRefineSkill(9999999) end)
 check("failed RingRefineSkill does not count", (S.stats.recast or 0) == 1, S.stats.recast)
 
+-- 4. MainTask #42 (type 74, heroic) -> FightHeroMemoryPoint
+S.stats.heroic = 0
+S.story = { group = 0, order = 0, chapter = 0, talk = 0 }
+step("heroic invalid stage before unlock", function()
+    Server.OnRequest(netEventIDs.ProtoID_FightHeroMemoryPoint, "pointId", 301)
+end)
+check("invalid HeroMemory fight does not count heroic", (S.stats.heroic or 0) == 0, S.stats.heroic)
+step("unlock hero memory chapter 1", function() HandlerHeroMemory.SendUnlockGroup(1) end)
+step("fight hero memory stage 1", function()
+    Server.OnRequest(netEventIDs.ProtoID_FightHeroMemoryPoint, "pointId", 301)
+end)
+check("heroic counted after FightHeroMemoryPoint", (S.stats.heroic or 0) == 1, S.stats.heroic)
+S.tasks.mainId, S.tasks.waiting = 42, nil
+step("check main task 42", function() HandlerServer.SendClientCall(netEventIDs.ProtoID_UpdateMainTask) end)
+local m42 = DataMgr.Get(TaskData):GetTaskEntityMain()
+check("main task 42 claimable", m42:MainTaskId() == 42 and m42:State() == 2, m42:MainTaskId() .. ":" .. m42:State())
+
+-- 5. MainTask #51 and Daily #10010 (type 235, expedition) -> ExpeditionBattleBegin
+S.stats.expedition = 0
+S.tasks.daily.expedition = 0
+S.expedition = { pass = {}, best = {}, fights = 0 }
+step("expedition invalid level", function()
+    Server.OnRequest(netEventIDs.ProtoID_ExpeditionBattleBegin, "group", 99)
+end)
+check("invalid expedition does not count", (S.stats.expedition or 0) == 0, S.stats.expedition)
+step("expedition begin level 1", function()
+    Server.OnRequest(netEventIDs.ProtoID_ExpeditionBattleBegin, "group", 1)
+end)
+check("expedition counted after ExpeditionBattleBegin", (S.stats.expedition or 0) == 1 and (S.tasks.daily.expedition or 0) == 1, S.stats.expedition)
+S.tasks.mainId, S.tasks.waiting = 51, nil
+step("check main task 51 and daily 10010", function()
+    HandlerServer.SendClientCall(netEventIDs.ProtoID_UpdateMainTask)
+    HandlerTask.SendRoleDailyTaskList()
+end)
+local m51 = DataMgr.Get(TaskData):GetTaskEntityMain()
+check("main task 51 claimable", m51:MainTaskId() == 51 and m51:State() == 2, m51:MainTaskId() .. ":" .. m51:State())
+local d10010
+for _, v in DataMgr.Get(TaskData):MapDailyTask():pairs() do if v:Id() == 10010 then d10010 = v end end
+check("daily task 10010 claimable", d10010 ~= nil and d10010:State() == 2, d10010 and d10010:State())
+
+-- 6. MainTask #49 (type 45, resonanceSlots >= 4) -> ResonanceUnlockPos / ResonanceUp
+S.resonanceSlots = nil
+S.progress = nil
+step("resonance unlock invalid slot", function()
+    Server.OnRequest(netEventIDs.ProtoID_ResonanceUnlockPos, "baseId", 999999)
+end)
+check("invalid resonance unlock does not raise resonanceSlots", (S.resonanceSlots or 0) == 0, S.resonanceSlots)
+step("resonance unlock slot 7", function()
+    Server.OnRequest(netEventIDs.ProtoID_ResonanceUnlockPos, "baseId", 7)
+end)
+check("resonanceSlots tracks unlocked count", (S.resonanceSlots or 0) >= 4, S.resonanceSlots)
+S.tasks.mainId, S.tasks.waiting = 49, nil
+step("check main task 49", function() HandlerServer.SendClientCall(netEventIDs.ProtoID_UpdateMainTask) end)
+local m49 = DataMgr.Get(TaskData):GetTaskEntityMain()
+check("main task 49 claimable", m49:MainTaskId() == 49 and m49:State() == 2, m49:MainTaskId() .. ":" .. m49:State())
+
+-- 7. Daily #10008 (type 238, p2=0) counts GodGun and DigitalStorm without falsely counting MainTask #30 (p2=1, Titan)
+local function daily10008()
+    HandlerTask.SendRoleDailyTaskList()
+    frames(2)
+    for _, v in DataMgr.Get(TaskData):MapDailyTask():pairs() do if v:Id() == 10008 then return v end end
+end
+local function resetMiniCounters()
+    S.stats.titan, S.stats.godGun, S.stats.digitalStorm, S.stats.miniGame = 0, 0, 0, 0
+    S.tasks.daily.titan, S.tasks.daily.godGun, S.tasks.daily.digitalStorm, S.tasks.daily.miniGame = 0, 0, 0, 0
+end
+resetMiniCounters()
+step("invalid godgun does not count", function()
+    Server.OnRequest(netEventIDs.ProtoID_FightSuperShot, "difficulty", 999, "sweep", 0)
+end)
+check("invalid godgun leaves miniGame at 0", (S.stats.miniGame or 0) == 0, S.stats.miniGame)
+step("godgun run completes daily 10008 only", function()
+    Server.OnRequest(netEventIDs.ProtoID_FightSuperShot, "difficulty", 1, "sweep", 0)
+    S.tasks.mainId, S.tasks.waiting = 30, nil
+    HandlerServer.SendClientCall(netEventIDs.ProtoID_UpdateMainTask)
+end)
+local d10008 = daily10008()
+local m30 = DataMgr.Get(TaskData):GetTaskEntityMain()
+check("daily 10008 claimable after godgun", d10008 ~= nil and d10008:State() == 2, d10008 and d10008:State())
+check("godgun counts godGun not titan", (S.stats.godGun or 0) == 1 and (S.stats.titan or 0) == 0, tostring(S.stats.godGun) .. ":" .. tostring(S.stats.titan))
+check("main task 30 (titan) stays incomplete after godgun", m30:MainTaskId() == 30 and m30:State() == 1, m30:MainTaskId() .. ":" .. m30:State())
+
+resetMiniCounters()
+local dsRow = ConfigMgr.Get(ConfigData.BaseBlockBasics):GetByIndex(1)
+step("invalid digital storm does not count", function()
+    Server.OnRequest(netEventIDs.ProtoID_PlayerDigitalStormBattleBegan, "id", 999999, "isSweep", 0)
+end)
+check("invalid digital storm leaves miniGame at 0", (S.stats.miniGame or 0) == 0, S.stats.miniGame)
+step("digital storm run completes daily 10008 only", function()
+    Server.OnRequest(netEventIDs.ProtoID_PlayerDigitalStormBattleBegan, "id", dsRow.id, "isSweep", 0)
+    S.tasks.mainId, S.tasks.waiting = 30, nil
+    HandlerServer.SendClientCall(netEventIDs.ProtoID_UpdateMainTask)
+end)
+d10008 = daily10008()
+m30 = DataMgr.Get(TaskData):GetTaskEntityMain()
+check("daily 10008 claimable after digital storm", d10008 ~= nil and d10008:State() == 2, d10008 and d10008:State())
+check("digital storm counts digitalStorm not titan", (S.stats.digitalStorm or 0) == 1 and (S.stats.titan or 0) == 0, tostring(S.stats.digitalStorm) .. ":" .. tostring(S.stats.titan))
+check("main task 30 (titan) stays incomplete after digital storm", m30:MainTaskId() == 30 and m30:State() == 1, m30:MainTaskId() .. ":" .. m30:State())
+
 report("task_events")

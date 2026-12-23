@@ -88,6 +88,8 @@ return function(api)
         if not row then return send("ProtoID_PlayerDigitalStormBattleBegan", 0, { msg = "level tidak ditemukan" }) end
         -- the page never shows this count: a run costs a game voucher and those do not run out
         g.playTimes = math.max(g.playTimes - 1, 0)
+        api.event("digitalStorm")
+        api.event("miniGame")
         if isSweep == 1 then
             local best = (g.levels[id] and g.levels[id].maxInteger) or (tonumber(row.needPoint) or 100)
             g.intearal = best   -- the score the page offers the sweep for

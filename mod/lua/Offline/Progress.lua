@@ -83,10 +83,17 @@ return function(api)
         ok("ProtoID_GetResonanceInfo", { roleResonateCrystalList = list })
     end
 
+    local function countSlots()
+        local n = 0
+        for _ in pairs(state().slots) do n = n + 1 end
+        return n
+    end
+
     function H.ProtoID_ResonanceUnlockPos(p)
         local id = tonumber(p.baseId)
         if not cfg("BaseGradeCrystal", id) then return fail("ProtoID_ResonanceUnlockPos") end
         state().slots[id] = state().slots[id] or { heroId = 0 }
+        api.save().resonanceSlots = math.max(api.save().resonanceSlots or 0, countSlots())
         api.markDirty()
         ok("ProtoID_ResonanceUnlockPos", { roleResonateCrystal = crystal(id) })
     end
@@ -114,7 +121,7 @@ return function(api)
         local old = slotOf(heroId)
         if old then state().slots[old].heroId = 0 end
         slot.heroId = heroId
-        api.save().resonanceSlots = math.max(api.save().resonanceSlots or 0, 1)
+        api.save().resonanceSlots = math.max(api.save().resonanceSlots or 0, countSlots())
         api.markDirty()
         refreshSlotted(before, heroId)
         ok("ProtoID_ResonanceUp", { roleResonateCrystal = crystal(id), roleHero = heroUpdate(heroId) })

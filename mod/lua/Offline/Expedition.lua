@@ -157,6 +157,7 @@ return function(api)
         end
         run.shop = nil
         api.markDirty()
+        api.event("expedition")
         ok("ProtoID_ExpeditionBattleBegin", { roleExpedition = record() })
         -- a team where every hero is down gets one last fight instead of an empty battle
         local someone = false

@@ -28,7 +28,7 @@ return function(api)
     local COUNTED = { [4] = "draw", [6] = "arena", [7] = "shopBuy", [17] = "afk", [18] = "quickAfk",
         [21] = "dailyDone", [30] = "carrierUp", [38] = "dismiss", [44] = "exchange", [48] = "faction",
         [57] = "institute", [74] = "heroic", [201] = "synthesize", [217] = "recast", [235] = "expedition",
-        [238] = "titan", [240] = "cityEvent", [255] = "honorCore", [273] = "rename", [274] = "community" }
+        [240] = "cityEvent", [255] = "honorCore", [273] = "rename", [274] = "community" }
     -- guild and world chat need other players, so these never block a quest chain
     local AUTO = { [110] = true, [291] = true }
 
@@ -69,6 +69,12 @@ return function(api)
         if kind == 45 then return S.resonanceSlots or 0 end
         if kind == 104 then local n = 0 for _ in pairs(S.gear and S.gear.toy or {}) do n = n + 1 end return n end
         if kind == 222 then return (heroStat("quality", p2)) end
+        if kind == 238 then
+            if p2 == 1 then return counts.titan or 0 end
+            if p2 == 2 then return counts.godGun or 0 end
+            if p2 == 6 then return counts.digitalStorm or 0 end
+            return math.max(counts.miniGame or 0, (counts.titan or 0) + (counts.godGun or 0) + (counts.digitalStorm or 0))
+        end
         if kind == 239 then return S.bookStar or 0 end
         if kind == 251 then return S.carrier and S.carrier.evolveRank or 1 end
         if kind == 254 then return S.carrier and S.carrier.transformRank or 1 end

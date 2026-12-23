@@ -228,6 +228,7 @@ return function(api)
             return
         end
         pendingStory = row.id
+        api.event("heroic")
         ok("ProtoID_FightHeroMemoryPoint", {})
         api.startBattle(BattleType.HeroMemory, row.formationId, FORMATION_LOG_TYPE.HeroMemory)
     end
