@@ -10,9 +10,7 @@ local T = RoleSystemOpenModel.BaseSystemType
 local town = DataMgr.Get(HappyTownData)
 local function isOpen() return RoleSystemOpenModel.CheckSystemOpenByType(T.MiniGame, false, true) end
 
-check("closed before stage 4-10", not isOpen())
-step("stage 4-10", function() S.chapter.curFloor = 10 Api.pushOpen() frames(5) end)
-check("open from stage 4-10", isOpen())
+check("open from the first login, like every feature", isOpen())
 check("its data is asked for when it opens", town:GetRoleMiniGame() ~= nil, town:GetRoleMiniGame())
 
 step("stage 12", function() S.chapter.curChapter, S.chapter.curFloor = 12, 1 Api.pushOpen() frames(5) end)

@@ -1,6 +1,6 @@
 -- Real fights in every mode, from start to result: 2x, 3x and auto are pressed, skills are used, the game is paused,
 -- and the result screen goes on to the next fight. Optional arguments: mode, fights per mode, random seed, hero level
--- (a low level loses fights: revives, lost results).
+-- (a low level loses fights: revives, lost results), "new" for an account that has not won a stage yet.
 dofile("crawl.lua")
 dofile("world.lua")
 arg = arg or {}
@@ -9,6 +9,7 @@ if only == "all" then only = nil end
 math.randomseed(seed)
 login(function(S)
     S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 100, 10, 200
+    if arg[5] == "new" then S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 1, 0, 1 end
     S.heroes, S.nextHeroId = {}, 100
     local list = {}
     for pos, baseId in ipairs({ 30014, 40002, 50004, 40003, 50006 }) do

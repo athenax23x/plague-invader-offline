@@ -1,5 +1,5 @@
--- The vehicle's forms: six tasks give the six points for the next form. After every claim the open page shows it,
--- and all five forms can be reached through the game's own page.
+-- The vehicle's tasks: after every claim the open page shows it. All points are there from the start (open_all.lua), so
+-- a claim pays its reward and adds none; the forms are taken one by one through the game's own page.
 dofile("crawl.lua")
 login(function(S)
     S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 6, 9, 60
@@ -48,15 +48,14 @@ openPage()
 check("chapter 6 is not cleared yet", states()[1] == 1 and states()[2] == 5, table.concat(states(), " "))
 for i = 1, 5 do
     claimFirst()
-    check("claim " .. i .. " is seen on the page", states()[3] == i and S.carrier.carPoint == i, table.concat(states(), " ") .. " points " .. S.carrier.carPoint)
+    check("claim " .. i .. " is seen on the page", states()[3] == i and S.carrier.carPoint == 24, table.concat(states(), " ") .. " points " .. S.carrier.carPoint)
 end
-step("look at the next form too early", function() page:CarClick(2) end, 60)
-check("five points are not enough", S.carrier.evolveRank == 1, S.carrier.evolveRank)
+step("look at another form and come back", function() page:CarClick(1) page.EvolutionLevel = 2 end, 60)
 -- the same page stays open: the last task is done, and the form that was looked at is tapped again
 S.chapter.curChapter, S.chapter.curFloor = 7, 1
 step("tasks again", function() HandlerCarrier.Send_DrawCarrierEvolveTaskReward(10001) end, 60)
 step("tap the form that was looked at", function() page:CarClick(2) end, 200)
-check("the form that was looked at can be taken", S.carrier.carPoint == 6 and S.carrier.evolveRank == 2, S.carrier.evolveRank)
+check("the form that was looked at can be taken", S.carrier.evolveRank == 2, S.carrier.evolveRank)
 UIWindManage.HideWind("WndCarrierEvolutionMain")
 
 S.chapter.curChapter, S.chapter.curFloor = 40, 1
@@ -69,7 +68,6 @@ for form = 3, 5 do
     local taps = 0
     while taps < 12 and claimFirst() do taps = taps + 1 end
     check("form " .. form .. ": one tap for each task", taps == 6, taps)
-    check("form " .. form .. ": the points are there", S.carrier.carPoint == 6 * (form - 1), S.carrier.carPoint)
     step("tap the form", function() page:CarClick(form) end, 200)
     check("the vehicle has form " .. form, S.carrier.evolveRank == form and CarrierModel.GetCarrier_EvolveRank() == form, S.carrier.evolveRank)
     UIWindManage.HideWind("WndCarrierEvolutionMain")

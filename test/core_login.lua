@@ -4,6 +4,7 @@
 local EARLY = arg and arg[1] == "early"
 dofile("crawl.lua")
 local CORE = 61001                                        -- "Lv. 1 Guardian Core"
+if EARLY then package.loaded["Offline/Server"].LOCKED[18500] = true end
 login(function(S)
     S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = EARLY and 3 or 100, EARLY and 1 or 10, EARLY and 20 or 150
     S.items[CORE], S.nuclear = 2, nil

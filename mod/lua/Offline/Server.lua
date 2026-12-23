@@ -99,15 +99,17 @@ for _, t in ipairs({
 end
 Server.LOCKED = LOCKED
 
--- Same rules as ConditionModel.CheckIsOpen, evaluated from the save.
+-- The owner wants every feature from the first stage on: stage, player level and account age hold nothing back. Level
+-- 9999 is how the game marks what it never finished; that stays shut, and so does what depends on the features' own
+-- progress.
+local UNFINISHED = 9999
 local function conditionMet(conditionId, depth)
     local c = cfg("BaseCondition", conditionId)
     if not c then return false end
     if c.exid ~= 0 and (depth or 0) < 10 and not conditionMet(c.exid, (depth or 0) + 1) then return false end
     local t, need = c.type, c.param1
-    if t == 1 then return S.roleLevel >= need end
-    if t == 2 then return S.chapter.curChapter * 1000 + S.chapter.curFloor >= need end
-    if t == 31 then return math.floor((os.time() - S.regTime / 1000) / 86400) + 1 >= need end
+    if t == 1 then return need < UNFINISHED end
+    if t == 2 or t == 31 then return true end
     if t == 25 then return vipLevel() >= need end
     if t == 42 then return (S.carrier and S.carrier.level or 0) >= need end
     if t == 108 then   -- so many heroes of such a level
@@ -122,13 +124,16 @@ end
 -- Subscribe Perks waits for a condition only the shop servers could meet: it opens together with Super Perks
 local OPENS_WITH = { [13500] = 7600 }
 
+-- the AFK chest and Fast Rewards pay by the last stage won, so there has to be one
+local NEEDS_A_WIN = { [3300] = true, [7000] = true }
+
 local function openIds()
     local list = {}
     local systems = ConfigMgr.Get(ConfigData.BaseSystem)
     for i = 1, systems:GetCount() do
         local row = systems:GetByIndex(i)
         if row and not LOCKED[row.id] then
-            local met = true
+            local met = not NEEDS_A_WIN[row.id] or S.chapter.curChapter > 1 or S.chapter.curFloor > 0
             local like = OPENS_WITH[row.id] and systems:GetById(OPENS_WITH[row.id]) or row
             for _, id in ipairs(split(like.condition)) do
                 if not conditionMet(id) then met = false break end
@@ -782,11 +787,13 @@ function H.ProtoID_EnterGame()
     ok("ProtoID_PushShopAllInfo", { roleShopInfoList = Server.Api.allShops() })
     ok("ProtoID_PushRoleDrawCardInfo", { roleRecruit = drawInfo(), roleRecruitFunc = drawCounters() })
     ok("ProtoID_PushHangUpInfo", { roleHang = hangRecord() })
-    -- what an existing save already unlocked does not pop up again
-    if not S.readSystems then
-        S.readSystems = {}
-        for _, id in ipairs(openIds()) do S.readSystems[id] = true end
-        markDirty()
+    -- what is open at login does not pop up: nearly everything is, and each feature has a window of its own
+    S.readSystems = S.readSystems or {}
+    for _, id in ipairs(openIds()) do
+        if not S.readSystems[id] then
+            S.readSystems[id] = true
+            markDirty()
+        end
     end
     pushOpen(true)
     for _, fn in ipairs(Server.Api.onEnterGame) do
@@ -1118,6 +1125,7 @@ local api = {
 }
 Server.Api = api
 Server.PENDING = PENDING
+Server.UNFINISHED = UNFINISHED
 battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil

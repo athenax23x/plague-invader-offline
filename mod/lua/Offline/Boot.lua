@@ -177,6 +177,20 @@ RoleSystemOpenModel.CheckSystemOpen = function(systemId, showTips, ...)
     return checkOpen(systemId, showTips, ...)
 end
 
+-- Hero stories, expedition levels and city notes ask here instead: stage, player level and account age open everything,
+-- as in Server.lua. What a mode asks of itself (the level before must be beaten) still counts.
+local checkCondition = ConditionModel.CheckIsOpen
+ConditionModel.CheckIsOpen = function(conditionId, ...)
+    local good, have, need = checkCondition(conditionId, ...)
+    local row = not good and ConfigMgr.Get(ConfigData.BaseCondition):GetById(conditionId)
+    local kinds = ConditionModel.Type
+    if row and (row.type == kinds.Chapter or row.type == kinds.OpenDay
+        or row.type == kinds.RoleLevel and need < Server.UNFINISHED) then
+        return true, need, need
+    end
+    return good, have, need
+end
+
 -- windows that need other players, real money or the company's web pages
 local ONLINE_ONLY = {}
 OfflineBlockedWindows = ONLINE_ONLY

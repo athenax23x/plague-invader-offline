@@ -26,6 +26,17 @@ return function(api)
         return true
     end
 
+    -- The owner wants every form without clearing the campaign first: the points for the last one are there from the
+    -- start. The page cannot show more than that, so the tasks still pay their rewards but add nothing on top.
+    local function allPoints()
+        local most, forms = 0, ConfigMgr.Get(ConfigData.BaseCarrierEvolve)
+        for i = 1, forms:GetCount() do
+            local form = forms:GetByIndex(i)
+            if form then most = math.max(most, form.pointUnlock or 0) end
+        end
+        return most
+    end
+
     local record
     function record()
         local c = carrier()
@@ -117,6 +128,7 @@ return function(api)
         result.roleCarrierObj = record()
         ok(name, result)
         ok("ProtoID_AddCarrierTaskList", { taskList = taskList() })
+        api.pushOpen()   -- the last form opens the Mecha Warehouse, level 240 the levels above it
     end
 
     function H.ProtoID_PGRoleCarrierList()
@@ -196,7 +208,6 @@ return function(api)
             return
         end
         me.claimed[row.id] = true
-        me.carPoint = me.carPoint + row.carPoint
         local rewards = api.giftRewards(row.reward)
         api.grant(rewards)
         api.markDirty()
@@ -279,6 +290,7 @@ return function(api)
 
     local patched
     api.onEnterGame[#api.onEnterGame + 1] = function()
+        carrier().carPoint = allPoints()
         ok("ProtoID_NotifyRoleCarrierList", { roleCarrierObj = record() })
         ok("ProtoID_AddCarrierTaskList", { taskList = taskList() })
         if patched then return end
