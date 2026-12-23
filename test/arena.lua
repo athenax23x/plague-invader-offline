@@ -52,7 +52,35 @@ step("log", function() HandlerArena.SendGetWarReport() end)
 open("WndBattleLog", { skyArenaRecordEntityList = data:GetWarReport() })
 expect("three fights in the log", #data:GetWarReport() == 3, #data:GetWarReport())
 open("ChatPlayerInfo", { data = data:GetTargetList()[1], type = OTHER_ROLE_INFO_TYPE.Arena, formationType = 101 })
+UIWindManage.HideWind("ChatPlayerInfo")
+local replies, empty, attacks = 0, 0, 0
+local function onTeam(result)
+    if result and result.formation and result.formation.roleId == api.ROLE_ID then
+        replies = replies + 1
+    else
+        empty = empty + 1
+    end
+end
+local function onArena(result)
+    if result and result.formation then attacks = attacks + 1 end
+end
+WindEvent.AddListener(HandlerChat.WND_EVENT_ROLE_FORMATION_INFO, onTeam)
+WindEvent.AddListener(HandlerArena.WND_EVENT_ARENA_ATTACK_RESULT, onArena)
+open("ChatPlayerInfo", { data = data:GetSelfData(), type = OTHER_ROLE_INFO_TYPE.Arena, formationType = 101 })
+local card = UIWindManage.GetWind("ChatPlayerInfo")
+expect("own card displays heroes", card and #card.tbHero > 0, card and #card.tbHero)
+expect("one complete chat event on open", replies == 1 and empty == 0, replies .. "/" .. empty)
 step("own card", function() HandlerArena.SendGetRoleFormation(api.ROLE_ID, 101) end)
+expect("one complete chat event per request", replies == 2 and empty == 0, replies .. "/" .. empty)
+expect("arena listeners still receive both replies", attacks == 2, attacks)
+local failures = 0
+local function onFailure() failures = failures + 1 end
+WindEvent.AddListener(HandlerArena.WND_EVENT_ROLE_FORMATION_INFO_FAIL, onFailure)
+step("unavailable team", function() HandlerArena.SendGetRoleFormation(-1, 101) end)
+WindEvent.RemoveListener(HandlerArena.WND_EVENT_ROLE_FORMATION_INFO_FAIL, onFailure)
+expect("unavailable team reports failure only", failures == 1 and attacks == 2 and replies == 2 and empty == 0, failures)
+WindEvent.RemoveListener(HandlerChat.WND_EVENT_ROLE_FORMATION_INFO, onTeam)
+WindEvent.RemoveListener(HandlerArena.WND_EVENT_ARENA_ATTACK_RESULT, onArena)
 expect("own team is shown", data:GetRoleFormationInfo(101, api.ROLE_ID) ~= nil, "")
 -- climb to the top; no place may show the same robot twice
 step("to the top", function()
