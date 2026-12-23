@@ -151,7 +151,7 @@ return function(api)
         ok("ProtoID_OpenCamp98Tower", { roleCampTowerInfo = record() })
     end
 
-    local pending
+    local pending = {}       -- by kind of fight: one tower may run in the background while another is fought
 
     -- returns the rewards of the floor when it is newly cleared
     local function pass(camp, floor)
@@ -188,25 +188,26 @@ return function(api)
             send("ProtoID_CampTowerChallenge", 0, { msg = "lantai tidak ada" })
             return
         end
-        pending = { camp = camp, floor = floor }
+        local kind = BattleType[KIND[camp] or "ECampTower"]
+        pending[kind] = { camp = camp, floor = floor }
         ok("ProtoID_CampTowerChallenge", {})
         local buff = camp == SKY and cfg("BaseCampBuff", tower().buff or 0)
-        api.startBattle(BattleType[KIND[camp] or "ECampTower"], row.monsterFormation, TEAM[camp],
+        api.startBattle(kind, row.monsterFormation, TEAM[camp],
             buff and { buffs = { { id = buff.buffId } } } or nil)
     end
 
-    local function finished(_, isWin)
-        if not pending then
-            send("ProtoID_CampTowerResult", 0, { msg = "" })
-            return
+    for _, name in ipairs({ "ECampTower", "EMainTower", "Camp98Tower", "Camp97Tower" }) do
+        local kind = BattleType[name]
+        api.battles[kind] = function(_, isWin)
+            local fight = pending[kind]
+            if not fight then
+                send("ProtoID_CampTowerResult", 0, { msg = "" })
+                return
+            end
+            pending[kind] = nil
+            result(fight.camp, fight.floor, isWin, false)
         end
-        result(pending.camp, pending.floor, isWin, false)
-        pending = nil
     end
-    api.battles[BattleType.ECampTower] = finished
-    api.battles[BattleType.EMainTower] = finished
-    api.battles[BattleType.Camp98Tower] = finished
-    api.battles[BattleType.Camp97Tower] = finished
 
     function H.ProtoID_QuickChallengeCampTower(p)
         local camp, floor = tonumber(p.camp), tonumber(p.floor)

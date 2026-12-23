@@ -21,6 +21,24 @@ for _, c in ipairs({ 99, 1, 2, 3 }) do
     step("win " .. c, function() api.battles[kind]({}, true) frames(3) end)
     expect("floor 1 is cleared", floor(c) == 1, floor(c))
 end
+-- two towers at once: a fight left running in the background and one of another tower keep their own results
+local function finish(camp, kind, isWin) step("result of tower " .. camp, function() api.battles[kind]({}, isWin) frames(3) end) end
+step("main tower", function() HandlerCampTower.SendCampTowerChallenge(99, 2) frames(3) end)
+step("faction tower", function() HandlerCampTower.SendCampTowerChallenge(3, 2) frames(3) end)
+finish(99, BattleType.EMainTower, true)
+expect("the main tower won, and only that one", floor(99) == 2 and floor(3) == 1, floor(99) .. ":" .. floor(3))
+finish(3, BattleType.ECampTower, false)
+expect("the faction tower was lost", floor(99) == 2 and floor(3) == 1, floor(99) .. ":" .. floor(3))
+finish(99, BattleType.EMainTower, true)
+finish(3, BattleType.ECampTower, true)
+expect("no fight, no floor", floor(99) == 2 and floor(3) == 1, floor(99) .. ":" .. floor(3))
+step("faction tower first", function() HandlerCampTower.SendCampTowerChallenge(3, 2) HandlerCampTower.SendCampTowerChallenge(99, 3) frames(3) end)
+finish(3, BattleType.ECampTower, true)
+finish(99, BattleType.EMainTower, false)
+expect("the other way round", floor(99) == 2 and floor(3) == 2, floor(99) .. ":" .. floor(3))
+S.tower.camp99, S.tower.camp3 = 1, 1
+S.tower.dayPass[99], S.tower.dayPass[3] = 1, 1
+
 step("daily", function() S.tower.day = "20200101" HandlerCampTower.SendRoleCampTowerInfo() frames(3) end)
 expect("a new day counts yesterday's floors", info().camp99YesterdayFloor == 1 and data:GetYesterdayReward() == 0, info().camp99YesterdayFloor)
 step("daily reward", function() HandlerCampTower.SendGetDailyReward() frames(3) end)
