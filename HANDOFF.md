@@ -10,30 +10,43 @@ The owner's first priority is **campaign progression and the side quests it requ
 
 | GitHub branch | Purpose |
 | --- | --- |
-| [docs/claude-cloud-handoff](https://github.com/athenax23x/plague-invader-offline/tree/docs/claude-cloud-handoff) | This guide and the reports. Read the latest remote copy. |
-| [backup/build-7-85c137b](https://github.com/athenax23x/plague-invader-offline/tree/backup/build-7-85c137b) | Verified source for the unsigned Build 7 APKs. Preserve this snapshot. |
-| main | Build 6 at `29f52a6` at handoff. PRs 9–20 merged. Build 7 remains separate. |
+| [docs/claude-cloud-handoff](https://github.com/athenax23x/plague-invader-offline/tree/docs/claude-cloud-handoff) | This guide and all verified reports. Always read the latest remote copy first. |
+| [feat/premium-phase-2](https://github.com/athenax23x/plague-invader-offline/tree/feat/premium-phase-2) | **Latest combined source tip** (`71af4f4`, tree `d7e72660`). Contains Campaign Polish + Premium Phase 1 + Save/Economy Hardening + Premium Phase 2. Author 72/72 PASS; independent QA in progress (check `CHECKPOINTS.md`). |
+| [fix/save-economy-hardening](https://github.com/athenax23x/plague-invader-offline/tree/fix/save-economy-hardening) | **Latest independently QA-verified source tip** (`d4af552`, tree `a66b9cc2`). Contains Campaign Polish + Premium Phase 1 + Save/Economy Hardening (71/71 suite, 57,638/57,638 `save.lua`, 48/48 `adv_b7` PASS). |
+| [feat/premium-diamond-perks](https://github.com/athenax23x/plague-invader-offline/tree/feat/premium-diamond-perks) | Verified Campaign Polish + Premium Phase 1 checkpoint (`2ea3513`, tree `40dbcdda`). |
+| [fix/campaign-quest-polish](https://github.com/athenax23x/plague-invader-offline/tree/fix/campaign-quest-polish) | Verified Campaign & Main Quest polish checkpoint (`a7b4538`, tree `9755a63f`). |
+| [backup/build-7-85c137b](https://github.com/athenax23x/plague-invader-offline/tree/backup/build-7-85c137b) | Verified source for the unsigned Build 7 APKs (`1678bed`, tree `812d6bc8`). Preserve unchanged. |
+| main | Build 6 at `29f52a6` (PRs 9–20 merged). Do not push or merge directly. |
 
 Use a clean cloud workspace with access to this repository. Check current branches and open PRs before changing code. If the register names a newer candidate, review its diff and status before resuming. Otherwise use the verified backup. The earlier [workspace guide](https://github.com/athenax23x/plague-invader-offline/blob/1678bed5011c250d74af8b3e904b673e238a4351/HANDOFF.md) and the active queue are historical snapshots for release status.
 
 ```bash
 git status --short --branch
-git fetch origin refs/heads/docs/claude-cloud-handoff:refs/remotes/origin/docs/claude-cloud-handoff refs/heads/backup/build-7-85c137b:refs/remotes/origin/backup/build-7-85c137b
+git fetch origin \
+  refs/heads/docs/claude-cloud-handoff:refs/remotes/origin/docs/claude-cloud-handoff \
+  refs/heads/feat/premium-phase-2:refs/remotes/origin/feat/premium-phase-2 \
+  refs/heads/fix/save-economy-hardening:refs/remotes/origin/fix/save-economy-hardening
 git show origin/docs/claude-cloud-handoff:reports/CHECKPOINTS.md
-base=origin/backup/build-7-85c137b
-test "$(git rev-parse "$base")" = 1678bed5011c250d74af8b3e904b673e238a4351 || exit 1
-test "$(git rev-parse "$base^{tree}")" = 812d6bc80d56919d0f095c73b19f6e7309737ea8 || exit 1
+
+# Verify latest combined tip (Campaign Polish + Premium Phase 1 + Save/Economy Hardening + Premium Phase 2)
+tip=origin/feat/premium-phase-2
+test "$(git rev-parse "$tip")" = 71af4f45184437a4b2829eb14cdfca52d811eab5 || exit 1
+test "$(git rev-parse "$tip^{tree}")" = d7e726607ea379408339e7f1b5bd97117ab89b96 || exit 1
 ```
 
-If starting new work from this baseline, create a separate branch for the specific issue from `$base`. Keep any existing changes. Read [AGENTS.md](AGENTS.md), [the queue](TASKS.md#active-queue), and only the relevant code map and tests. Access reports from a source branch with `git show origin/docs/claude-cloud-handoff:reports/QA.md`. The Windows checkout, T3 sessions and private Drive connections do not automatically follow you into the cloud.
+If starting new work from the latest tip, create a separate branch from `$tip` (check `reports/CHECKPOINTS.md` first to see whether `71af4f4` independent QA passed or flagged any small fix!). Keep `main` (`29f52a6`) and `backup/build-7-85c137b` (`1678bed`) untouched. Read [AGENTS.md](AGENTS.md), [CODEMAP.md](CODEMAP.md), and only the relevant module/test files. Access any report from a source branch with `git show origin/docs/claude-cloud-handoff:reports/<FILE>.md`. The Windows checkout, T3 sessions and private Drive connections do not follow you into the cloud — remember **no merge to `main`, no force push, no APK signing, and no private assets/logs/saves/keys in Git**.
 
-## Work order
+## What is already done (stacked cleanly on Build 7 `85c137b` → `71af4f4`)
 
-1. [Campaign and quest audit](reports/CAMPAIGN.md) & [Independent QA on `a7b4538`](reports/CAMPAIGN-QA-a7b4538.md). Local-only polished candidate `fix/campaign-quest-polish` (`a7b4538`, tree `9755a63f`) **VERIFIED in simulator**: 69/69 suite PASS, 48/48 `adv_b7` PASS, 36/36 negative QA PASS, 4/4 cold reload PASS, 0 regressions (Android NOT RUN). Awaits owner decision on push/PR/build.
-2. [Save Integrity and Economy Stress Test QA](reports/SAVE-ECONOMY-QA.md) → **Hardened & VERIFIED** in [HARDENING-QA-d4af552.md](reports/HARDENING-QA-d4af552.md) (`fix/save-economy-hardening` `d4af552`, tree `a66b9cc2`, built on `2ea3513`: `test/save.lua` 57,638/57,638 POSIX+Windows PASS, 71/71 suite PASS, 48/48 `adv_b7` PASS, 21/21 negative + 3/3 cold reload PASS, 0 regressions; Android NOT RUN). Also see [Build 7 independent QA](reports/INDEPENDENT-QA.md), [Build 7 QA](reports/QA.md), [all 67 baseline results](reports/SUITE.md) and [Crawler triage](reports/CRAWLER.md).
-3. [Premium, top-up and Perks audit](reports/PREMIUM.md), [Independent QA on `2ea3513`](reports/PREMIUM-QA-2ea3513.md) and [181-row product inventory](reports/inventory.csv). Owner confirmed **Diamonds stay unlimited (`999,999,999`)**. Phase 1 implemented on local-only branch `feat/premium-diamond-perks` (`2ea3513`, tree `40dbcdda`, built on `a7b4538`) and **VERIFIED in simulator** (70/70 suite, 48/48 `adv_b7`, 30/30 negative, 19/19 cold reload PASS; Android NOT RUN). Phase 2 (server-only cash windows without client reward tables) remains pending.
-4. [Private inputs and reproduction](reports/INPUTS.md). Two standalone checks can run without Drive. Keep private input files, APKs, keys, extracted game data, personal saves and raw logs outside Git.
-5. [Idle Survivors audit](reports/IDLE.md). Backlog after campaign (corrected for 10,000 Draw Gift Box and Ultimate Card). No Idle features are in Build 7.
+1. **Campaign & Main Quest polish** (`origin/fix/campaign-quest-polish` @ `a7b4538`, tree `9755a63f`) — **VERIFIED** ([CAMPAIGN.md](reports/CAMPAIGN.md), [CAMPAIGN-QA-a7b4538.md](reports/CAMPAIGN-QA-a7b4538.md)): B3.1 MAIN 49 & old-save MAIN 42/51, AFK fragments + all 6 AFK tickets `10021–10026` + MAIN 17, concurrent Main/Faction Tower result isolation, Arena 5× quick-fight counter. 69/69 suite, 48/48 `adv_b7`, 36/36 negative, 4/4 cold reload PASS.
+2. **Premium Items & Perks Phase 1** (`origin/feat/premium-diamond-perks` @ `2ea3513`, tree `40dbcdda`) — **VERIFIED** ([PREMIUM.md](reports/PREMIUM.md), [PREMIUM-QA-2ea3513.md](reports/PREMIUM-QA-2ea3513.md), [inventory.csv](reports/inventory.csv)): Super Perks (76), Subscribe Perks (135) with all 5 buffs, Monthly Cards (139) + Monthly Card Shop (174), V Levels 13–21 + V Gifts 1–21 + 30–60h AFK cap, Premium Packs Tab 408 (37 goods), Ad/Event Perk client bug fixes. Diamonds stay **unlimited (`999,999,999`)**. 70/70 suite, 48/48 `adv_b7`, 30/30 negative, 19/19 cold reload PASS.
+3. **Save Integrity & Economy Hardening** (`origin/fix/save-economy-hardening` @ `d4af552`, tree `a66b9cc2`) — **VERIFIED** ([SAVE-ECONOMY-QA.md](reports/SAVE-ECONOMY-QA.md), [HARDENING-QA-d4af552.md](reports/HARDENING-QA-d4af552.md)): `Save.Write` pre-rotation `parse()` validation + cycle/non-finite-key/Windows-rename safety, minimal-save `Server.Init` backfill, `TransformSecretTreasure` client-window direction & validation, Choice Box / `ShopBuy` atomicity / `api.pay` duplicate-ID / Chapter Box / Hero Book / nil-gift Mail / `Profile.lua` portrait deduction, monotonic daily/weekly reset guards. `test/save.lua` 57,638/57,638 PASS (POSIX+Windows), 71/71 suite, 48/48 `adv_b7`, 21/21 negative + 3/3 cold reload PASS.
+4. **Premium Phase 2 + remaining monotonic clocks** (`origin/feat/premium-phase-2` @ `71af4f4`, tree `d7e72660`, 11 commits) — **Pushed to GitHub; author 72/72 PASS; independent QA in progress (check `reports/CHECKPOINTS.md` for `PREMIUM-PHASE2-QA-71af4f4.md`)**: First Top-Up / Great Offers / Fancy Gifts (56) + real V EXP, Monthly & Growth Funds (140/141), Daily/Weekly/One-Tap Packs + Super Weekly Card + Piggy Bank + Campaign Packs, War Order Passes, Core Modules `37150–37158` → Titan Cores, remaining 7 monotonic clock guards, `test/premium_phase2.lua`, `CODEMAP.md`.
+5. **Backlog / Next work for Claude Code Cloud:**
+   - Check `reports/CHECKPOINTS.md` for the final `71af4f4` independent QA verdict; fix any flagged findings first on a branch from `origin/feat/premium-phase-2`.
+   - When the owner approves, prepare clean PR(s) from the verified branch(es) toward `main` (never merge or push `main` directly) and coordinate Android Build 8 device checklist (owner signs APKs themselves).
+   - Later backlog (only if owner prioritizes): [Idle Survivors audit](reports/IDLE.md) features, or any remaining event-only cash windows needing custom offline event schedules.
+   - Always keep [Private inputs and reproduction](reports/INPUTS.md) rules: no APKs, keys, extracted game data, personal saves, or raw logs in Git.
 
 ## Keeping this handoff usable
 
