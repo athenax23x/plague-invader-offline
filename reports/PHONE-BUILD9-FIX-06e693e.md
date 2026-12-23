@@ -1,4 +1,4 @@
-# Findings of Build 9, `06e693e`
+# Findings of Build 9, `06e693e` and `8a3d6ae`
 
 23 December 2026 · Claude Code Cloud · source `origin/fix/phone-build9` `06e693e985124c02149363861f51186225371540`, tree `044c3c183ec646e4bcad2e6a5f572703cf17fea8`, one commit on `37f2d30`
 
@@ -28,7 +28,7 @@ Offers that stay: packs 203, 241, 252 and 501 to 503, One-Tap, the first Piggy B
 | `save.lua` | Linux simulator | PASS, 57,638/57,638 |
 | Windows, Android, independent QA | | NOT RUN |
 
-New: `build9_fixes.lua` and `stage_skip.lua` (four kinds of save). `premium_phase2.lua` and `behemoth.lua` now act as if the shops had none of the goods, so that hidden offers are still tried. `phone_known.txt` allows one more message: `MoveOutScreenCallBack` in `wndmainui.lua.txt:1648`, a timer that runs before the next page is loaded. That exception deserves a second look.
+New: `build9_fixes.lua` and `stage_skip.lua` (four kinds of save). `premium_phase2.lua` and `behemoth.lua` now act as if the shops had none of the goods, so that hidden offers are still tried. `phone_known.txt` allows one more message: `MoveOutScreenCallBack` in `wndmainui.lua.txt:1648`, a timer that runs before the next page is loaded. It is gone in `8a3d6ae`.
 
 ## Limits
 
@@ -49,4 +49,29 @@ Clean checkout at the SHA above. Report failures only; do not edit this branch. 
 
 ## Next action
 
-Independent QA of `06e693e`. Build 10 waits for the owner's word.
+Phone run of Build 10.
+
+## Independent QA and `8a3d6ae`
+
+Antigravity checked `06e693e` on a clean checkout, Linux simulator: all eight items PASS, no blocker, four small findings. Android NOT RUN. All four are fixed in `8a3d6aeb9995e7df4af48da88ec51f4ef0d8be0d`, tree `6b2d317ca08fa8cb3dd13bd59c6ea390974e6564`:
+
+| Finding | Now |
+| --- | --- |
+| Titan Core: a second older save in the same run kept 12 cells | gets its first cells |
+| Main map: up to 13 copies of an icon after a place without icons was asked for | once |
+| Piggy Bank: no answer when no bank is on offer | refusal |
+| `MoveOutScreenCallBack` masked in `phone_known.txt` | guarded in `ClientFixes.lua`, exception removed |
+
+Each has a check in `build9_fixes.lua`. On `8a3d6ae`: `run_all.sh` PASS 104/104, phone walks PASS 8/8, `save.lua` PASS 57,638/57,638. Independent re-QA of the four fixes, Windows and Android: NOT RUN.
+
+## Build 10
+
+Made on 23 December 2026 from a clean checkout of `8a3d6ae`. Unsigned; the owner signs.
+
+| File | Bytes | SHA-256 | Against Build 9 |
+| --- | ---: | --- | --- |
+| `com.anotherworld.android.apk` | 28,421,372 | `f3c60224f7d0ba87074e76051d826a53539216fe456dc88f2f0617f0773fffa8` | new, the only file delivered |
+| `config.arm64_v8a.apk` | 117,343,559 | `e92616ab76767a8352c223e572b5554cff6f8bade628d7859e5d7758c9e67271` | identical |
+| `AndroidManifest.xml` of the pack | 1,632 | `fb9385ba7081872c08e147148b52b0587d628efcc8c6bb5c7600897ea6665871` | identical |
+
+It is signed with the key of Build 9 and installed with the same two other files, without uninstalling.
