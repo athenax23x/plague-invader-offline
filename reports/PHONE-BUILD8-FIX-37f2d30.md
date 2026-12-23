@@ -47,4 +47,18 @@ There is no Android device or emulator in the cloud session. Pictures, 3D models
 
 ## Next action
 
-Owner's word for Build 9. Only the app APK should change.
+Owner signs and installs Build 9, then reports pictures, 3D models, effects, button places, the Titan Core number, the World Boss marker and one campaign fight.
+
+## Build 9
+
+Made on 23 December 2026 at the owner's request from a clean checkout of `37f2d30`, with fresh copies of the inputs. The input archives and the original APK pair matched their recorded SHA-256 values. Unsigned; the owner signs.
+
+| File | Bytes | SHA-256 | Against Build 8 |
+| --- | ---: | --- | --- |
+| `com.anotherworld.android.apk` | 28,417,006 | `d53182ce99fb22c65815cef0f05679b414db76fb5327f4e443588493dc54cd43` | new, the only file delivered |
+| `config.arm64_v8a.apk` | 117,343,559 | `e92616ab76767a8352c223e572b5554cff6f8bade628d7859e5d7758c9e67271` | identical |
+| `AndroidManifest.xml` of the pack | 1,632 | `fb9385ba7081872c08e147148b52b0587d628efcc8c6bb5c7600897ea6665871` | identical |
+
+The new APK must carry the same key as the installed Build 8 and is installed with the two files signed for Build 8, without uninstalling. Do not go back to Build 7.
+
+On the build machine the suite passed 99/99, the strict walks 8/8 and `save.lua` 57,638/57,638. The mod files in the APK are identical to the source. The build used JDK 21 and dalvik-dx 9.0.0_r3. Android, Windows, `adv_b7` and independent QA: NOT RUN.

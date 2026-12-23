@@ -60,7 +60,7 @@ If starting new work from the latest tip, create a separate branch from `$tip` (
 8. **Idle Survivors features and asset pack** (`origin/feat/idle-client` @ `9bd924c`) — **PASS in the Linux simulator, Android and QA NOT RUN** ([IDLE-PORT-9bd924c.md](reports/IDLE-PORT-9bd924c.md)): everything from Idle Survivors except Explore the Street and features that need other players. Tests need the merged client, see README on that branch. 97/97 suite, 57,638/57,638 `test/save.lua`.
 9. **First phone run of Build 8** (`origin/fix/phone-build8` @ `37f2d30`) — **PASS in the Linux simulator, Android and QA NOT RUN** ([PHONE-BUILD8-FIX-37f2d30.md](reports/PHONE-BUILD8-FIX-37f2d30.md)): black map and city pages and ten smaller faults.
 10. **Next work:**
-   - Build 8 loads its asset pack on the phone but is not playable. Build 9 from `37f2d30` waits for the owner's word. Independent QA of `71af4f4..37f2d30` is still open. A PR toward `main` needs the owner's word. The owner signs APKs.
+   - Build 8 loads its asset pack on the phone but is not playable. Build 9 was made from `37f2d30` and given to the owner unsigned; the phone result is open. Independent QA of `71af4f4..37f2d30` is still open. A PR toward `main` needs the owner's word. The owner signs APKs.
    - Later backlog: any remaining event-only cash windows needing custom offline event schedules.
    - Always keep [Private inputs and reproduction](reports/INPUTS.md) rules: no APKs, keys, extracted game data, personal saves, or raw logs in Git.
 
