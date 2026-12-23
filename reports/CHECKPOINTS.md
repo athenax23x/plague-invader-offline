@@ -2,6 +2,15 @@
 
 Last reconciled 23 December 2026. [Start here](../HANDOFF.md) · [QA](QA.md) · [Campaign](CAMPAIGN.md) · [Crawler](CRAWLER.md) · [Idle audit](IDLE.md) · [Inputs](INPUTS.md)
 
+## Coordinator handoff to Antigravity High
+
+Assigned 23 December 2026 by the owner. Keep this register as the shared record for standalone Claude Code. Existing Claude completion notifications still belong to the originating session. Reconcile finished reports from both assignments before dispatching duplicate work.
+
+1. **Independent QA assigned, results pending.** Test synthetic Build 6 to 7 save recovery, interrupted writes, fallback and subsequent reload. Then stress Diamond and item balances, duplicate claims, failed purchases, resets and persistence. Check existing PI-02 fixes first. Record simulator and device results separately.
+2. **Campaign remains the first implementation priority.** Claude High has the [MAIN 49 failure](INDEPENDENT-QA.md) and the required side quest audit. Verify the submitted SHA with the stale six-slot save before accepting a fix. Preserve the separate campaign and deferred reward checks.
+3. **Premium audit assigned to Claude High.** Reconcile both games' products, ads, vouchers and Perks. Flag repeatable Diamond gains before pricing. No shop implementation yet.
+4. Publish sanitized English reports here and link each from this register. Preserve main and the Build 7 backup. Owner decides merges and handles signing. Exclude private inputs, saves, keys and raw logs.
+
 ## Current work
 
 | Work | Evidence and status | Next decision |
