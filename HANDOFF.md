@@ -1,46 +1,37 @@
-# Handoff for a new workspace
+# Resume Plague Invader Offline in Claude Code
 
-Written on 23 December 2026 (GMT+7). Read [AGENTS.md](AGENTS.md) first. The open pull requests are the live record; if they say something newer, trust them and delete this file.
+**23 December 2026 · Build 7 · Plague Invader 1.0.38 (56) · ARM64**
 
-## Where things stand
+The owner's first priority is **campaign progression and the side quests it requires**. Check the latest [checkpoint register](reports/CHECKPOINTS.md) before choosing work. Reply to the owner in Indonesian. Write repository reports in English.
 
-- `main` is `f005ea9`. The Owner plays Build 5, made from it.
-- Nine pull requests are open, each on its own branch, none merged. Antigravity passed 9 to 16 in the simulator on 23 December. Nothing has been checked on a phone.
-- `claude/build-6-candidate` holds all nine merged (code `19dcce5`). Simulator: 67 cases, 0 failed. Antigravity's combined run had one failure by chance in `test/resonance.lua`, also present on `main`; PR 17 fixes it. An unsigned APK pair was built from the first eight without errors. Not run on a phone.
-- The Owner chose QA first. Open: repeat the combined run, then ask the Owner about merging and building. **Do not merge or hand out a build without the Owner's word.**
+## Start on the correct source
 
-| PR | ID | Branch | What the phone has to show |
-| --- | --- | --- | --- |
-| [9](https://github.com/athenax23x/plague-invader-offline/pull/9) | PI-18, critical | `claude/campaign-not-held` | After one visit to a feature quest the bar goes on with the campaign |
-| [10](https://github.com/athenax23x/plague-invader-offline/pull/10) | PI-14 | `claude/game-machine` | The Game Machine is not empty; its three games can be played |
-| [11](https://github.com/athenax23x/plague-invader-offline/pull/11) | PI-19 | `claude/second-watch` | Two watches stay on after a restart |
-| [12](https://github.com/athenax23x/plague-invader-offline/pull/12) | PI-12 | `claude/honor-core-activate` | The Honor Core can be activated |
-| [13](https://github.com/athenax23x/plague-invader-offline/pull/13) | PI-13 | `claude/unreleased-heroes` | No red hero turns yellow; an owned one becomes the red original |
-| [14](https://github.com/athenax23x/plague-invader-offline/pull/14) | PI-16 | `claude/starred-hero-items` | Starred hero items give their stars |
-| [15](https://github.com/athenax23x/plague-invader-offline/pull/15) | PI-15 | `claude/phone-log` | The log still has entries late in a session |
-| [16](https://github.com/athenax23x/plague-invader-offline/pull/16) | PI-17, feature | `claude/hero-trash` | Place and look of the "Buang Hero" button and the tier row |
-| [17](https://github.com/athenax23x/plague-invader-offline/pull/17) | PI-20, test only | `claude/resonance-test-two-pieces` | Nothing |
+| GitHub branch | Purpose |
+| --- | --- |
+| [docs/claude-cloud-handoff](https://github.com/athenax23x/plague-invader-offline/tree/docs/claude-cloud-handoff) | This guide and the reports. Read the latest remote copy. |
+| [backup/build-7-85c137b](https://github.com/athenax23x/plague-invader-offline/tree/backup/build-7-85c137b) | Verified source for the unsigned Build 7 APKs. Preserve this snapshot. |
+| main | Build 6 at `29f52a6` at handoff. PRs 9–20 merged. Build 7 remains separate. |
 
-Merging them one after another conflicts in the case list of `test/run_all.sh`. Keep every case, as the candidate branch does.
+Use a clean cloud workspace with access to this repository. Check current branches and open PRs before changing code. If the register names a newer candidate, review its diff and status before resuming. Otherwise use the verified backup. The earlier [workspace guide](https://github.com/athenax23x/plague-invader-offline/blob/1678bed5011c250d74af8b3e904b673e238a4351/HANDOFF.md) and the active queue are historical snapshots for release status.
 
-## Not in Git, needed again
+```bash
+git status --short --branch
+git fetch origin refs/heads/docs/claude-cloud-handoff:refs/remotes/origin/docs/claude-cloud-handoff refs/heads/backup/build-7-85c137b:refs/remotes/origin/backup/build-7-85c137b
+git show origin/docs/claude-cloud-handoff:reports/CHECKPOINTS.md
+base=origin/backup/build-7-85c137b
+test "$(git rev-parse "$base")" = 1678bed5011c250d74af8b3e904b673e238a4351 || exit 1
+test "$(git rev-parse "$base^{tree}")" = 812d6bc80d56919d0f095c73b19f6e7309737ea8 || exit 1
+```
 
-Keep these outside the checkout.
+If starting new work from this baseline, create a separate branch for the specific issue from `$base`. Keep any existing changes. Read [AGENTS.md](AGENTS.md), [the queue](TASKS.md#active-queue), and only the relevant code map and tests. Access reports from a source branch with `git show origin/docs/claude-cloud-handoff:reports/QA.md`. The Windows checkout, T3 sessions and private Drive connections do not automatically follow you into the cloud.
 
-1. `plague-invader-survival-wars-1-0-38.7z` and `plague-invader-config.7z` for the simulator. Hashes are in `SHA256SUMS.txt`, the setup is in [README.md](README.md#private-inputs).
-2. For a build, the two original splits from the XAPK of version 1.0.38, in `WORK_DIR/apk/`. They are not the APKs listed in `SHA256SUMS.txt`:
-   - `com.anotherworld.android.apk` 27,420,425 bytes, SHA-256 `fdec255254b0fc83cc27481ed2db59f8461e2f516339e31d37d565256408a785`
-   - `config.arm64_v8a.apk` 117,359,380 bytes, SHA-256 `18729c52aedf048046e0b6724eb111339a148fca70682ec834938d33685f3623`
-3. From Maven Central. `WORK_DIR/jars/`: smali, baksmali, dexlib2 and util 2.5.2, antlr-runtime 3.5.2, ST4 4.0.8, guava 27.1-android, failureaccess 1.0.1, jcommander 1.64, jsr305 1.3.9. `WORK_DIR/build/m2/`: android 4.1.1.4, dalvik-dx 9.0.0_r3. Also a JDK and zipalign.
+## Work order
 
-`mod/lua/GuildBattle/` is made by `tools/add_hook.py`; run it before the suite. Never run two suites with the same `PI_WORK` at the same time.
+1. [Campaign and quest audit](reports/CAMPAIGN.md). Test what happens after tapping each required quest. A window can appear while its contents or interactions are missing. Prove the player can act, claim the reward once, advance and reload.
+2. [Build 7 QA](reports/QA.md) and [all 67 simulator results](reports/SUITE.md). Check outstanding review findings before claiming readiness. [Crawler triage](reports/CRAWLER.md) explains the 18 diagnostic errors and 13 unsupported request types.
+3. [Private inputs and reproduction](reports/INPUTS.md). Two standalone checks can run without Drive. Keep private input files, APKs, keys, extracted game data, personal saves and raw logs outside Git.
+4. [Idle Survivors audit](reports/IDLE.md). This is a later backlog. The owner prioritized campaign first. No Idle features are in Build 7.
 
-## Phone installation
+## Keeping this handoff usable
 
-The Owner has a phone only (POCO X5 5G, Android 16, no root). Replace `com.anotherworld.android.apk`, sign every split with the same key in MT Manager, and install them together over the old build with SAI. Never uninstall: that deletes the save.
-
-## Known and left alone
-
-- From the log of 23 December: `ComMoneyMain:55` (a closed window still listens to money changes) and `WndHeroMain:1128` (no unlock animation for Potential when a hero has 13 stars and the Star tab is gone). Both come from the game's own scripts and lose no data.
-- The same log shows the client's vehicle power far above the server's (2123697 against 12630). Not investigated.
-- PI-04A, PI-04B and PI-04C still need a reproduction. `claude/crawl-findings` is unfinished work, not a candidate.
+The owner wants checkpoints and reports on GitHub. Record each new checkpoint on this documentation branch with its remote source SHA, input version, reproduction, changes, checks, remaining issues and next action. Link the corresponding report. Keep local-only changes explicitly marked until their source is available on GitHub. Keep code changes on separate issue branches. A backup or audit does not authorize merging, releasing an APK, publishing private assets, or changing signing credentials.
