@@ -29,7 +29,7 @@ If starting new work from this baseline, create a separate branch for the specif
 
 ## Work order
 
-1. [Campaign and quest audit](reports/CAMPAIGN.md). Reconciled Build 7 audit complete; local-only candidate `56e6eee` (3 per-bug branches covering B3.1 MAIN 49 / old-save MAIN 42 & 51, AFK fragments / MAIN 17, and concurrent tower results) awaits independent QA before any push or merge.
+1. [Campaign and quest audit](reports/CAMPAIGN.md) & [Independent QA on `56e6eee`](reports/CAMPAIGN-QA-56e6eee.md). Independent QA on local-only candidate `56e6eee` completed: 69/69 suite PASS, 48/48 `adv_b7` PASS, 3/3 cold reload PASS, with 2 edge-case defects (`Q2.7` P2 AFK tickets `10021–10026` leaking raw `30004` fragments; `Q1.3b` P3 inflated stale `S.resonanceSlots`). Awaits owner decision on follow-up fix vs push/PR.
 2. [Save Integrity and Economy Stress Test QA](reports/SAVE-ECONOMY-QA.md), [Build 7 independent QA](reports/INDEPENDENT-QA.md), [Build 7 QA](reports/QA.md) and [all 67 simulator results](reports/SUITE.md). Review the Save Integrity (1 P1, 2 P2, 3 P3) and Economy Stress Test (1 P1, 10 P2) findings before hardening or finite-currency changes. [Crawler triage](reports/CRAWLER.md) explains the 18 diagnostic errors and 13 unsupported request types.
 3. [Premium, top-up and Perks audit](reports/PREMIUM.md) and [181-row product inventory](reports/inventory.csv). Static mapping complete. Owner confirmed **Diamonds stay unlimited (`999,999,999`)**; implementation remains queued after campaign work, with prices and server-only pack contents to be defined.
 4. [Private inputs and reproduction](reports/INPUTS.md). Two standalone checks can run without Drive. Keep private input files, APKs, keys, extracted game data, personal saves and raw logs outside Git.

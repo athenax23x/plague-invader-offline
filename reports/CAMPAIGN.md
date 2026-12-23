@@ -2,12 +2,13 @@
 
 [Register](CHECKPOINTS.md) · [QA results](QA.md) · [Save & economy QA](SAVE-ECONOMY-QA.md) · [Setup](INPUTS.md)
 
-## Latest campaign audit and local candidate (pending independent QA)
+## Latest campaign audit and local candidate (independent QA complete)
 
-Reconciled 23 December 2026 from Claude Code High's Build 7 campaign & Main Quest audit on baseline `85c137b28443173649fb5a5334bbeb3e7313d60b` (GitHub `1678bed`, verified tree `812d6bc80d56919d0f095c73b19f6e7309737ea8`).
+Reconciled 23 December 2026 from Claude Code High's Build 7 campaign & Main Quest audit on baseline `85c137b28443173649fb5a5334bbeb3e7313d60b` (GitHub `1678bed`, verified tree `812d6bc80d56919d0f095c73b19f6e7309737ea8`), followed by [Independent QA on `56e6eee`](CAMPAIGN-QA-56e6eee.md) (Antigravity High).
 
-> **Local-only candidate — NOT pushed, NOT merged, NOT yet independently verified.**
-> Combined local branch: `fix/campaign-quest-flows` at `56e6eee7a72d4e4f5f51f025a34c6f6a3e957c82` (tree `10226ef8edc00b4410cba267735c9e187fd54de1`). Three independent per-bug local branches built from `85c137b`:
+> **Local-only candidate — NOT pushed, NOT merged.**
+> Combined local branch: `fix/campaign-quest-flows` at `56e6eee7a72d4e4f5f51f025a34c6f6a3e957c82` (tree `10226ef8edc00b4410cba267735c9e187fd54de1`).
+> **Independent QA verdict:** 69/69 simulator suite **PASS**, 48/48 `adv_b7.lua` **PASS**, 3/3 cold reload **PASS**, all three primary fixes verified; **2 edge-case defects found** (`Q2.7` P2/Moderate: AFK tickets `10021–10026` bypass `assemble()` and grant raw `Chapter_Chip` `30004`; `Q1.3b` P3/Low: `Tasks.lua:70` `math.max` trusts inflated stale `S.resonanceSlots`). Android **NOT RUN**. Three independent per-bug local branches built from `85c137b`:
 
 | Bug | Local branch & SHA | Before (Build 7 `85c137b`) | After (author-reported, pending independent QA) |
 | --- | --- | --- | --- |
