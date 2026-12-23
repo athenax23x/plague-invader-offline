@@ -5,7 +5,7 @@ local shown = live()
 local api = package.loaded["Offline/Server"].Api
 local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
 local data, S = DataMgr.Get(ShopData), api.save()
-local TABS, isTab = { 401, 402, 403, 404, 405, 406, 407 }, {}
+local TABS, isTab = { 408, 401, 402, 403, 404, 405, 406, 407 }, {}
 for _, tab in ipairs(TABS) do isTab[tab] = true end
 
 ---------------------------------------------------------------- the window
@@ -57,7 +57,7 @@ for _, tab in ipairs(TABS) do
         if items:GetById(row.itemID).type == ITEM_TYPE.Item_Use then boxes[#boxes + 1] = items:GetById(row.itemID) end
     end
 end
-expect("everything on sale arrives", bought > 250 and #missing == 0, #missing .. " of " .. bought .. ": " .. table.concat(missing, "; "):sub(1, 400))
+expect("everything on sale arrives", bought > 390 and #missing == 0, #missing .. " of " .. bought .. ": " .. table.concat(missing, "; "):sub(1, 400))
 expect("nothing sells out", bought > 0 and #stale == 0, table.concat(stale, " "))
 expect("nothing is listed twice", bought > 0 and #twice == 0, table.concat(twice, " "))
 

@@ -19,6 +19,11 @@ return function(api)
 
     -- { first, last } stands for every number in between
     local TABS = {
+        -- daily boxes and what came with top-ups
+        { type = 408, name = "Premium Packs", goods = {
+            40002, 40003, { 40101, 40104 }, { 40106, 40112 }, { 40114, 40118 },
+            50002, 50003, 50004, 50007, 50008, 50143, 52324, 35001, 205, 206, 220,
+            { 1108200, 1408200, 100000 }, { 1110100, 1410100, 100000 } } },
         { type = 401, name = "Event Heroes", goods = {
             { 160001, 160004 }, 50315, 50014, 50011, 50012, 50013, 50021, 50022, 50023,
             { 260001, 260004 }, 50316, { 55042, 55047 }, 55022, 55023,
