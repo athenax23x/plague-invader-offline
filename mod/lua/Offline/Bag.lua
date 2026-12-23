@@ -2,7 +2,11 @@
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local ID = 10000000                              -- bag id = ID + item id
-    local RANDOM, CHOICE, AFK, SHARD, GEAR, DAILY, BUFF = 1, 2, 4, 5, 6, 7, 10
+    local RANDOM, CHOICE, AFK, SHARD, GEAR, DAILY, BUFF, MODULE = 1, 2, 4, 5, 6, 7, 10, 12
+    local CORE_MODULE = 40                           -- item type: a box of Titan Cores that opens several times
+    -- what is inside a module, which only the server knew: any core of the first level, or one kind
+    local ANY_CORE = 9001
+    local MODULE_CORE = { [40201] = 61001, [40301] = 62001, [40401] = 63001, [40501] = 64001 }
     local TOO_MANY = 3000                            -- more boxes than this are rolled once and multiplied
 
     local function merge(list)
@@ -76,7 +80,7 @@ return function(api)
         return 1
     end
 
-    ---------------------------------------------------------------- boxes that pay once a day
+    ---------------------------------------------------------------- boxes that open more than once: once a day, or modules
     local function boxes()
         local S = api.save()
         S.boxes = S.boxes or {}
@@ -100,13 +104,23 @@ return function(api)
         local list = {}
         for itemId, count in pairs(api.save().items) do
             local base = count > 0 and cfg("BaseItem", itemId)
-            if base and base.type == ITEM_TYPE.Item_Use and base.effectType1 == DAILY then list[#list + 1] = boxRecord(itemId) end
+            if base and (base.type == ITEM_TYPE.Item_Use and base.effectType1 == DAILY
+                or base.type == CORE_MODULE and base.effectType1 == MODULE) then list[#list + 1] = boxRecord(itemId) end
         end
         if #list > 0 then ok("ProtoID_PushRepeatGift", { type = 3, roleRepeatPropsList = list }) end
     end
     api.onEnterGame[#api.onEnterGame + 1] = api.pushBoxes
 
     function H.ProtoID_GetRepeatGift() ok("ProtoID_GetRepeatGift", { roleRepeatPropsList = {} }) api.pushBoxes() end
+
+    -- one core at a time; the client takes 1610 for a full board and bag
+    local function openModule(box, gifts)
+        local core = MODULE_CORE[gifts[box.drawn + 1]]
+        local list = core and { { a = core, b = 1 } } or api.giftRewards(ANY_CORE)
+        if not api.coresFit(list) then return end
+        box.drawn = box.drawn + 1
+        return list
+    end
 
     -- every day that has come since the box was opened first
     function H.ProtoID_UseRepeatGift(p)
@@ -118,7 +132,8 @@ return function(api)
         local box, gifts, list = boxes()["b" .. itemId], api.split(row.giftId), {}
         local days = api.split(row.param)
         local today = TimeModel.GetOffDay(box.created, os.time()) + 1
-        while gifts[box.drawn + 1] and today >= (days[box.drawn + 1] or 1) do
+        if base.type == CORE_MODULE then list = openModule(box, gifts) or {} end
+        while base.type ~= CORE_MODULE and gifts[box.drawn + 1] and today >= (days[box.drawn + 1] or 1) do
             box.drawn = box.drawn + 1
             for _, r in ipairs(api.giftRewards(gifts[box.drawn])) do list[#list + 1] = r end
         end
@@ -155,6 +170,7 @@ return function(api)
             list = open(value, count)
         end
         if #list == 0 then return no() end
+        if not api.coresFit(list) then return no(1610) end      -- board and bag of the cores are full
         api.addItem(itemId, -count)
         -- some AFK tickets pay in fragments; too few for a whole item leave the list empty and wait in the bag
         if kind == AFK then list = api.assemble(list) else api.grant(list) end
@@ -168,5 +184,10 @@ return function(api)
         if base.autoUse == 1 and base.effectType1 == BUFF then return end   -- bonuses of server events
         api.addItem(base.id, count)
         if base.effectType1 == DAILY then api.pushBoxes() end
+    end
+    -- the core window looks for the record as soon as it sees the module
+    api.grantByType[CORE_MODULE] = function(base, count)
+        ok("ProtoID_PushRepeatGift", { type = 3, roleRepeatPropsList = { boxRecord(base.id) } })
+        api.addItem(base.id, count)
     end
 end

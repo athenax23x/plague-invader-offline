@@ -186,6 +186,72 @@ return function(api)
         return pool[math.random(#pool)]
     end
 
+    -- a new core goes on the board, or into the bag when the board has no place of its shape
+    local function spotFor(n, cellType)
+        for _, pos in ipairs({ BOARD, BAG }) do
+            local cellId, cells = findSpot(n[pos], cellType)
+            if cellId then return pos, cellId, cells end
+        end
+    end
+
+    local function place(n, lvRow, pos, cellId, cells)
+        local core = { id = n.nextId, position = pos, cellId = cellId, cellType = cfg("BaseCoreType", lvRow.coreType).cellType,
+            type = lvRow.coreType, lv = lvRow.coreLv, coreLvId = lvRow.id, exp = 0 }
+        n.nextId = n.nextId + 1
+        n.cores[core.id] = core
+        setCells(n[pos], cells, true, core.id)
+        api.markDirty()
+        ok("ProtoID_PushCoreUpdate", { core = coreRecord(core) })
+    end
+
+    -- whether all cores in a list of rewards find a place
+    function api.coresFit(rewards)
+        local n = state()
+        local plan = { [BOARD] = {}, [BAG] = {} }
+        for _, pos in ipairs({ BOARD, BAG }) do
+            for i, cell in ipairs(n[pos]) do plan[pos][i] = api.copy(cell) end
+        end
+        for _, r in ipairs(rewards) do
+            local base = cfg("BaseItem", r.a)
+            local lvRow = base and base.type == ITEM_TYPE.CarrierNuclear and cfg("BaseCoreLv", base.effectValue1)
+            for _ = 1, lvRow and math.min(r.b, TOTAL * 2 + 1) or 0 do
+                local pos, _, cells = spotFor(plan, cfg("BaseCoreType", lvRow.coreType).cellType)
+                if not pos then return false end
+                setCells(plan[pos], cells, true, -1)
+            end
+        end
+        return true
+    end
+
+    -- "Lv. 1 Guardian Core" and the like are cores, not things to keep in the bag. One without a place waits there.
+    local function settle(base, count)
+        local lvRow, n = cfg("BaseCoreLv", base.effectValue1), state()
+        for placed = 0, count - 1 do
+            local pos, cellId, cells = spotFor(n, cfg("BaseCoreType", lvRow.coreType).cellType)
+            if not pos then return count - placed end
+            place(n, lvRow, pos, cellId, cells)
+        end
+        return 0
+    end
+    api.grantByType[ITEM_TYPE.CarrierNuclear] = function(base, count)
+        local left = settle(base, count)
+        if left < count then pushEffective(state()) end
+        if left > 0 then api.addItem(base.id, left) end
+    end
+    -- cores that waited, and those that older versions left in the bag
+    api.onEnterGame[#api.onEnterGame + 1] = function()
+        local waiting = {}
+        for id, count in pairs(api.save().items) do
+            local base = count > 0 and cfg("BaseItem", id)
+            if base and base.type == ITEM_TYPE.CarrierNuclear then waiting[#waiting + 1] = base end
+        end
+        for _, base in ipairs(waiting) do
+            local count = api.save().items[base.id]
+            local left = settle(base, count)
+            if left < count then api.addItem(base.id, left - count) end
+        end
+    end
+
     local function parseMovePairs(raw)
         local out = {}
         if type(raw) == "table" then
@@ -230,32 +296,14 @@ return function(api)
         if not typeRow or not lvRow then
             return send("ProtoID_TitanCorePrizeDraw", 0, { msg = "tidak bisa" })
         end
-        local pos, cellId, cells = BOARD, findSpot(n[BOARD], typeRow.cellType)
-        if not cellId then
-            pos = BAG
-            cellId, cells = findSpot(n[BAG], typeRow.cellType)
-        end
+        local pos, cellId, cells = spotFor(n, typeRow.cellType)
         if not cellId then
             return send("ProtoID_TitanCorePrizeDraw", 1610, { msg = "ruang penuh" })
         end
         if not api.pay(recruit.coinType, recruit.coinNum) then
             return send("ProtoID_TitanCorePrizeDraw", 0, { msg = "bahan kurang" })
         end
-        local core = {
-            id = n.nextId,
-            position = pos,
-            cellId = cellId,
-            cellType = typeRow.cellType,
-            type = typeRow.id,
-            lv = 1,
-            coreLvId = lvRow.id,
-            exp = 0,
-        }
-        n.nextId = n.nextId + 1
-        n.cores[core.id] = core
-        setCells(n[pos], cells, true, core.id)
-        api.markDirty()
-        ok("ProtoID_PushCoreUpdate", { core = coreRecord(core) })
+        place(n, lvRow, pos, cellId, cells)
         pushEffective(n)
         ok("ProtoID_TitanCorePrizeDraw", {})
     end
