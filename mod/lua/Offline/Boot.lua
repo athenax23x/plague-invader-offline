@@ -518,6 +518,8 @@ end
 
 local trash, reason = pcall(require, "Offline/HeroTrash")
 if not trash then OfflineLog("no hero dismiss button: " .. tostring(reason)) end
+local roles, missing = pcall(require, "Offline/RoleFilter")
+if not roles then OfflineLog("no role filter: " .. tostring(missing)) end
 local diag, why = pcall(require, "Offline/Diag")
 if not diag then OfflineLog("no diagnostics: " .. tostring(why)) end
 OfflineLog("offline mod ready")
