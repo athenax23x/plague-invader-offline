@@ -995,19 +995,19 @@ return function(api)
         return addToy(g.toyId)
     end
 
-    -- returns the number of the toy that got the stars: one taken off a stack has a new one
+    -- one taken off a stack has a new number: known(number) is called once the game has it, before its popup
     function api.steppers.toy(id)
         local g = id and G().toy[id]
         local to = g and toyMark(g)
-        return to and { to = "★" .. to, go = function()
+        return to and { to = "★" .. to, go = function(known)
             local ch = change("toy")
             local one = single(ch, g)
             one.star = to
             if one.heroId ~= 0 then ch.heroes[one.heroId] = true end
             ch.new[1] = one.id
             commit(ch)
+            if known then api.later(function() known(one.id) end) end
             ok("ProtoID_ToyUpStar", { roleToy = record("toy", one) })
-            return one.id
         end }
     end
 

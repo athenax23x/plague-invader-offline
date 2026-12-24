@@ -214,7 +214,14 @@ for id, g in pairs(S.gear.toy) do
 end
 check("toy page: one toy of the stack has 5 stars", raised and raised.count == 1 and S.gear.toy[stack].count == 2 and S.gear.toy[stack].star == 0,
     raised and (raised.count .. "/" .. S.gear.toy[stack].count))
+local good, shows = pcall(function() return Api.stepButtons.toy.page._ToyEntity:Id() end)
+check("toy page: the page follows the toy that was raised", good and raised and shows == raised.id, shows)
 check("still inside the limits", beyond() == "", beyond())
 
+local logged = ""
+for line in io.lines("data/offline_log.txt") do
+    if line:find("lua error") or line:find("step button") then logged = logged .. line:sub(1, 160) .. "; " end
+end
+check("nothing about an error in the mod's log", logged == "", logged)
 check("no script error", trouble() == "", trouble())
 report("hero_steps")

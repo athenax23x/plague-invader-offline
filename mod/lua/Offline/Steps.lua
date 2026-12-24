@@ -128,9 +128,10 @@ return function(api)
                 return self.BtnBaseReward, function()
                     local step = S.toy(self._ToyEntity:Id())
                     return step and { to = step.to, go = function()
-                        local id = step.go()                -- one taken off a stack has a new number
-                        self._ToyId, self._ToyEntity = id, ToyModel.GetEntityById(id)
-                        self:RefreshInfo()
+                        step.go(function(id)        -- on the phone a field set to nil is gone, so only a known toy
+                            local toy = ToyModel.GetEntityById(id)
+                            if toy then self._ToyId, self._ToyEntity = id, toy end
+                        end)
                     end }
                 end, function() return 320, 65 end
             end, ComToyUpStar)
