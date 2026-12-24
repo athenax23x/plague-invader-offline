@@ -4,6 +4,10 @@ Last reconciled 23 December 2026 (Antigravity High coordinator). [Start here](..
 
 ## Latest (Claude Code Cloud)
 
+`origin/fix/button-owner` `212fa12`: free step-by-step upgrades inside the game's limits (heroes with gear and toys, Behemoth, faction, Honor, cauldrons, collectibles, resonance), role filter, watch skill pick, every hero bond, discard of purple cores. Linux simulator 118/118, walks 8/8 with no new error; `save.lua`, Android and independent QA NOT RUN. No APK yet. Guild War is the one large PvP mode still closed; the owner has not decided on it. See [FREE-UPGRADES-212fa12.md](FREE-UPGRADES-212fa12.md).
+
+Before it:
+
 `origin/fix/tough-rivals` `e3729ab`: developed PvP opponents at 102–111% of the player, with mecha and Behemoth; heroes decide PvP fights. Linux simulator 110/110, phone walks 8/8, `save.lua` 57,638/57,638. Android and independent QA NOT RUN. Build 13 made; the owner signed, tried it and reports it fine (no log or item-by-item result). Independent QA still NOT RUN; not merged. See [TOUGH-RIVALS-e3729ab.md](TOUGH-RIVALS-e3729ab.md).
 
 ## Active coordinator reconciliation (23 December 2026)
