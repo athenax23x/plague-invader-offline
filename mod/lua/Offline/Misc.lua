@@ -258,6 +258,22 @@ return function(api)
         ok("ProtoID_UpgradeSecretTreasure", { roleSecretTreasure = treasureRecord(id) })
     end
 
+    -- a collectible to its next fifth star: yellow to 5, red to 10, rainbow above
+    function api.steppers.treasure(id)
+        local star = id and state().treasure[id]
+        if not star then return nil end
+        local most = star
+        while cfg("BaseSecretTreasureStar", id * 100 + most + 1) do most = most + 1 end
+        local mark = api.nextMark(star, 5, most)
+        return mark and { to = "Bintang " .. mark, go = function()
+            state().treasure[id] = mark
+            api.markDirty()
+            H.ProtoID_SecretTreasureList()
+            api.refreshBuffs()
+            ok("ProtoID_UpgradeSecretTreasure", { roleSecretTreasure = treasureRecord(id) })
+        end }
+    end
+
     function H.ProtoID_SecretTreasureRedDot(p)
         local id = tonumber(p.id)
         ok("ProtoID_SecretTreasureRedDot", { roleSecretTreasure = id and treasureRecord(id) or nil,

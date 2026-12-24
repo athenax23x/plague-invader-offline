@@ -180,6 +180,15 @@ return function(api)
         reply("ProtoID_CarrierGemUpLv")
     end
 
+    -- the Vehicle Cauldron, to the next 50th level
+    function api.steppers.cauldron()
+        local me = carrier()
+        local most = CarrierModel.GetCarrier_GemMaxLevel() or 0
+        if most % 10000 > 0 then most = most % 10000 end
+        local mark = api.nextMark(me.gemLv, 50, most)
+        return mark and { to = "Lv." .. mark, go = function() H.ProtoID_CarrierGemUpLv({ num = mark - me.gemLv }) end }
+    end
+
     function H.ProtoID_CarrierUpTransformRank(p)
         local rows = ConfigMgr.Get(ConfigData.BaseCarrierTransform)
         raise("transformRank", p.transformRank, rows:GetCount())

@@ -136,6 +136,33 @@ return function(api)
         ok("ProtoID_CarrierMonsterUpgradeStar", { roleTitanMonster = full(id), skillsTypeList = opened })
     end
 
+    -- to the next star that unlocks a skill, or to the last star, without copies
+    function api.steppers.behemoth(id)
+        local own = data().own[id]
+        if not own then return nil end
+        local most = (cfg("BaseGameConfig", 214) or {}).param1 or 1000
+        local mark
+        for _, wanted in ipairs({ 3, 1 }) do
+            for _, skill in ipairs(skillRows(id, wanted)) do
+                if skill.needStar > own.star and skill.needStar <= most and (not mark or skill.needStar < mark) then
+                    mark = skill.needStar
+                end
+            end
+        end
+        if not mark and own.star < most then mark = most end
+        return mark and { to = "Lv." .. mark, go = function()
+            local from, opened = own.star, {}
+            own.star = mark
+            api.markDirty()
+            for _, wanted in ipairs({ 3, 1 }) do
+                for _, skill in ipairs(skillRows(id, wanted)) do
+                    if skill.needStar > from and skill.needStar <= mark then opened[#opened + 1] = skill.skillsType end
+                end
+            end
+            ok("ProtoID_CarrierMonsterUpgradeStar", { roleTitanMonster = full(id), skillsTypeList = opened })
+        end }
+    end
+
     function H.ProtoID_CarrierMonsterSkillChange(p)
         local id, sort, index = tonumber(p.monsterId), tonumber(p.sort), number(p.index)
         local own, row = data().own[id], nil

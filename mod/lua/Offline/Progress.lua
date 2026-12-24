@@ -322,6 +322,74 @@ return function(api)
         ok("ProtoID_UpLeagueSkill", { roleLeague = league(camp) })
     end
 
+    ------------------------------------------------------------ jumps to the next milestone, without materials
+    -- the last level of a long table: the highest n for which has(n) is true, counted once
+    local tops = {}
+    local function topOf(key, has)
+        if not tops[key] then
+            local n = 0
+            while has(n + 1) do n = n + 1 end
+            tops[key] = n
+        end
+        return tops[key]
+    end
+
+    function api.steppers.faction(camp)
+        if not camp or camp <= 0 then return nil end
+        local _, l = league(camp)
+        local most = topOf("faction" .. camp, function(n) return cfg("BaseLeagueUp", camp * 10000 + n) end)
+        local mark = api.nextMark(l.lv, 50, most)
+        return mark and { to = "Lv." .. mark, go = function() H.ProtoID_UpLeagueLevel({ camp = camp, nextLv = mark }) end }
+    end
+
+    -- every tier of a faction skill is a milestone of its own
+    function api.steppers.factionSkill(camp, sort)
+        if not camp or camp <= 0 or not sort then return nil end
+        local _, l = league(camp)
+        local nextLv = (l.skill[sort] or 0) + 1
+        if not cfg("BaseLeagueSkill", camp * 10000 + sort * 100 + nextLv) then return nil end
+        return { to = "Tier " .. nextLv, go = function() H.ProtoID_UpLeagueSkill({ camp = camp, skillSort = sort }) end }
+    end
+
+    -- the last level of the core counts as reached once all five of its nodes are lit
+    function api.steppers.honorCore()
+        local core = state().core
+        local most = topOf("core", function(n) return coreRow(n, 1) end)
+        local mark = api.nextMark(core.lv, 50, most)
+        if not mark and #core.active < 5 then mark = most end
+        return mark and { to = "Lv." .. mark, go = function()
+            core.lv, core.active = mark, {}
+            if mark == most then
+                for position = 1, 5 do core.active[position] = coreRow(mark, position).id end
+            end
+            api.markDirty()
+            api.refreshHeroes()
+            ok("ProtoID_ActivateCore", coreRecord())
+        end }
+    end
+
+    function api.steppers.honorEnhance()
+        local most = topOf("trophy", function(n) return cfg("BaseHonorTrophy", 10000 + n) end)
+        local mark = api.nextMark(trophyLevel(), 50, most)
+        return mark and { to = "Lv." .. mark, go = function()
+            state().trophy = mark
+            api.markDirty()
+            api.refreshHeroes()
+            ok("ProtoID_UpResonanceTrophy", { lv = mark })
+        end }
+    end
+
+    function api.steppers.honorCauldron()
+        local most = topOf("gem", function(n) return cfg("BaseHonorGem", 10000 + n) end)
+        local mark = api.nextMark(gemLevel(), 50, most)
+        return mark and { to = "Lv." .. mark, go = function()
+            state().gem = mark
+            api.markDirty()
+            api.refreshHeroes()
+            ok("ProtoID_UpResonanceGem", { lv = mark })
+        end }
+    end
+
     ---------------------------------------------------------------- potential
     local byHero
     local function startRows(baseId)

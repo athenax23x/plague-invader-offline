@@ -1130,6 +1130,13 @@ local api = {
     pushHang = function() ok("ProtoID_PushHangUpInfo", { roleHang = hangRecord() }) end,
     event = event, onEvent = onEvent, onRequest = onRequest, onHero = onHero, onGone = onGone, locked = LOCKED, grantRewards = grant,
     save = function() return S end, later = function(fn) Server.Later(fn) end, formationRecord = formationRecord,
+    -- the jumps to a next milestone: name -> function(...) returning { to = "Lv.50", go = function() end }, or nil at
+    -- the last level. Steps.lua puts a button for each on its page.
+    steppers = {},
+    nextMark = function(current, step, most)
+        if current >= most then return nil end
+        return math.min(most, (math.floor(current / step) + 1) * step)
+    end,
 }
 Server.Api = api
 
@@ -1162,7 +1169,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Premium", "Offline/Activities", "Offline/FirstOffers", "Offline/Funds", "Offline/Packs", "Offline/Passes", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Bots", "Offline/Arena", "Offline/Arena3", "Offline/Championship", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/Behemoth", "Offline/WorldBoss", "Offline/MiniGame", "Offline/Events", "Offline/Weekly" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Premium", "Offline/Activities", "Offline/FirstOffers", "Offline/Funds", "Offline/Packs", "Offline/Passes", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Bots", "Offline/Arena", "Offline/Arena3", "Offline/Championship", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/Behemoth", "Offline/WorldBoss", "Offline/MiniGame", "Offline/Events", "Offline/Weekly", "Offline/Steps" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end
