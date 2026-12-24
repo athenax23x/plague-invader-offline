@@ -337,13 +337,22 @@ return function(api)
         return byHero[baseId] or {}
     end
 
+    -- the last level the game allows; the table of levels goes on past it, and the potential page of a hero taken
+    -- further stops with an error
+    local function lastLevel(row)
+        local kind = cfg("BasePotentialType", row.group)
+        return kind and kind.levelMax or row.level
+    end
+
     -- the current config row of every potential a hero has
     local function potentialRows(h)
         local mine = state().potential[h.id] or {}
         local out = {}
         for _, start in ipairs(startRows(h.baseId)) do
             local own = mine[start.sort] or {}
-            out[#out + 1] = { row = cfg("BasePotential", start.id + (own.level or 0)) or start, own = own }
+            -- a save may hold a level past the last one, from a build that went there: it counts as the last
+            local level = math.min(own.level or 0, lastLevel(start))
+            out[#out + 1] = { row = cfg("BasePotential", start.id + level) or start, own = own }
         end
         table.sort(out, function(a, b) return a.row.sort < b.row.sort end)
         return out
@@ -403,7 +412,7 @@ return function(api)
         local all = state().potential
         for _, p in ipairs(potentialRows(h)) do
             local level = p.row.level
-            while true do
+            while level < lastLevel(p.row) do
                 local row = cfg("BasePotential", p.row.id - p.row.level + level + 1)
                 if not row or row.heroid ~= p.row.heroid or row.sort ~= p.row.sort then break end
                 level = level + 1
@@ -457,10 +466,10 @@ return function(api)
     function H.ProtoID_PotentialUpStar(p)
         local h, row, own = potentialOf(tonumber(p.potentialId) or 0)
         local nextRow = h and cfg("BasePotential", row.id + 1)
-        if not nextRow or nextRow.sort ~= row.sort or nextRow.heroid ~= row.heroid then
+        if not nextRow or nextRow.sort ~= row.sort or nextRow.heroid ~= row.heroid or row.level >= lastLevel(row) then
             return fail("ProtoID_PotentialUpStar", "sudah maksimal")
         end
-        own.level = (own.level or 0) + 1
+        own.level = row.level + 1
         local choice = tonumber(p.awakeningSkill)
         if choice and choice > 0 then own.skill = choice end
         api.markDirty()
