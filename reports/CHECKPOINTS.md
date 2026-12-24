@@ -2,6 +2,10 @@
 
 Last reconciled 23 December 2026 (Antigravity High coordinator). [Start here](../HANDOFF.md) · [QA](QA.md) · [Independent QA](INDEPENDENT-QA.md) · [Save & economy QA](SAVE-ECONOMY-QA.md) · [Hardening QA `d4af552`](HARDENING-QA-d4af552.md) · [Campaign](CAMPAIGN.md) · [Campaign QA `56e6eee`](CAMPAIGN-QA-56e6eee.md) · [Campaign QA `a7b4538`](CAMPAIGN-QA-a7b4538.md) · [Premium audit](PREMIUM.md) · [Premium QA `2ea3513`](PREMIUM-QA-2ea3513.md) · [Phase 2 QA `71af4f4`](PREMIUM-PHASE2-QA-71af4f4.md) · [Phase 2 fixes `3b8f93c`](PREMIUM-PHASE2-FIX-3b8f93c.md) · [Phone report fixes `a4abc19`](PHONE-REPORT-FIX-a4abc19.md) · [Inventory CSV](inventory.csv) · [Crawler](CRAWLER.md) · [Idle audit](IDLE.md) · [Inputs](INPUTS.md)
 
+## Latest (Claude Code Cloud)
+
+`origin/fix/tough-rivals` `e3729ab`: developed PvP opponents at 102–111% of the player, with mecha and Behemoth; heroes decide PvP fights. Linux simulator 110/110, phone walks 8/8, `save.lua` 57,638/57,638. Android and independent QA NOT RUN, no APK. **Owner decides:** Build 13. See [TOUGH-RIVALS-e3729ab.md](TOUGH-RIVALS-e3729ab.md).
+
 ## Active coordinator reconciliation (23 December 2026)
 
 All three Build 7 follow-up assignments from the 23 December handoff have completed and been reconciled here without modifying `main`, `backup/build-7-85c137b`, or any release package:
