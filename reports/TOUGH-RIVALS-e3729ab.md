@@ -1,6 +1,6 @@
 # Developed PvP opponents, their mecha and Behemoth
 
-**Source:** `fix/tough-rivals` (`e3729ab`), one commit on `e332afa`. Claude Code Cloud. No APK made.
+**Source:** `fix/tough-rivals` (`e3729ab`), one commit on `e332afa`. Claude Code Cloud. Build 13 made from it (below).
 
 ## Owner requests (after Build 12, newest wins)
 
@@ -45,3 +45,16 @@ Manual skill timing and the owner's real team are not in these numbers.
 | Independent QA | NOT RUN |
 
 In-fight strength is above the list value: the opponents' watches add up to 28% life and 8% attack on top, as the player's do.
+
+## Build 13
+
+Made from a clean copy of `e3729ab` with `tools/build_apk.sh`, on the owner's word. Unsigned; the owner signs it.
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `com.anotherworld.android.apk` | 28,431,393 | `de29feef6e9e87dc6d1313176b88b885de0237a0d8723b8068ffff6b11f074cf` |
+
+- The arm64 split and the asset pack manifest are byte-identical to Build 12's, so only this file is new.
+- The 48 tracked mod files in the APK equal `e3729ab`.
+- Against Build 12, only the nine mod files of this change differ, and `classes.dex` in byte order: its 8,695 classes are the same by name and content.
+- Phone: not yet reported on.
