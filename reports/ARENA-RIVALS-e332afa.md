@@ -65,4 +65,4 @@ Made from a clean copy of `e332afa` with `tools/build_apk.sh`, on the owner's wo
 - The arm64 split and the asset pack manifest are byte-identical to Build 11's, so only this file is new.
 - All 49 mod files in the APK equal the files the build used; the 48 tracked ones equal `e332afa`.
 - Against Build 11, only `Arena.lua`, `Battle.lua`, `Boot.lua`, `Bots.lua` and `ClientFixes.lua` differ. The game's 8,695 classes are the same by name and content.
-- Android device NOT RUN.
+- Phone: the first install through SAI was refused with `INSTALL_FAILED_VERIFICATION_FAILURE`; the owner reports it solved. The fixes themselves are not yet reported on.
