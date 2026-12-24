@@ -1,6 +1,6 @@
 # Watch effects work in fights
 
-**Source:** `fix/watch-attribute-skills` (`3d51e19`, tree `6d140b74`), one commit on `8ca4c74`. Claude Code Cloud. No build made.
+**Source:** `fix/watch-attribute-skills` (`3d51e19`, tree `6d140b74`), one commit on `8ca4c74`. Claude Code Cloud. Build 11 made from it (below).
 
 ## Owner request
 
@@ -40,3 +40,15 @@ Turning them into battle buffs was tried and rejected: the engine keeps only the
 | Independent QA | NOT RUN |
 
 `test/bench.lua` (new) runs the client's battle engine headless, with stand-ins for the Unity objects. It holds no game files.
+
+## Build 11
+
+Made from a clean copy of `3d51e19` with `tools/build_apk.sh`, on the owner's word. Unsigned; the owner signs it.
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `com.anotherworld.android.apk` | 28,426,585 | `26b6f27788071919d40022533818554cdc1a72e6d8066080e3831cc2ed310ac5` |
+
+- The arm64 split and the asset pack manifest are byte-identical to Build 10's, so only this file is new.
+- All 49 mod files in the APK equal the files of `3d51e19`; the game's classes are the same as in Build 10.
+- It contains the line-up change (`8ca4c74`) and the watch effects. Android device NOT RUN.
