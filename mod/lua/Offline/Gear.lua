@@ -710,7 +710,15 @@ return function(api)
     function H.ProtoID_RingRefineSkillChange(p)
         local g = G().equip[tonumber(p.id)]
         local c, skillId, pos = g and row("equip", g), tonumber(p.skillId), (tonumber(p.pos) or 0) + 1
-        if not c or not cfg("BaseSkills", skillId) or not g.skills[pos] then return fail("ProtoID_RingRefineSkillChange") end
+        local skill = skillId and cfg("BaseSkills", skillId)
+        if not c or not skill or not g.skills[pos] then return fail("ProtoID_RingRefineSkillChange") end
+        -- the rules of the game's own picker: a skill of this watch's list, none twice, no two of one kind
+        local allowed = false
+        for _, r in ipairs(skillGroups()[c.optionalSkillGroup] or {}) do allowed = allowed or r.skillId == skillId end
+        for i, held in ipairs(g.skills) do
+            if held == skillId or (i ~= pos and (cfg("BaseSkills", held) or {}).ringType == skill.ringType) then allowed = false end
+        end
+        if not allowed then return fail("ProtoID_RingRefineSkillChange") end
         g.skills[pos] = skillId                         -- picking is free, no crystals are needed
         pushRing("ProtoID_RingRefineSkillChange", g)
     end
