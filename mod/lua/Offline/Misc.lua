@@ -117,7 +117,8 @@ return function(api)
     end
 
     ---------------------------------------------------------------- hero bonds
-    -- a bond scores the best star ever reached by each of its heroes
+    -- every bond is complete: the points of its last step and its skill at the last level, whether or not its heroes
+    -- are owned. The stars shown on a bond are still the best each owned hero has reached.
     local function noteStars()
         local best, grown = state().best, false
         for _, h in pairs(api.save().heroes) do
@@ -127,27 +128,32 @@ return function(api)
         return grown
     end
 
+    -- the last level of a bond's skill, and the points that hold every step of the bond
+    local function bondTop(row)
+        local points, level = 0, 0
+        for text in tostring(row.integral):gmatch("%d+") do points = math.max(points, tonumber(text)) end
+        while true do
+            local skill = cfg("BaseFetterSkill", row.id * 100 + level + 1)
+            if not skill then return points, level end
+            level, points = level + 1, math.max(points, skill.unlockIntegral)
+        end
+    end
+
     local function fetterRecord(row)
-        local own, info, score = state().fetter[row.id] or {}, {}, 0
+        local own, info = state().fetter[row.id] or {}, {}
         for text in tostring(row.heroId):gmatch("%d+") do
             local star = state().best[tonumber(text)]
-            if star then
-                info[#info + 1] = text .. ":" .. star
-                local points = cfg("BaseStarScore", tonumber(text) * 100 + star)
-                score = score + (points and tonumber(points.integral) or 0)
-            end
+            if star then info[#info + 1] = text .. ":" .. star end
         end
-        return { id = row.id, roleId = api.ROLE_ID, heroInfo = table.concat(info, ","), integer = score,
-            skillLv = own.skillLv or 0, unlockGift = own.gift or 0 }, #info
+        local points, level = bondTop(row)
+        return { id = row.id, roleId = api.ROLE_ID, heroInfo = table.concat(info, ","), integer = points,
+            skillLv = level, unlockGift = own.gift or 0 }
     end
 
     local function fetterList()
         local list = {}
         noteStars()
-        each("BaseFetter", function(row)
-            local r, known = fetterRecord(row)
-            if known > 0 then list[#list + 1] = r end
-        end)
+        each("BaseFetter", function(row) list[#list + 1] = fetterRecord(row) end)
         return list
     end
 
@@ -161,27 +167,14 @@ return function(api)
     function H.ProtoID_GetFetterUnlockGift(p)
         local row = cfg("BaseFetter", tonumber(p.id))
         if not row or (ownFetter(row.id).gift or 0) > 0 then return fail("ProtoID_GetFetterUnlockGift") end
-        local _, known = fetterRecord(row)
-        if known == 0 then return fail("ProtoID_GetFetterUnlockGift", "ikatan belum terbuka") end
         ownFetter(row.id).gift = 1
         local rewards = api.giftRewards(row.giftid)
         api.grant(rewards)
         api.markDirty()
-        ok("ProtoID_GetFetterUnlockGift", { rewardList = rewards, roleFetter = (fetterRecord(row)) })
+        ok("ProtoID_GetFetterUnlockGift", { rewardList = rewards, roleFetter = fetterRecord(row) })
     end
 
-    function H.ProtoID_UpFetterSkillLv(p)
-        local row = cfg("BaseFetter", tonumber(p.id))
-        local own = row and ownFetter(row.id)
-        local skill = row and cfg("BaseFetterSkill", row.id * 100 + (own.skillLv or 0) + 1)
-        if not skill or fetterRecord(row).integer < skill.unlockIntegral then
-            return fail("ProtoID_UpFetterSkillLv", "poin ikatan kurang")
-        end
-        own.skillLv = (own.skillLv or 0) + 1
-        api.markDirty()
-        api.refreshHeroes()
-        ok("ProtoID_UpFetterSkillLv", { roleFetter = (fetterRecord(row)) })
-    end
+    function H.ProtoID_UpFetterSkillLv() fail("ProtoID_UpFetterSkillLv", "sudah maksimal") end
 
     api.onRequest[#api.onRequest + 1] = function(name)
         if name ~= "ProtoID_RoleFetterInfo" and noteStars() then
@@ -297,13 +290,10 @@ return function(api)
 
     api.accountSources[#api.accountSources + 1] = function(total)
         for _, row in ipairs(getFetterRows()) do
-            local score, known = fetterRecord(row)
-            if known > 0 then
-                local best
-                local needs, attrs = api.split(row.integral), api.split(row.attrId)
-                for i, need in ipairs(needs) do if score.integer >= need then best = attrs[i] end end
-                api.addAttr(total, best, 1, RoleBuffModel.BuffType.FetterAttrUpPercent)
-            end
+            local points, best = bondTop(row), nil
+            local needs, attrs = api.split(row.integral), api.split(row.attrId)
+            for i, need in ipairs(needs) do if points >= need then best = attrs[i] end end
+            api.addAttr(total, best, 1, RoleBuffModel.BuffType.FetterAttrUpPercent)
         end
     end
 
@@ -315,16 +305,17 @@ return function(api)
                 for text in tostring(row.heroId):gmatch("%d+") do bondOf[tonumber(text)] = bondOf[tonumber(text)] or row.id end
             end
         end
-        local own = bondOf[baseId] and state().fetter[bondOf[baseId]]
-        local row = own and cfg("BaseFetterSkill", bondOf[baseId] * 100 + (own.skillLv or 0))
-        -- only the highest level works in a fight, but each level the player bought counts as strength
+        local top = 0
+        if bondOf[baseId] then top = select(2, bondTop(cfg("BaseFetter", bondOf[baseId]))) end
+        local row = top > 0 and cfg("BaseFetterSkill", bondOf[baseId] * 100 + top)
+        -- only the highest level works in a fight, but each level counts as strength
         local power = 0
-        for lv = 1, row and own.skillLv or 0 do
+        for lv = 1, row and top or 0 do
             local step = cfg("BaseFetterSkill", bondOf[baseId] * 100 + lv)
             local skill = step and cfg("BaseSkills", step.skillId)
             power = power + (skill and skill.power or 0)
         end
-        return row and cfg("BaseSkills", row.skillId), power
+        return row and cfg("BaseSkills", row.skillId) or nil, power
     end
 
     -- skills that treasures give to every hero of a camp
