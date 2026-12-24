@@ -417,6 +417,59 @@ return function(api)
         pushEffective(n)
     end
 
+    ------------------------------------------------------------ throwing away the purple cores at once
+    local PURPLE = 6                                    -- BaseCoreType.quality of the lowest cores
+
+    -- the purple cores that give nothing: the strongest core of each kind on the board is in effect and stays
+    local function sparePurple()
+        local n, kept, out = state(), {}, {}
+        for _, c in ipairs(effectiveList(n)) do kept[c.id] = true end
+        for id, c in pairs(n.cores) do
+            local kind = cfg("BaseCoreType", c.type)
+            if kind and kind.quality == PURPLE and not kept[id] then out[#out + 1] = c end
+        end
+        table.sort(out, function(a, b) return a.id < b.id end)
+        return out
+    end
+
+    local function dropSpare()
+        local n, spare, total = state(), sparePurple(), {}
+        for i, c in ipairs(spare) do
+            local row = coreLvRow(c.type, c.lv)
+            for _, r in ipairs(row and parseRewards(row.decompose) or {}) do total[r.a] = (total[r.a] or 0) + r.b end
+            local freed = clearCoreCells(n[c.position], c)
+            n.cores[c.id] = nil
+            -- one answer for each core, so the game forgets it; what they gave is shown once, with the last one
+            local rewards = {}
+            if i == #spare then
+                for item, count in pairs(total) do rewards[#rewards + 1] = { a = item, b = count } end
+                if #rewards > 0 then api.grant(rewards) end
+            end
+            ok("ProtoID_TitanCoreDestroy", { position = c.position, coreId = c.id, plateList = freed, rewardList = rewards })
+        end
+        if #spare > 0 then
+            api.markDirty()
+            pushEffective(n)
+        end
+        return #spare
+    end
+
+    local function patchDrop()
+        local window = require(uiTable.WndCarrierNuclear.script)
+        local init = window.DoInit
+        function window:DoInit(...)
+            init(self, ...)
+            self.offlineDrop = api.gameButton(self, "Buang Ungu", 672, 125, 0.48, function()
+                local count = #sparePurple()
+                if count == 0 then return GlobalFunc.ShowTipWin("Tidak ada core ungu yang bisa dibuang") end
+                api.confirm("Buang " .. count .. " core ungu yang tidak Effective? Core Effective tetap dipakai.", function()
+                    GlobalFunc.ShowTipWin(dropSpare() .. " core ungu dibuang")
+                end)
+            end) or false
+        end
+    end
+    api.patchWindows({ coreDrop = patchDrop })
+
     function H.ProtoID_TitanCoreMove(p)
         local n = state()
         local pos = tonumber(p.position) or BOARD

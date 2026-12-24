@@ -211,6 +211,21 @@ return function(api)
             end
         end
     end
+    -- the game's own yellow button, for the extra buttons of the mod, and its own yes/no question
+    function api.gameButton(parent, title, x, y, scale, press)
+        local button = UIPackage.CreateObject("公共ICON", "BtnCommon")
+        if not button then return end
+        button.title = title
+        button:SetScale(scale, scale)                   -- 400 x 140 at full size
+        button:SetXY(x, y)
+        button.onClick:Set(press)
+        parent:AddChild(button)
+        return button
+    end
+    function api.confirm(text, yes)
+        UIModel.ShowCommonTip({ btnType = WND_COMMON_BTN_TYPE.TowButton, sureFun = yes, des = text })
+    end
+
     api.patchWindows({ packs = patchPackWindow, perks = patchPage, mecha = patchMechaWindow })
     api.onEnterGame[#api.onEnterGame + 1] = function() H.ProtoID_ActivityPrivilegeList() end
 end
