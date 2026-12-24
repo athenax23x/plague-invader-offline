@@ -218,7 +218,7 @@ return function(api)
         button.title = title
         button:SetScale(scale, scale)                   -- 400 x 140 at full size
         button:SetXY(x, y)
-        button.onClick:Set(press)
+        button.onClick:Set(press, {})                   -- the game asks every click to have an owner
         parent:AddChild(button)
         return button
     end

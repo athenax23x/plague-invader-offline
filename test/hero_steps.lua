@@ -220,7 +220,8 @@ check("still inside the limits", beyond() == "", beyond())
 
 local logged = ""
 for line in io.lines("data/offline_log.txt") do
-    if line:find("lua error") or line:find("step button") then logged = logged .. line:sub(1, 160) .. "; " end
+    -- the game writes the last one for a click that was attached without an owner
+    if line:find("lua error") or line:find("step button") or line:find("memory leak") then logged = logged .. line:sub(1, 160) .. "; " end
 end
 check("nothing about an error in the mod's log", logged == "", logged)
 check("no script error", trouble() == "", trouble())
