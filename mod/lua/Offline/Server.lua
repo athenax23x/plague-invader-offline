@@ -774,7 +774,7 @@ end
 ---------------------------------------------------------------- handlers
 local function versionList()
     return { { id = 20000, beginServerId = 1, endServerId = 999999, des = "offline", itemNotShow = "0",
-        campAmount = 5, key = 0 } }
+        campAmount = 6, key = 0 } }     -- with fewer the game hides the heroes of the sixth faction, which the shop sells
 end
 
 local H = {}
