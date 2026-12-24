@@ -95,7 +95,7 @@ for _, id in pairs(EquipModel.GetSkillList(2)) do
     if id ~= mine[1] and id ~= mine[2] and cfgKind(id) ~= cfgKind(mine[2]) then want = id end
 end
 step("choose a skill", function() HandlerEquip.SendRingRefineSkillChange(ring, want, 0) end)
-check("chosen skill in the first slot", ed:GetRingEntityById(ring):GetSkillList()[1] == want and BagModel.GetHaveNum(51) == 21)
+check("chosen skill in the first slot, for free", ed:GetRingEntityById(ring):GetSkillList()[1] == want and BagModel.GetHaveNum(51) == 41)
 check("watch skills reach the fight", table.concat(A.gearSkills(heroId), ","):find(tostring(want)))
 
 -- toys

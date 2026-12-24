@@ -711,10 +711,50 @@ return function(api)
         local g = G().equip[tonumber(p.id)]
         local c, skillId, pos = g and row("equip", g), tonumber(p.skillId), (tonumber(p.pos) or 0) + 1
         if not c or not cfg("BaseSkills", skillId) or not g.skills[pos] then return fail("ProtoID_RingRefineSkillChange") end
-        if not api.pay(c.progressItem, c.progressCount) then return fail("ProtoID_RingRefineSkillChange", "bahan kurang") end
-        g.skills[pos] = skillId
+        g.skills[pos] = skillId                         -- picking is free, no crystals are needed
         pushRing("ProtoID_RingRefineSkillChange", g)
     end
+
+    ---------------------------------------------------------------- picking watch skills on the game's own screens
+    local function after(class, method, extra)
+        local own = class[method]
+        class[method] = function(self, ...)
+            local out = own(self, ...)
+            extra(self, ...)
+            return out
+        end
+    end
+
+    local pickButtons = setmetatable({}, { __mode = "k" })
+    api.patchWindows({
+        watchPick = function()
+            -- a button under Recast opens the game's own picker, for the watches that have a list of their own
+            after(require(uiTable.WndRingRush.script), "UpdateView", function(self)
+                local recast = self.btnRush
+                local button = pickButtons[self]
+                if button == nil then
+                    button = api.gameButton(recast.parent, "Pilih Skill", 0, 0, 0.6, function() self:OnBtnSelectClick() end) or false
+                    pickButtons[self] = button
+                end
+                if not button then return end
+                button.visible = recast.data.progressCount > 0
+                button:SetXY((recast.parent.width - 240) / 2, recast.y + recast.height + 12)
+            end)
+            -- the picker's three windows: no price, and nothing to have before picking
+            after(require(uiTable.WndRingSelecteMain.script), "OnItemRefresh", function(_, _, item)
+                item:GetChild("btnCost").visible = false
+            end)
+            after(require(uiTable.WndRingSelecteSkill.script), "RefreshCostInfo", function(self)
+                self.nNeedNum = 0
+                self.btnCost.visible = false
+            end)
+            local tip = require(uiTable.WndRingSelecteSkillTip.script)
+            after(tip, "RefreshCostInfo", function(self) self.btnCost.visible = false end)
+            function tip:OnSureClick()
+                HandlerEquip.SendRingRefineSkillChange(self.equipEntity:Id(), self.nTargetId, self.nSkillPos)
+            end
+        end,
+    })
 
     ---------------------------------------------------------------- skills from gear in a fight
     -- watches: the better one when both carry the same kind; sets: every step the hero has enough pieces for
