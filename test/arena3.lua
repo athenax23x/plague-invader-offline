@@ -165,8 +165,9 @@ S.arena3.peak.score = 61
 HandlerPinnacleArena.SendMatch() frames(2)
 local target = match.randomList[1]
 local mine = 0
-for _, h in pairs(S.heroes) do mine = mine + api.heroRecord(h).power end
-check("an equal has the power of all three teams", target.power / mine >= 0.999 and target.power / mine <= 1.051, target.power / mine)
+for _, kind in ipairs(PinnacleArenaModel.FormationList) do mine = mine + (api.wholePower(kind)) end
+local LOW, HIGH = 102 / 101 - 0.0001, 111 / 101 + 0.0001
+check("an opponent is a little above all three teams", target.power / mine >= LOW and target.power / mine <= HIGH, target.power / mine)
 local heroes, sum = {}, 0
 for _, kind in ipairs(PinnacleArenaModel.FormationList) do
     HandlerChat.SendGetRoleFormation(match.targetId, kind) frames(2)
@@ -175,9 +176,11 @@ for _, kind in ipairs(PinnacleArenaModel.FormationList) do
 end
 check("fifteen different heroes", count(heroes) == 15, count(heroes))
 check("the card adds up", math.abs(sum / target.power - 1) < 0.001, sum / target.power)
-local own9 = true
-for _, r in pairs(heroes) do if r.heroLv ~= 200 or r.star > 9 then own9 = false end end
-check("an equal has the player's levels", own9, "")
+local developed = true
+for _, r in pairs(heroes) do
+    if r.heroLv < 240 or r.star ~= ConfigMgr.Get(ConfigData.BaseHero):GetById(r.baseId).maxStar then developed = false end
+end
+check("their heroes are fully developed", developed, "")
 step("card window", function()
     local entity = ArenaRankEntity.New()
     entity:Parse(target)
@@ -192,7 +195,7 @@ Event.AddListener("ProtoID_GoToBattle", function(_, r) rounds[r.index] = r end)
 local function strength(r, side)
     local hp, atk = 0, 0
     for _, u in ipairs(r.battleHeros) do
-        if u.side == side and u.isFighting ~= false then hp, atk = hp + (u.attrInfo.hp or 0), atk + (u.attrInfo.atk or 0) end
+        if u.side == side and u.objType == require("Battle/DefineEnum").EUnitType.Hero then hp, atk = hp + (u.attrInfo.hp or 0), atk + (u.attrInfo.atk or 0) end
     end
     return math.sqrt(hp) * math.sqrt(atk)
 end
@@ -232,7 +235,9 @@ for i = 1, 3 do
     local share = strength(rounds[i], 2) / strength(rounds[i], 1)
     -- a team carries its line-up as a whole, the opponents' heroes stand for their team
     local value = share * worth(rounds[i], 1) / worth(rounds[i], 2)
-    check("round " .. i .. ": an equal in the fight", value > 0.99 and value < 1.06, share .. " by value " .. value)
+    -- their watches add up to 28% life and 8% attack on top, as the player's do
+    check("round " .. i .. ": a little above in the fight", value > 1 and value < 111 / 101 * math.sqrt(1.28 * 1.08) + 0.01,
+        share .. " by value " .. value)
 end
 check("a lost fight costs a star", S.arena3.peak.score == 60 and S.arena3.peak.records[1].isWin == false, S.arena3.peak.score)
 for n = 1, 4 do step("won 2:1", function() peakFight({ 1, 1, 0 }) end) end

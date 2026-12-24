@@ -1,6 +1,6 @@
--- Opponents grow with the player. The arena always offers six: from five steps below the player (one hero level, one
--- ascension and 5% of strength each) up to an equal or slightly stronger one. Every level has eight teams: one
--- of each faction and two of the strongest with another one, in a whole set and two watches that nobody has improved.
+-- Opponents grow with the player, always a little above: from 102 of the owner's 101 million up to 111, measured on
+-- the whole team (heroes, vehicle, Behemoth). Their heroes are awakened, fully ascended, at the highest level and in
+-- raised armour and watches; their line-up answers the player's factions. tough.lua covers the fight itself.
 dofile("crawl.lua")
 login(function(S)
     S.chapter.curChapter, S.chapter.curFloor, S.roleLevel = 30, 1, 90
@@ -20,12 +20,18 @@ local data = DataMgr.Get(ArenaData)
 local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n end
 
 local before = { count(S.heroes), S.gear and count(S.gear.rune) or 0, S.gear and count(S.gear.equip) or 0 }
-local mine = api.roleRecord().power
-check("the last place is five steps weaker", math.abs(api.botShare(api.botGap(5000, 5000)) - 0.75) < 0.001, api.botShare(api.botGap(5000, 5000)))
-check("the top ten are equals", api.botGap(10, 5000) == 0 and api.botGap(1, 5000) == 0, "")
-local least, most = 2, 0
+api.roleRecord()
+local mine, heroPart = api.wholePower(100)
+local LOW, HIGH = 102 / 101, 111 / 101
+local function within(share) return share >= LOW - 0.0001 and share <= HIGH + 0.0001 end
+check("the last place is near 102 of 101", within(api.botShare(api.botGap(5000, 5000), 7)) and api.botShare(api.botGap(5000, 5000), 7) < 1.02,
+    api.botShare(api.botGap(5000, 5000), 7))
+check("the top ten are the strongest", api.botGap(10, 5000) == 0 and api.botGap(1, 5000) == 0, "")
+local least, most, all = 2, 0, true
+for gap = 0, 5 do for id = 1, 50 do all = all and within(api.botShare(gap, id)) end end
 for id = 1, 50 do least, most = math.min(least, api.botShare(0, id)), math.max(most, api.botShare(0, id)) end
-check("an equal is as strong or up to 5% stronger", least == 1 and math.abs(most - 1.05) < 0.001, least .. " " .. most)
+check("every level and every bot stays between 102 and 111", all, "")
+check("the strongest vary near 111", least >= 110 / 101 and most <= HIGH + 0.0001 and most > least, least .. " " .. most)
 local falling, last = true, 2
 for place = 1, 5000 do
     local share = api.botShare(api.botGap(place, 5000))
@@ -35,12 +41,12 @@ end
 check("strength only rises on the way up", falling, last)
 step("ranking", function() HandlerServer.SendClientCall(netEventIDs.ProtoID_ArenaAllRank, "minRank", 1, "maxRank", 20) end)
 step("targets", function() HandlerArena.SendGetArenaAttack() end)
-local offered, steps = data:GetTargetList(), {}
+local offered, steps, previous = data:GetTargetList(), {}, 2
 for i, target in ipairs(offered) do
-    local gap = i - 1
-    steps[i] = string.format("%.2f/%d", target:Power() / mine, target:Lv())
-    check("offer " .. i .. " stands " .. gap .. " below", target:Lv() == S.roleLevel - gap and (gap == 0
-        and target:Power() >= mine - 1 and target:Power() <= mine * 1.051 or gap > 0 and math.abs(target:Power() / mine - 1 + gap * 0.05) < 0.001), steps[i])
+    local share = target:Power() / mine
+    steps[i] = string.format("%.3f", share)
+    check("offer " .. i .. " is between 102 and 111, none above the one before", within(share) and share <= previous + 0.0001, steps[i])
+    previous = share
 end
 check("six opponents to choose from", #offered == 6, table.concat(steps, " "))
 
@@ -53,12 +59,12 @@ check("the card shows five heroes", seen and #seen.heroList == 5, seen and #seen
 local BASE = ConfigMgr.Get(ConfigData.BaseHero)
 local full, sum = true, 0
 for _, r in ipairs(seen and seen.heroList or {}) do
-    if r.star ~= 9 or r.heroLv ~= 150 then full = false end
+    if r.star ~= BASE:GetById(r.baseId).maxStar or r.heroLv < 240 then full = false end
     sum = sum + r.power
 end
-check("an equal has the player's hero level and ascension", full, "")
--- the card carries the power the list shows for that place, which counts everything the player has
-check("an equal has the player's strength", sum / mine > 0.99 and sum / mine < 1.051, sum / mine)
+check("their heroes are fully ascended at the highest level", full, "")
+-- the card carries the power the list shows for that place; its heroes carry the heroes' part of it
+check("their heroes are stronger than the player's", sum / heroPart > LOW - 0.001 and sum / heroPart < HIGH + 0.001, sum / heroPart)
 check("same heroes every time", api.botTeams(1, 0)[1][1].hero.baseId == api.botTeams(1, 0)[1][1].hero.baseId, "")
 
 -- the roles and factions each way of building brings
@@ -72,72 +78,48 @@ local function made(team)
     for _, h in ipairs(heroes) do camps[h.camp] = (camps[h.camp] or 0) + 1 most = math.max(most, camps[h.camp]) end
     return api.lineup(heroes), most
 end
-local dressed, lower, orders = true, true, {}
-for gap = 0, 5 do
-    local teams, full, short, biggest, faction, order = {}, 0, 0, 0, 0, {}
-    for id = 1, 8 do
-        local names = {}
-        local team = api.botTeams(id, gap)[1]
-        for _, m in ipairs(team) do
-            names[#names + 1] = m.hero.baseId
-            local r = m.record
-            if m.hero.star ~= 9 - gap and m.hero.star ~= BASE:GetById(m.hero.baseId).star or m.hero.lv ~= 150 - gap then lower = false end
-            for slot = 1, 6 do if (r["equip" .. slot] or 0) == 0 then dressed = false end end
-        end
-        teams[table.concat(names, " ")] = true
-        order[id] = names[1]
-        local lineup, most = made(team)
-        if #names == 5 and #lineup.lack == 0 then full = full + 1 elseif #lineup.lack > 0 then short = short + 1 end
-        biggest, faction = biggest + most, faction + lineup.faction
+local dressed, developed = true, true
+local teams, full, biggest, faction = {}, 0, 0, 0
+for id = 1, 8 do
+    local names = {}
+    for _, m in ipairs(api.botTeams(id, 0)[1]) do
+        names[#names + 1] = m.hero.baseId
+        local r = m.record
+        if m.hero.star ~= BASE:GetById(m.hero.baseId).maxStar or (r.awakeningTimes or 0) < 3 then developed = false end
+        for slot = 1, 6 do if (r["equip" .. slot] or 0) == 0 then dressed = false end end
     end
-    orders[table.concat(order, " ")] = true
-    check("level " .. gap .. ": different teams", count(teams) >= 7, count(teams))
-    if gap == 0 then
-        check("level 0: every role", full == 8, full)
-        check("level 0: five of one faction, or three of the sixth with two", biggest == 38, biggest)
-    elseif gap == 1 then
-        check("level 1: every role", full == 8, full)
-        check("level 1: three and two of a faction", biggest == 24, biggest)
-    elseif gap <= 3 then
-        check("level " .. gap .. ": a role is missing", short == 8, short)
-        check("level " .. gap .. ": factions mixed", biggest < 24, biggest)
-    else
-        check("level " .. gap .. ": mostly without a plan", short >= 3, short)
-    end
-    if gap == 0 then check("level 0: the biggest faction bonus on average", faction / 8 > 0.15, faction / 8) end
+    teams[table.concat(names, " ")] = true
+    local lineup, most = made(api.botTeams(id, 0)[1])
+    if #names == 5 and #lineup.lack == 0 then full = full + 1 end
+    biggest, faction = biggest + most, faction + lineup.faction
 end
--- every opponent hero is of rank SSS or SSS+, and only a few of a team are SSS+
-local lowest, plus = 9, {}
-for gap = 0, 5 do
-    plus[gap] = { most = 0, sum = 0 }
-    for id = 1, 40 do
-        for _, team in ipairs(api.botTeams(id, gap, 3)) do
-            local n = 0
-            for _, m in ipairs(team) do
-                local rank = BASE:GetById(m.hero.baseId).quality1
-                lowest = math.min(lowest, rank)
-                if rank >= 5 then n = n + 1 end
-            end
-            plus[gap].most, plus[gap].sum = math.max(plus[gap].most, n), plus[gap].sum + n
-        end
+check("different teams", count(teams) >= 5, count(teams))
+check("every role in every team", full == 8, full)
+check("most of each team is of one answering faction", biggest == 28, biggest)
+local plus = 0
+for id = 1, 8 do
+    local n = 0
+    for _, m in ipairs(api.botTeams(id, 0)[1]) do if BASE:GetById(m.hero.baseId).quality1 >= 5 then n = n + 1 end end
+    plus = math.max(plus, n)
+end
+check("never more than two SSS+ in a team", plus == 2, plus)
+check("the biggest faction bonus on average", faction / 8 > 0.12, faction / 8)
+check("awakened and fully ascended", developed, "")
+check("armour and both watches on everyone", dressed, "")
+local lowest = 9
+for id = 1, 40 do
+    for _, team in ipairs(api.botTeams(id, id % 6, 3)) do
+        for _, m in ipairs(team) do lowest = math.min(lowest, BASE:GetById(m.hero.baseId).quality1) end
     end
 end
 check("no opponent brings a hero below SSS", lowest == 4, lowest)
-for gap = 0, 5 do
-    local top = gap <= 1 and 2 or gap <= 3 and 1 or 0
-    check("level " .. gap .. ": at most " .. top .. " SSS+ in a team", plus[gap].most <= top, plus[gap].most)
-end
-check("level 0: the main team usually has SSS+", plus[0].sum >= 60, plus[0].sum / 120)
-check("the order differs between levels", count(orders) >= 5, count(orders))
-check("each level is one hero level and one ascension lower", lower, "")
-check("armour and both watches on everyone", dressed, "")
 local complete = true
-for id = 1, 8 do for gap = 0, 5 do
+for id = 1, 8 do
     local met = {}
-    for _, team in ipairs(api.botTeams(id, gap, 3)) do for _, m in ipairs(team) do met[m.hero.baseId] = true end end
+    for _, team in ipairs(api.botTeams(id, 0, 3)) do for _, m in ipairs(team) do met[m.hero.baseId] = true end end
     if count(met) ~= 15 then complete = false end
-end end
-check("three teams of any level, no hero twice", complete, "")
+end
+check("three teams of any bot, no hero twice", complete, "")
 local three, seen3, twice = api.botTeams(7, 0, 3), {}, false
 for _, team in ipairs(three) do for _, m in ipairs(team) do twice = twice or seen3[m.hero.baseId] seen3[m.hero.baseId] = true end end
 check("three teams for the bigger arenas, no hero twice", count(seen3) == 15 and not twice, count(seen3))
@@ -147,17 +129,17 @@ check("nothing of it stays in the save", count(S.heroes) == before[1] and count(
 -- in the fight
 local fighters
 Event.AddListener("ProtoID_GoToBattle", function(_, result) fighters = result.battleHeros end)
+local DefineEnum = require("Battle/DefineEnum")
 local function strength(side)
     local hp, atk, n = 0, 0, 0
     for _, u in ipairs(fighters or {}) do
-        if u.side == side and u.isFighting ~= false and u.objType ~= 6 then      -- 6: the Titan Behemoth, a bonus for the player
+        if u.side == side and u.objType == DefineEnum.EUnitType.Hero then
             hp, atk, n = hp + (u.attrInfo.hp or 0), atk + (u.attrInfo.atk or 0), n + 1
         end
     end
     return math.sqrt(hp) * math.sqrt(atk), n
 end
 -- what the line-up of a side is worth: faction bonus, and what a missing role costs
-local DefineEnum = require("Battle/DefineEnum")
 local function worth(side)
     local heroes = {}
     for _, u in ipairs(fighters or {}) do
@@ -171,11 +153,13 @@ for i = 1, 6, 5 do
     local wanted = target:Power() / mine
     step("attack offer " .. i, function() HandlerArena.SendArenaAttack(target:RoleId(), target:Rank(), S.arena.rank) end)
     local me, them, n = strength(1), strength(2)
-    check("offer " .. i .. ": five fighters", n == 5, n)
-    -- the heroes carry their line-up on top of the value; the vehicle of the player does not
-    local low, high = wanted * worth(2) / worth(1), wanted * worth(2)
-    check("offer " .. i .. ": strength in the fight", them / me > math.min(low, high) - 0.01 and them / me < math.max(low, high) + 0.01,
-        them / me .. " " .. low .. " " .. high)
+    check("offer " .. i .. ": five heroes", n == 5, n)
+    -- The heroes carry their line-up on top of the value, and their watches add life and attack to it as the
+    -- player's do: up to 28% and 8%.
+    local expected = wanted * worth(2) / worth(1)
+    local above = them / me / expected
+    check("offer " .. i .. ": strength of the heroes in the fight", above > 0.98 and above < math.sqrt(1.28 * 1.08) + 0.02,
+        them / me .. " " .. expected)
     step("over", function() HandlerBattle.SendBattleEndResult(0, BattleType.ENArena, fightId(BattleType.ENArena)) end)
 end
 report("bots")

@@ -293,7 +293,7 @@ return function(api)
         if c.phase == OVER then return push() end
         pending = { season = c.season, phase = c.phase, round = c.round }
         local gap, npc = gapOf(c.rival), npcOf(c.rival, c.season)
-        return api.startBattle(CUP.fight, ZONE, CUP.teams[1], { rivals = api.botTeams(npc, gap), share = api.botShare(gap, npc) })
+        return api.startBattle(CUP.fight, ZONE, CUP.teams[1], { rivals = api.botTeams(npc, gap, 1, CUP.teams), share = api.botShare(gap, npc) })
     end
 
     local function settle(isWin)

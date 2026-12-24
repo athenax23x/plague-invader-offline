@@ -42,7 +42,7 @@ local function fight(rivals, share, side, place, wholeFight)
     end
     local values
     local won = bench.run(BattleType.ENArena, 1 / 30, wholeFight and 4500 or 91, function(zone, frame)
-        local um = frame == 90 and zone._battleMgr and zone._battleMgr:GetUnitMgr()
+        local um = not values and zone._battleMgr and zone._battleMgr:GetUnitMgr()
         local unit = um and um:GetBattleUnits(side)[id]
         if unit then
             values = {}
@@ -63,6 +63,7 @@ local function wear(skills)
         starExp = 0, heroId = SHOOTER, count = 1, skills = skills } }
 end
 local rivals = api.botTeams(1, 0)
+rivals[1].skin, rivals[1].titan = nil, nil        -- tough.lua covers their vehicle and Behemoth
 local function mine(skills)
     wear(skills)
     return (fight(rivals, 1, 1, PLACE))

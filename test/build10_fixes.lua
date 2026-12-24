@@ -57,37 +57,28 @@ window.Btn_Nuclear = { GetChild = function() return label end }
 step("page", function() window:CheckActivted() end)
 check("the page writes their strength when it opens", label.text == StringUtils.ConvertNum(sum), label.text)
 
----------------------------------------------------------------- opponents: most below, the hardest a million above
-local record = api.roleRecord
-for _, power in ipairs({ 70000000, 500000000, 12000000 }) do
-    S.power, S.heroPower = power, math.floor(power / 2)
-    local least, most, total, below, count = math.huge, 0, 0, 0, 0
-    HandlerServer.SendClientCall(netEventIDs.ProtoID_RefreshArenaAttack) frames(3)
-    S.power, S.heroPower = power, math.floor(power / 2)
-    for gap = 0, api.BOT_GAPS do
-        for id = 1, 50 do
-            local theirs = power * api.botShare(gap, id, power)
-            least, most, total, count = math.min(least, theirs), math.max(most, theirs), total + theirs, count + 1
-            if theirs < power then below = below + 1 end
+---------------------------------------------------------------- opponents: 102 to 111 of the owner's 101 million, for any strength
+for gap = 0, api.BOT_GAPS do
+    for id = 1, 50 do
+        local share = api.botShare(gap, id)
+        if share < 102 / 101 - 0.0001 or share > 111 / 101 + 0.0001 then
+            check("opponent " .. gap .. "/" .. id .. " between 102 and 111", false, share)
         end
     end
-    local name = math.floor(power / 1000000) .. " million: "
-    local more = math.min(1000000, power * 0.05)
-    check(name .. "the hardest is not more than a million above", math.abs(most - power - more) < 10, most)
-    check(name .. "most are below", below / count > 0.8 and total / count < power, below / count)
-    check(name .. "the weakest is a fair way below", math.abs(least / power - 0.75) < 0.001, least / power)
-    check(name .. "the bigger arenas keep to it", 3 * S.heroPower * api.botMost() <= 1000001 and power * api.botMost() <= 1000001, api.botMost())
 end
-S.power = nil
-api.roleRecord()
 local ranks
 local function listen(code, result) if code == 1 then ranks = result end end
 Event.AddListener("ProtoID_ArenaAllRank", listen)
 step("ranking", function() HandlerServer.SendClientCall(netEventIDs.ProtoID_ArenaAllRank, "minRank", 1, "maxRank", 20) end)
 Event.RemoveListener("ProtoID_ArenaAllRank", listen)
-local over = 0
-for _, r in ipairs(ranks and ranks.fixedList or {}) do over = math.max(over, r.power - ranks.self.power) end
-check("nobody in the ranking is more than a million above", ranks and over > 0 and over <= 1000000, over)
+local low, high = math.huge, 0
+for _, r in ipairs(ranks and ranks.fixedList or {}) do
+    if r.roleId ~= ranks.self.roleId then
+        low, high = math.min(low, r.power / ranks.self.power), math.max(high, r.power / ranks.self.power)
+    end
+end
+check("everybody in the ranking is a little above the player", ranks and low >= 102 / 101 - 0.0001 and high <= 111 / 101 + 0.0001,
+    low .. " " .. high)
 ---------------------------------------------------------------- screens that are gone, pages without data
 local function quiet(name, fn)
     local good, why = pcall(fn)

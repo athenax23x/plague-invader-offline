@@ -54,29 +54,30 @@ local function unit(side, baseId)
         if u.side == side and u.objType == DefineEnum.EUnitType.Hero and (not baseId or u.cfgId == baseId or u.id == baseId) then return u end
     end
 end
--- the opponent: a team of a level with a part of the player's strength
-local function duel(share, gap, id)
-    api.startBattle(BattleType.ENArena, 10, FORMATION_LOG_TYPE.Attack, { rivals = api.botTeams(id or 1, gap), share = share })
+-- the opponent: heroes of the save's own kind with a part of the player's strength
+local function team(baseIds)
+    local list = {}
+    for pos, baseId in ipairs(baseIds) do
+        list[pos] = { hero = { id = 8800000 + pos, baseId = baseId, star = 9, lv = 150, lock = 0 }, pos = pos }
+    end
+    api.gearReady()
+    local side = api.fighters(list)
+    side.skin = 100008      -- a team with a vehicle of its own, as the opponents of the lists have
+    return side
+end
+local function duel(share, foes)
+    api.startBattle(BattleType.ENArena, 10, FORMATION_LOG_TYPE.Attack, { rivals = { foes }, share = share })
     frames(10)
     return api.skipResult(BattleType.ENArena)
 end
--- one of the weakest level whose team really came together badly
-local sloppy
-for id = 1, 8 do
-    local heroes = {}
-    for i, m in ipairs(api.botTeams(id, 4)[1]) do heroes[i] = m.hero.baseId end
-    local made = of(heroes)
-    if #made.lack > 0 and made.faction < 0.1 then sloppy = id break end
-end
-check("the weakest level has a team without a plan", sloppy ~= nil, "")
 field(GOOD)
-check("a whole team of one faction beats a messy one with more value", duel(1.03, 4, sloppy) == true, "")
+check("a whole team of one faction beats a messy one with more value", duel(1.03, team(BAD)) == true, "")
 check("both sides are told", tips[#tips] and tips[#tips]:find("Tim kamu", 1, true) and tips[#tips]:find("Lawan", 1, true), tips[#tips])
-check("between equals the value still decides", duel(1.05, 0) == false and duel(0.95, 0) == true, "")
+check("between equals the value still decides", duel(1.05, team(GOOD)) == false and duel(0.95, team(GOOD)) == true, "")
 field(BAD)
-check("a team put together as it comes loses to a good one with less value", duel(0.97, 0) == false, "")
+check("a team put together as it comes loses to a good one with less value", duel(0.97, team(GOOD)) == false, "")
 check("the missing roles are named", tips[#tips]:find("tanpa Tank & Healer", 1, true), tips[#tips])
-check("much more value still wins", duel(0.6, 0) == true, "")
+check("much more value still wins", duel(0.6, team(GOOD)) == true, "")
 
 -- against monsters the player gets the faction bonus and no rule about roles
 local function boss()

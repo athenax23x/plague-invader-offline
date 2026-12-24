@@ -381,6 +381,104 @@ if loaded and type(fighting) == "table" and type(fighting.OnPassClick) == "funct
     function Battlefield:BattleDeltaTime() return math.min(step(self), LONGEST) end
 end
 
+-- The opponent's Titan Behemoth: the engine can field one for either side, but only the player's was ever called. The
+-- opponent calls theirs as soon as its time is up, at its own call point.
+local called, problem = pcall(function()
+    local DefineEnum = require "Battle.DefineEnum"
+    local mgr = require"Battle.Logic.BehemothMgr"
+    local DEFENDER = DefineEnum.ECamp.EDefender
+    local function entity(bfid, index)
+        local team = DataMgr.Get(BattleData):GetZoneTeamEntity(bfid, DEFENDER, index)
+        return team and team:BehemothAttrEntity()
+    end
+    -- which ones have been called: the game's own note for the defender reads as set before anything happened
+    local done = setmetatable({}, { __mode = "k" })
+    local function call(self)
+        local bfid = self._battlefiledID
+        local zone = Battlefield:Instance():GetBFZone(bfid)
+        if not zone or zone._bfZoneState == DefineEnum.EZoneState.EOver then return false end
+        local team = zone._curTargetTeam or zone._monsterTeamMap and zone._monsterTeamMap:Front()
+        local index, wave = BattleHelperUtility:GetBFZoneIndex(bfid), BattleHelperUtility:GetBFZoneBattleIndex(bfid)
+        local behemoth = entity(bfid, index)
+        if not team or not behemoth or not self._unitMgr then return false end
+        local point = behemoth:Profession() ~= 1 and BattleHelperUtility:GetBattleMapCallPos(bfid, wave, DEFENDER)
+        if not point or not BattleHelperUtility:CheckPointInRange(bfid, point) then
+            point = BattleHelperUtility:GetBattleMapCenterPos(bfid, wave)
+        end
+        local offset = BattleHelperUtility:GetBattleMapOffset(bfid)
+        behemoth:IsPos(1)
+        behemoth:PosX(point.x - offset.x)
+        behemoth:PosY(point.z - offset.z)
+        local unit = team:CreateBehemothToTeam(behemoth)
+        if not unit then return false end
+        self._unitMgr:AddBattleBehemoth(DEFENDER, unit)
+        self._unitMgr:ClearLogicUnits(DEFENDER)
+        unit:BattleIn()
+        done[behemoth] = true
+        return true
+    end
+    local enable, update, destroy = mgr.Enable, mgr.Update, mgr.Destroy
+    function mgr:Enable(unitMgr)
+        enable(self, unitMgr)
+        local bfid = self._battlefiledID
+        local index = BattleHelperUtility:GetBFZoneIndex(bfid)
+        local own = entity(bfid, index)
+        if not self._rivalTime and own and not done[own] then
+            self._rivalTime = DataMgr.Get(BattleData):GetZoneBehemothTime(bfid, DEFENDER, index) or 0
+        end
+    end
+    function mgr:Update(deltaTime)
+        update(self, deltaTime)
+        if not self._rivalTime then return end
+        self._rivalTime = self._rivalTime - deltaTime
+        if self._rivalTime > 0 then return end
+        local fine, came = pcall(call, self)
+        if not fine then
+            OfflineLog("opponent's behemoth: " .. tostring(came))
+            self._rivalTime = nil
+        elseif came then self._rivalTime = nil end
+    end
+    function mgr:Destroy(...)
+        self._rivalTime = nil
+        return destroy(self, ...)
+    end
+end)
+if not called then OfflineLog("opponent's behemoth setup failed: " .. tostring(problem)) end
+
+-- The engine ends a fight as soon as the vehicle of a side falls, whatever its heroes are doing. Skills that take a
+-- share of the life reach a vehicle too, so between two teams with one the first of them would settle the fight before
+-- it began: there the heroes decide. Their summons and the Behemoth do not fight on for them.
+local judged, unfair = pcall(function()
+    local mgr = require"Battle.Logic.BattleMgr"
+    local define = require"Battle.DefineEnum"
+    local result = mgr.GetBattleResult
+    local function standing(units, camp)
+        if next(units:GetPrepareUnits(camp) or {}) then return true end
+        for _, unit in pairs(units:GetBattleUnits(camp) or {}) do
+            if unit:GetUnitType() == define.EUnitType.Hero and unit:GetBelongUID() == -1 then return true end
+        end
+        return false
+    end
+    function mgr:GetBattleResult(...)
+        if not self._UnitMgr or not Server.Api.heroesDecide(self._battlefiledID) then return result(self, ...) end
+        if not standing(self._UnitMgr, define.ECamp.EAttacker) then return define.EBattleResult.EFail end
+        if not standing(self._UnitMgr, define.ECamp.EDefender) then return define.EBattleResult.EVictory end
+        return define.EBattleResult.ENone
+    end
+end)
+if not judged then OfflineLog("vehicle rule setup failed: " .. tostring(unfair)) end
+
+-- A skill that calls a creature to where the enemies are fails when none are left, and an error in a fight takes its
+-- update out of the game's loop: the screen stands still. The creature then appears next to whoever called it.
+local aimed, blind = pcall(function()
+    local buff = require"Battle.BuffSystem.BuffEntity_4000"
+    local create = buff.CreateHeroAttrEntity
+    function buff:CreateHeroAttrEntity(id, percentage, kind, skills, target, ...)
+        return create(self, id, percentage, kind, skills, target or self._unitTo, ...)
+    end
+end)
+if not aimed then OfflineLog("creature target setup failed: " .. tostring(blind)) end
+
 -- Championship: the server fought every round at a fixed hour and players watched the recording. Here the player's own
 -- round waits for a tap on the button that played it.
 local cup, battle = pcall(function()

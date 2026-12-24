@@ -770,6 +770,8 @@ return function(api)
         end
     end
 
+    api.maxPiece = maxPiece                    -- computer opponents wear their gear raised as far as the player can
+
     local function toyScore(heroId, g)
         local toy, h = cfg("BaseToy", g.toyId), api.save().heroes[heroId]
         return (toy and toy.exclusiveHeroId == h.baseId and 1e6 or 0) + (g.star or 0) * 1000 + (toy and toy.quality or 0)

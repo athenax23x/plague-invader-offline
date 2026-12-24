@@ -1,6 +1,6 @@
 -- Polar march: four stages a day, three computer players each, one own team per fight. The player picks one of four
--- difficulties for the day; the game's table says how strong the opponents of each stage are, from a tenth of the
--- player's own power up to slightly more than all of it, by a million at most.
+-- difficulties for the day; the game's table says how strong the opponents of each stage are. The owner wants every
+-- opponent above the player, so its range is mapped onto the steps of Bots.lua.
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local TEAMS = { 140, 141, 142 }
@@ -11,14 +11,18 @@ return function(api)
     -- the game's row for a stage of a difficulty
     local function rowOf(m, node) return cfg("BaseCampaignNode", math.max(m.difficulty, 1) * 100 + node) end
 
-    -- an opponent's part of the player's strength, always the same for the same bot
-    local function shareOf(m, node, npc)
+    -- how far below the hardest an opponent stands: the table's weakest five steps, its strongest none
+    local LOWEST, HIGHEST = 1000, 10500
+    local function gapOf(m, node, npc)
         local row = rowOf(m, node)
         local from, to = tonumber(row.fightPowerMin), tonumber(row.fightPowerMax)
-        return math.min((from + (to - from) * (npc % 11) / 10) / 10000, 1 + api.botMost())
+        local part = (from + (to - from) * (npc % 11) / 10 - LOWEST) / (HIGHEST - LOWEST)
+        return math.max(math.min(math.floor(api.BOT_GAPS * (1 - part) + 0.5), api.BOT_GAPS), 0)
     end
+    -- an opponent's part of the player's strength, always the same for the same bot
+    local function shareOf(m, node, npc) return api.botShare(gapOf(m, node, npc), npc) end
 
-    -- three different bots, their heroes as many levels below the player's as their strength asks for
+    -- three different bots
     local function pick(m, node, others)
         local npc, taken
         repeat
@@ -28,8 +32,7 @@ return function(api)
                 taken = taken or other == npc
             end
         until not taken
-        local gap = math.floor((1 - shareOf(m, node, npc)) / 0.05 + 0.5)
-        return api.botRole(math.max(math.min(gap, api.BOT_GAPS), 0), npc)
+        return api.botRole(gapOf(m, node, npc), npc)
     end
 
     local function newRun(m, difficulty)
@@ -69,7 +72,7 @@ return function(api)
 
     local function stageRecord(node)
         local m = data()
-        local stage, own = m.stages[node], api.save().heroPower or 0
+        local stage, own = m.stages[node], (api.wholePower(TEAMS[1]))
         -- challengeTime 1: the button for new opponents is shown
         local r = { baseId = rowOf(m, node).id, roleId = api.ROLE_ID, star = 0, challengeTime = 1,
             useForamtionType = table.concat(stage.teams, "#") }
@@ -88,11 +91,11 @@ return function(api)
     end
 
     -- the card of an opponent, by the stage it stands on
-    table.insert(api.cardModes, { teams = TEAMS, power = function(roleId)
+    table.insert(api.cardModes, { teams = TEAMS, fight = BattleType.ECampaian, power = function(roleId)
         local m = data()
         local node = math.min(m.node + 1, NODES)
         local _, npc = api.botOf(roleId)
-        return (api.save().heroPower or 0) * shareOf(m, node, npc)
+        return (api.wholePower(TEAMS[1])) * shareOf(m, node, npc)
     end })
 
     function H.ProtoID_ChampionRoleInfo()
@@ -209,7 +212,7 @@ return function(api)
         local _, effect = uses(stage.items[slot])
         local gap, npc = api.botOf(stage.targets[slot])
         api.startBattle(BattleType.ECampaian, api.split(string.split(rowOf(m, node).robotFormation, "|")[slot])[1], team,
-            { enemyLife = 10000 - effect, rivals = { api.botTeams(npc, gap, 3)[slot] }, share = shareOf(m, node, npc) })
+            { enemyLife = 10000 - effect, rivals = { api.botTeams(npc, gap, 3, TEAMS)[slot] }, share = shareOf(m, node, npc) })
     end
 
     api.battles[BattleType.ECampaian] = function(_, isWin)

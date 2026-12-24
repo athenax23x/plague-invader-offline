@@ -67,10 +67,9 @@ return function(api)
     end
 
     -- the Titan Behemoth behind the team; it joins when the player calls it, or by itself on auto
-    local function behemothUnit(fightType, zoneType, list, teamType)
-        local own = api.behemothFor(fightType, teamType)
+    local function behemothUnit(own, side, zoneType, list)
         if not own then return end
-        local u = builder():HeroCfgToHeroInfo(own.id, 1, 7, own.stats, false, own.skills)
+        local u = builder():HeroCfgToHeroInfo(own.id, side, 7, own.stats, false, own.skills)
         table.remove(u.skillIds, 1)                      -- the plain attack is among the skills already
         u.objType, u.star, u.level, u.titanBehemothTime = DefineEnum.EUnitType.Behemoth, own.star, own.star, own.wait
         u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
@@ -86,11 +85,26 @@ return function(api)
             local u = builder():HeroCfgToHeroInfo(m.hero.baseId, side or 2, m.pos, { hp = r.hp, maxHp = r.hp, atk = r.atk, def = r.def },
                 false, skills)
             addSpecials(u, m.total)
-            u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, m.hero.star, r.level or m.hero.lv
+            u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, m.hero.star, r.heroLv or m.hero.lv
             u.m_awakeningTimes, u.m_awakeningSkill = r.awakeningTimes, r.awakeningSkill
             u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
             list[#list + 1] = u
         end
+    end
+
+    -- the opponent's vehicle and Behemoth: they come with their strength already and are not fitted with the heroes
+    local function rivalExtras(team, fightType, zoneType, list, share)
+        local extras = api.rivalExtras and api.rivalExtras(team, fightType, share) or {}
+        local own = extras.vehicle
+        if own then
+            local r = own.record
+            local u = builder():HeroCfgToHeroInfo(own.heroId, 2, 6, { hp = r.hp, maxHp = r.hp, atk = r.atk, def = r.def }, nil,
+                api.coreSkills())
+            u.objType = DefineEnum.EUnitType.Carrier
+            u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
+            list[#list + 1] = u
+        end
+        behemothUnit(extras.behemoth, 2, zoneType, list)
     end
 
     local function monsterUnit(heroId, quality, form, pos)
@@ -140,10 +154,11 @@ return function(api)
     end
 
     -- rough strength of one side, only used to decide a skipped fight
-    local function strength(list, side)
+    local function strength(list, side, heroesOnly)
         local hp, atk = 0, 0
         for _, u in ipairs(list) do
-            if u.side == side and u.attrInfo and u.isFighting ~= false and u.objType ~= DefineEnum.EUnitType.Behemoth then
+            if u.side == side and u.attrInfo and u.isFighting ~= false and u.objType ~= DefineEnum.EUnitType.Behemoth
+                and (not heroesOnly or u.objType == DefineEnum.EUnitType.Hero) then
                 hp, atk = hp + (u.attrInfo.hp or 0), atk + (u.attrInfo.atk or 0)
             end
         end
@@ -371,6 +386,11 @@ return function(api)
         return fight ~= nil and fight.fightType == fightType and fight.stronger
     end
 
+    -- true while the running fight is one between heroes: both sides have a vehicle, and neither decides it by falling
+    function api.heroesDecide(bfid)
+        return report ~= nil and report.id == bfid
+    end
+
     -- true while the running fight is one the strengths do not give to the player in every round
     function api.skipUnsure(bfid)
         return lastFight ~= nil and lastFight.id == bfid and not lastFight.sure
@@ -450,9 +470,12 @@ return function(api)
             else
                 teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
                 leaderUnit(zone.type, list, teams[i] or teams[1])
-                behemothUnit(fightType, zone.type, list, teams[i] or teams[1])
+                behemothUnit(api.behemothFor(fightType, teams[i] or teams[1]), 1, zone.type, list)
             end
-            if opts.rivals then rivalUnits(opts.rivals[i] or opts.rivals[1], zone.type, list)
+            if opts.rivals then
+                local team = opts.rivals[i] or opts.rivals[1]
+                rivalUnits(team, zone.type, list)
+                rivalExtras(team, fightType, zone.type, list, opts.share or 1)
             else monsters(zone, list, opts.enemyFormation) end
             local skills, addBonuses = api.fightBuffs(opts.buffs or {})
             addBonuses(list)
@@ -464,9 +487,11 @@ return function(api)
                 addBonuses(reserve)
                 modeBonuses(fightType, reserve)
             end
-            local ratio = opts.rivals and strength(list, 2) > 0 and strength(list, 1) * (opts.share or 1) / strength(list, 2)
+            local ratio = opts.rivals and strength(list, 2, true) > 0
+                and strength(list, 1, true) * (opts.share or 1) / strength(list, 2, true)
             for _, u in ipairs(ratio and list or {}) do
-                for _, name in ipairs(u.side == 2 and { "hp", "maxHp", "atk", "def" } or {}) do
+                local fitted = u.side == 2 and u.objType == DefineEnum.EUnitType.Hero
+                for _, name in ipairs(fitted and { "hp", "maxHp", "atk", "def" } or {}) do
                     u.attrInfo[name] = math.max(math.floor((u.attrInfo[name] or 0) * ratio), 1)
                 end
             end

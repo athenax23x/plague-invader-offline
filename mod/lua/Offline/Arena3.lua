@@ -34,18 +34,11 @@ return function(api)
 
     local function maxStars() return ConfigMgr.Get(ConfigData.BasePeakArenaDivision):GetCount() - 1 end
 
-    -- the power of the player's three teams, as the arena pages add it up
+    -- the power of the player's teams of a mode, each with its vehicle and Behemoth
     local function teamPowers(mode)
-        local S, list, sum = api.save(), {}, 0
+        local list, sum = {}, 0
         for i, kind in ipairs(mode.teams) do
-            local f = S.formations[kind]
-            if not f or not tostring(f.heroListStr):find("%d") then f = S.formations[100] end
-            list[i] = 0
-            for id in tostring(f and f.heroListStr or ""):gmatch("(%d+),%d+") do
-                local h = S.heroes[tonumber(id)]
-                local r = h and api.heroRecord(h)
-                if r then list[i] = list[i] + r.power end
-            end
+            list[i] = api.wholePower(kind)
             sum = sum + list[i]
         end
         return list, sum
@@ -186,11 +179,13 @@ return function(api)
                 if kind == formationType then
                     local powers, sum = teamPowers(mode)
                     local own = mode.power and mode.power(roleId) / api.botShare(gap, npc) or powers[team]
-                    local formation, list = api.botFormation(npc, gap, kind, team, own, roleId)
+                    local formation, list, titan, carriers = api.botFormation(npc, gap, kind, team, own, roleId, mode.teams,
+                        mode.fight)
                     local info = api.roleRecord()
                     for key, value in pairs(botRecord(roleId, 0, sum)) do info[key] = value end
                     info.heroPower, info.maxPower = info.power, info.power
-                    return { formation = formation, heroList = list, titan = {}, carrierList = {}, roleInfo = info, power = formation.power }
+                    return { formation = formation, heroList = list, titan = titan, carrierList = carriers, roleInfo = info,
+                        power = formation.power }
                 end
             end
         end
@@ -210,7 +205,7 @@ return function(api)
         local gap, npc = botOf(roleId)
         pending = { mode = mode, id = roleId }
         return api.startBattle(mode.fight, { PLAYER_ZONE, PLAYER_ZONE, PLAYER_ZONE }, mode.teams,
-            { rivals = api.botTeams(npc, gap, 3), share = api.botShare(gap, npc) })
+            { rivals = api.botTeams(npc, gap, 3, mode.teams), share = api.botShare(gap, npc) })
     end
 
     local function record(a, mode, r, isWin, change)
@@ -308,6 +303,7 @@ return function(api)
         if a.used >= PinnacleArenaModel.GetDayChallengeLimit() then
             return send("ProtoID_newMatchCrossArena", 0, { msg = "jatah tanding hari ini habis" })
         end
+        api.rescout(PEAK.teams)
         local _, sum = teamPowers(PEAK)
         offered = pickBot(PEAK)
         -- the window runs through a few faces before it stops at the opponent
@@ -405,20 +401,28 @@ return function(api)
             return send("ProtoID_MatchingSkyArena", 0, { msg = "jatah tanding hari ini habis" })
         end
         local a = data(SKY)
+        api.rescout(SKY.teams)
         local powers, sum = teamPowers(SKY)
         offered = pickBot(SKY)
         local gap, npc = botOf(offered)
         local target = botRecord(offered, math.max(a.score + math.random(-20, 20), 0), sum)
         target.integral = target.score
-        target.carrierSkinList, target.skinPartList = {}, {}        -- bots come without a vehicle and without a behemoth
-        local formations, heroes = {}, {}
+        target.carrierSkinList, target.skinPartList = {}, {}
+        local formations, heroes, titans = {}, {}, {}
         for team, kind in ipairs(SKY.teams) do
-            local formation, list = api.botFormation(npc, gap, kind, team, powers[team], offered)
+            local formation, list, titan, carriers = api.botFormation(npc, gap, kind, team, powers[team], offered, SKY.teams,
+                SKY.fight)
             formations[team] = formation
             for _, r in ipairs(list) do heroes[#heroes + 1] = r end
+            -- the screen wants a vehicle and a behemoth of every team or of none
+            if titan.a then titans[#titans + 1] = titan end
+            if carriers[1] then
+                target.carrierSkinList[team], target.skinPartList[team] = carriers[1].skinId, carriers[1].partId
+            end
         end
         SKY.enemyScore = target.score
-        ok("ProtoID_MatchingSkyArena", { targetInfo = target, formationInfoList = formations, formationHeroList = heroes, titanList = {} })
+        ok("ProtoID_MatchingSkyArena", { targetInfo = target, formationInfoList = formations, formationHeroList = heroes,
+            titanList = #titans == #SKY.teams and titans or {} })
     end
 
     function H.ProtoID_SkyArenaBattle(p)

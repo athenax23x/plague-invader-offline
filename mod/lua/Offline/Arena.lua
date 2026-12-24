@@ -1,5 +1,5 @@
 -- Arena: a ladder of 5000 computer players. Names and faces come from the game's own robot table, their teams from
--- Bots.lua: the offered opponents go from five steps below the player up to an equal, so there is always a choice.
+-- Bots.lua: the offered opponents go from a little above the player up to well above, so there is always a choice.
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
     local LAST = 5000          -- the ladder's last place; also "not ranked yet"
@@ -24,13 +24,9 @@ return function(api)
 
     function api.robotName(id) return FIRST[id % #FIRST + 1] .. " " .. SECOND[id % #SECOND + 1] end
 
-    local function myPower()
-        local S = api.save()
-        if not S.power then api.roleRecord() end
-        return S.power or 0
-    end
+    local function myPower() return (api.wholePower(FORMATION_LOG_TYPE.Attack)) end
 
-    -- how far below the player a place stands: the offered ones by their order, the rest by the ladder
+    -- how far below the hardest a place stands: the offered ones by their order, the rest by the ladder
     local function gapAt(rank)
         local targets = data().targets or {}
         for i, place in ipairs(targets) do
@@ -41,22 +37,22 @@ return function(api)
         return api.botGap(rank, LAST)
     end
     local function shareAt(rank, id)
-        return api.botShare(gapAt(rank), rank <= 10 and 11 - rank or id, myPower())
+        return api.botShare(gapAt(rank), rank <= 10 and 11 - rank or id)
     end
 
     local function robotRecord(id, rank)
         local row = cfg("BaseArenaNpc", id)
         if not row then return end
         local gap = gapAt(rank)
-        local power = math.floor(myPower() * shareAt(rank, id))
+        local power = math.floor(myPower() * shareAt(rank, id) + 0.5)
         return { id = -id, roleId = -id, serId = 1, rank = rank, power = power, score = power,
             name = api.robotName(id), lv = math.max(api.save().roleLevel - gap, 1), vipLv = 0,
             icon = row.icon, headFrame = 0, curHead = 0, image = 0, designation = 0, guildName = "", guildId = 0 }
     end
 
     local function selfRecord()
-        local me = api.roleRecord()
-        return { id = me.id, roleId = me.id, serId = 1, rank = data().rank, power = me.power, score = me.power,
+        local me, power = api.roleRecord(), myPower()
+        return { id = me.id, roleId = me.id, serId = 1, rank = data().rank, power = power, score = power,
             name = me.name, lv = me.level, vipLv = me.vipLv, icon = me.icon, headFrame = me.headFrame, curHead = 0,
             image = me.image, designation = 0, guildName = "", guildId = 0 }
     end
@@ -109,6 +105,7 @@ return function(api)
     end
 
     function H.ProtoID_RefreshArenaAttack()
+        api.rescout({ FORMATION_LOG_TYPE.Attack })          -- new opponents answer the team as it stands now
         pickTargets()
         sendTargets()
     end
@@ -284,11 +281,13 @@ return function(api)
         local rank = npc
         for key, robot in pairs(data().moved) do if robot == npc then rank = tonumber(key:sub(2)) end end
         local record, gap = robotRecord(npc, rank), gapAt(rank)
-        local formation, list = api.botFormation(npc, gap, formationType, 1, record.power / api.botShare(gap, npc))
+        local formation, list, titan, carriers = api.botFormation(npc, gap, formationType, 1,
+            record.power / api.botShare(gap, npc), nil, nil, BattleType.ENArena)
         local info = api.roleRecord()
         for key, value in pairs(record) do info[key] = value end
         info.heroPower, info.maxPower = info.power, info.power
-        return { formation = formation, heroList = list, titan = {}, carrierList = {}, roleInfo = info, power = formation.power }
+        return { formation = formation, heroList = list, titan = titan, carrierList = carriers, roleInfo = info,
+            power = formation.power }
     end
 
     -- the player's own team, shown when the player's card is opened from a list

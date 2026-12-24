@@ -267,6 +267,35 @@ return function(api)
             atk = math.floor(v.atk), def = math.floor(v.def) }, skills = skills(id),
             wait = (cfg("BaseGameConfig", 1004) or {}).param2 or 5000 }
     end
+    local function open()
+        return RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType.CarrierMonster, false, false)
+    end
+
+    -- what the behemoth of a team adds to the team's power
+    function api.behemothPower(teamType)
+        local id = titanOf(teamType)
+        return open() and id ~= 0 and math.floor(values(id).power) or 0
+    end
+
+    -- A behemoth for a computer opponent: as many stars as the player's best, the same heroes behind it, its strength
+    -- times share.
+    function api.rivalBehemoth(fightType, id, share)
+        if not open() or not BattleFormationModel.CheckBattleTypeMonster(fightType) then return nil end
+        local own, star = data().own, 1
+        local before = own[id]
+        for _, one in pairs(own) do star = math.max(star, one.star) end
+        own[id] = { star = star, count = 0, skill = {} }          -- only while its stats and skills are worked out
+        local good, v, list = pcall(function() return values(id), skills(id) end)
+        own[id] = before
+        if not good or v.hp <= 0 then
+            if not good then api.olog("opponent's behemoth: " .. tostring(v)) end
+            return nil
+        end
+        local function part(n) return math.floor(n * (share or 1)) end
+        return { id = id, star = star, stats = { hp = part(v.hp), maxHp = part(v.hp), atk = part(v.atk), def = part(v.def) },
+            skills = list, wait = (cfg("BaseGameConfig", 1004) or {}).param2 or 5000 }
+    end
+
     -- the vehicle of a team of a mode with several teams, or nil when the one in use drives
     function api.vehicleFor(teamType)
         if not placeOf[tonumber(teamType)] or not CarrierFormationModel.CheckCarrierSkinIsOpen() then return nil end
