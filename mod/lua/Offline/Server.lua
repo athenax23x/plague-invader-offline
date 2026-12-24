@@ -1140,27 +1140,34 @@ local api = {
 }
 Server.Api = api
 
--- Max: stars, level, potentials, awakening and what the hero wears, all at once and for free.
-function Server.MaxHero(heroId)
+-- One milestone for a hero, free: the next star with its top level, what the game has opened of the potentials and
+-- the awakening by one stage, and the gear and toy it wears by one step each. nil when there is nothing left.
+function api.steppers.hero(heroId)
     local h = S.heroes[tonumber(heroId) or 0]
     local base = h and cfg("BaseHero", h.baseId)
-    if not base then return false end
-    while h.star < base.maxStar and cfg("BaseHeroStar", h.baseId * 100 + h.star + 1) do h.star = h.star + 1 end
-    local row = cfg("BaseHeroStar", h.baseId * 100 + h.star)
-    h.lv = math.max(h.lv, row and row.maxLv or 1)
-    api.maxPotentials(h)
-    markDirty()
-    ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = { heroRecord(h) } })
-    H.ProtoID_GetPotentialInfo({ heroId = h.id })
-    api.maxGear(h.id)
-    -- what follows a new level or star, like the shared level of the resonance
-    for _, name in ipairs({ "ProtoID_HeroLvUp", "ProtoID_HeroStarUp" }) do
-        for _, fn in ipairs(onRequest) do
-            local fine, problem = pcall(fn, name, { heroId = h.id })
-            if not fine then olog("after " .. name .. ": " .. tostring(problem)) end
+    if not base then return nil end
+    local star = h.star < base.maxStar and cfg("BaseHeroStar", h.baseId * 100 + h.star + 1)
+    local now = cfg("BaseHeroStar", h.baseId * 100 + h.star)
+    local level = now and h.lv < now.maxLv
+    if not (star or level or api.potentialStep(h) or api.gearStep(h.id)) then return nil end
+    return { to = star and "★" .. (h.star + 1) or "tahap berikutnya", go = function()
+        if star then h.star, h.lv = h.star + 1, math.max(h.lv, star.maxLv)
+        elseif level then h.lv = now.maxLv end
+        local potential = api.potentialStep(h)
+        if potential then potential() end
+        markDirty()
+        ok("ProtoID_PushHeroRefresh", { type = 3, roleHeroList = { heroRecord(h) } })
+        H.ProtoID_GetPotentialInfo({ heroId = h.id })
+        local gear = api.gearStep(h.id)
+        if gear then gear() end
+        -- what follows a new level or star, like the shared level of the resonance
+        for _, name in ipairs({ "ProtoID_HeroLvUp", "ProtoID_HeroStarUp" }) do
+            for _, fn in ipairs(onRequest) do
+                local fine, problem = pcall(fn, name, { heroId = h.id })
+                if not fine then olog("after " .. name .. ": " .. tostring(problem)) end
+            end
         end
-    end
-    return true
+    end }
 end
 
 Server.PENDING = PENDING

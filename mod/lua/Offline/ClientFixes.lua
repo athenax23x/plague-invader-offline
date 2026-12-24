@@ -170,20 +170,23 @@ return function(Server, log)
                 WindEvent.AddListener(event, guarded)
             end
         end,
-        -- one button that takes a hero as far as it goes
+        -- one button that takes a hero one milestone further
         maxHero = function()
             local hero = require(uiTable.WndHeroMain.script)
             local init, tabs = hero.DoInit, hero.UpdateBtnReBoth
             local function raise(window)
                 local id = window.heroEntity:Id()
-                local good, why = pcall(Server.MaxHero, id)
-                if not good then return log("max hero failed: " .. tostring(why)) end
+                local step = api.steppers.hero(id)
+                if not step then return end
+                local good, why = pcall(step.go)
+                if not good then return log("hero step failed: " .. tostring(why)) end
                 api.later(function()
                     if not UIWindManage.IsShowWind("WndHeroMain") then return end
                     WindEvent.Broadcast(HandlerHero.WND_EVENT_HERO_MAIN_CHANGE_TYPE, HREO_TAB.LevelUp)
                     WindEvent.Broadcast(HandlerHero.WND_EVENT_HERO_MAIN_UPDATE, id)
                     window:UpdateView(id)
-                    GlobalFunc.ShowTipWin("Hero maxed")
+                    window:UpdateBtnReBoth()
+                    GlobalFunc.ShowTipWin("Hero naik satu tahap")
                 end)
             end
             function hero:DoInit(...)
@@ -191,12 +194,14 @@ return function(Server, log)
                 self.offlineMax = false                 -- on the phone a field that was never set is an error, not nil
                 local button = UIPackage.CreateObject("公共ICON", "BtnCommon")
                 if not button then return end
-                button.title = "MAX"
                 button:SetScale(0.55, 0.55)               -- 400 x 140 at full size
                 button:SetXY(840, 40)
                 button.onClick:Set(function()
-                    UIModel.ShowCommonTip({ btnType = WND_COMMON_BTN_TYPE.TowButton, sureFun = function() raise(self) end,
-                        des = "Raise this hero to the highest level, stars, potentials and awakening, and max the gear it wears?" })
+                    local step = api.steppers.hero(self.heroEntity:Id())
+                    if step then
+                        api.confirm("Naikkan hero ke " .. step.to .. "? Potensial, gear dan toy ikut satu tahap. Gratis.",
+                            function() raise(self) end)
+                    end
                 end, self)
                 self:AddChild(button)
                 self.offlineMax = button
@@ -205,8 +210,11 @@ return function(Server, log)
             function hero:UpdateBtnReBoth(...)
                 tabs(self, ...)
                 if not self.offlineMax then return end
-                self.offlineMax.visible = self.showType == COM_HERO_TYPE.Hero
+                local step = self.showType == COM_HERO_TYPE.Hero
                     and (self.curHeroTab == HREO_TAB.LevelUp or self.curHeroTab == HREO_TAB.Equip or self.curHeroTab == HREO_TAB.Star)
+                    and api.steppers.hero(self.heroEntity:Id())
+                self.offlineMax.visible = step and true or false
+                if step then self.offlineMax.title = step.to:sub(1, 3) == "★" and "Ke " .. step.to or "Naik Tahap" end
             end
         end,
         -- after a lost fight on the map the window forgets its own mark, and the next reward stays on the screen

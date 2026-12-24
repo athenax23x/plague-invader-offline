@@ -492,6 +492,47 @@ return function(api)
         end
     end
 
+    -- whether the game lets this hero's potentials (sorts 1 to 5) and awakening (sort 6) grow
+    local function potentialOpen(h)
+        local base = cfg("BaseHero", h.baseId)
+        local rule = cfg("BaseGameConfig", GameConfigModel.Potential)
+        local wake = cfg("BaseGameConfig", GameConfigModel.Awakening)
+        local grow = RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType.PotentialSystem, false, false)
+            and base.quality1 >= rule.param2 and h.star >= rule.param1
+        local awake = RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType.Awakening, false, false)
+            and base.quality1 >= wake.param2 and DataMgr.Get(PotentialSystemData):CheckAwakenOpen(base)
+        return grow, awake
+    end
+
+    -- the next stage of what is open: each potential to its next fifth level, the awakening once more; nil at the last
+    function api.potentialStep(h)
+        local grow, awake = potentialOpen(h)
+        local raise = {}
+        for _, p in ipairs(potentialRows(h)) do
+            local level, top, to = p.row.level, lastLevel(p.row), p.row.level
+            local function at(n)
+                local row = cfg("BasePotential", p.row.id - level + n)
+                return row and row.heroid == p.row.heroid and row.sort == p.row.sort and row or nil
+            end
+            if p.row.sort == 6 and awake then
+                while to < top and at(to + 1) and at(to + 1).wakeTimes <= p.row.wakeTimes + 1 do to = to + 1 end
+            elseif p.row.sort ~= 6 and grow then
+                local mark = math.min(top, (math.floor(level / 5) + 1) * 5)
+                while to < mark and at(to + 1) do to = to + 1 end
+            end
+            if to > level then raise[p.row.sort] = to end
+        end
+        if not next(raise) then return nil end
+        return function()
+            local all = state().potential
+            all[h.id] = all[h.id] or {}
+            for sort, level in pairs(raise) do
+                all[h.id][sort] = all[h.id][sort] or {}
+                all[h.id][sort].level = level
+            end
+        end
+    end
+
     local function potentialInfo(heroId)
         local h = api.save().heroes[heroId]
         local base, mine = {}, {}
@@ -596,13 +637,8 @@ return function(api)
 
     -- potentials count from a certain star on; the sixth one (awakening) has its own rule
     local function workingPotentials(h)
-        local base, out = cfg("BaseHero", h.baseId), {}
-        local rule = cfg("BaseGameConfig", GameConfigModel.Potential)
-        local wake = cfg("BaseGameConfig", GameConfigModel.Awakening)
-        local canGrow = RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType.PotentialSystem, false, false)
-            and base.quality1 >= rule.param2 and h.star >= rule.param1
-        local canWake = RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType.Awakening, false, false)
-            and base.quality1 >= wake.param2 and DataMgr.Get(PotentialSystemData):CheckAwakenOpen(base)
+        local out = {}
+        local canGrow, canWake = potentialOpen(h)
         if not canGrow and not canWake then return out end
         for _, p in ipairs(potentialRows(h)) do
             local kind = cfg("BasePotentialType", p.row.group)

@@ -25,7 +25,13 @@ local function over()
     return table.concat(list, " "), count
 end
 
-Server.MaxHero(hero.id) frames(5)
+-- the hero button, pressed until it goes away
+for _ = 1, 100 do
+    local step = Api.steppers.hero(hero.id)
+    if not step then break end
+    step.go()
+end
+frames(5)
 local bad, count = over()
 check("the hero has potentials to look at (" .. count .. ")", count >= 4, count)
 check("MAX stops at the last level the game allows", bad == "", bad)

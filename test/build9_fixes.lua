@@ -172,6 +172,14 @@ local function hero(baseId)
     frames(3)
     return new
 end
+-- the hero button, pressed until it goes away
+local function maxHero(id)
+    for _ = 1, 100 do
+        local step = api.steppers.hero(id)
+        if not step then break end
+        step.go()
+    end
+end
 local tried, bad = 0, {}
 local heroes = ConfigMgr.Get(ConfigData.BaseHero)
 local last
@@ -181,7 +189,7 @@ for i = 1, heroes:GetCount() do
     local h = item and item.type == ITEM_TYPE.Hero and hero(base.id)
     if h then
         tried = tried + 1
-        Server.MaxHero(h.id) frames(2)
+        maxHero(h.id) frames(2)
         local entity = DataMgr.Get(HeroData):GetHeroEntityById(h.id)
         local top = api.cfg("BaseHeroStar", h.baseId * 100 + h.star)
         local fine = h.star == base.maxStar and h.lv >= top.maxLv and entity:Star() == h.star
@@ -191,7 +199,7 @@ for i = 1, heroes:GetCount() do
     end
 end
 check("every kind of hero reaches its top (" .. tried .. ")", tried > 20 and #bad == 0, table.concat(bad, " "))
-check("no such hero: nothing happens", Server.MaxHero(987654321) == false, "")
+check("no such hero: nothing happens", api.steppers.hero(987654321) == nil, "")
 -- gear: worn pieces go up, free places are filled from the bag
 local places, items = {}, ConfigMgr.Get(ConfigData.BaseItem)
 for i = 1, items:GetCount() do
@@ -203,7 +211,7 @@ for i = 1, items:GetCount() do
     end
 end
 local before = S.gear and (function() local n = 0 for _, g in pairs(S.gear.rune) do n = n + (g.count or 1) end return n end)()
-Server.MaxHero(last.id) frames(5)
+maxHero(last.id) frames(5)
 local worn, sets, after = 0, 0, 0
 for _, g in pairs(S.gear.rune) do
     after = after + (g.count or 1)
@@ -215,7 +223,7 @@ end
 check("gear from the bag is worn and at its top", worn == 4 and sets == 4, worn .. "/" .. sets)
 check("no piece appears or is lost", before == after, tostring(before) .. "/" .. after)
 local lv, star, power = last.lv, last.star, api.heroRecord(last).power
-Server.MaxHero(last.id) frames(5)
+maxHero(last.id) frames(5)
 check("a second time changes nothing", last.lv == lv and last.star == star and api.heroRecord(last).power == power, api.heroRecord(last).power)
 
 -- the button in the hero window
@@ -237,8 +245,11 @@ UIModel.ShowCommonTip = function(data) ask = data end
 if press then press() end
 UIModel.ShowCommonTip = tip
 check("it asks first", ask ~= nil and fresh.star < last.star, fresh.star)
+local star = fresh.star
 if ask then step("yes", function() ask.sureFun() frames(20) end) end
-check("and raises the hero", fresh.star == last.star and fresh.lv == last.lv, fresh.star .. "/" .. fresh.lv)
+check("and raises the hero by one star", fresh.star == math.min(star + 1, last.star), fresh.star)
+step("the rest", function() maxHero(fresh.id) frames(20) window:UpdateView(fresh.id) end)
+check("to the top in the end", fresh.star == last.star and fresh.lv == last.lv, fresh.star .. "/" .. fresh.lv)
 check("the window shows it", window.heroEntity:Star() == last.star, window.heroEntity:Star())
 UIWindManage.CloseWind("WndHeroMain")
 

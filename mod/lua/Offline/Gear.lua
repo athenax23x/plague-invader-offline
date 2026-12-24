@@ -817,37 +817,144 @@ return function(api)
         return (toy and toy.exclusiveHeroId == h.baseId and 1e6 or 0) + (g.star or 0) * 1000 + (toy and toy.quality or 0)
     end
 
-    -- free places are filled from the bag first
-    function api.maxGear(heroId)
-        for kind, info in pairs(KINDS) do
-            local ch = change(kind)
-            for slot = info.first, info.last do
-                local g = bestFree(kind, slot, heroId)
-                if g and g.heroId ~= heroId then wear(ch, g.id, heroId, slot) end
-            end
-            for _, g in pairs(copyKeys(G()[kind])) do
-                if g.heroId == heroId then
-                    maxPiece(kind, g)
-                    ch.ids[#ch.ids + 1] = g.id
-                end
-            end
-            ch.heroes[heroId] = true
-            commit(ch)
+    ---------------------------------------------------------------- one milestone at a time, free
+    -- the refine level of the next fifth step, within what the set stars and the table allow
+    local function refineMark(g)
+        local set = (g.setId or 0) > 0 and setStarRow(g, g.setStar or 0)
+        local star = g.star or 0
+        local to, mark = star, (math.floor(star / 5) + 1) * 5
+        while to < mark and refineRow(g, to + 1) and not (set and to >= set.refineLvMax) do to = to + 1 end
+        return to > star and to or nil
+    end
+
+    local function refineTo(g, to)
+        while (g.star or 0) < to do
+            g.starExp = math.max(g.starExp or 0, refineRow(g, g.star or 0).exp)
+            g.star = (g.star or 0) + 1
         end
-        local ch, worn, best = change("toy")
+    end
+
+    -- what raises a piece to its next milestone: the next colour, then refine levels, then a set star; nil at the top
+    local function pieceStep(kind, g)
+        local info, c = KINDS[kind], row(kind, g)
+        if not c then return nil end
+        if (g.setId or 0) == 0 and cfg(info.table, c.id + 1) then
+            return function()
+                local shown = c.showQuality
+                repeat
+                    c = cfg(info.table, c.id + 1)
+                    g.quality = c.id % 100
+                    if kind == "rune" and c.attrId == 0 then g.setId = randomSet(g.equipId, g.quality) or 0 break end
+                until c.showQuality > shown or not cfg(info.table, c.id + 1)
+                if kind == "equip" then g.skills, g.newSkills = rollSkills(g, g.skills), nil end
+            end
+        end
+        local to = refineMark(g)
+        if to then return function() refineTo(g, to) end end
+        if (g.setId or 0) > 0 and setStarRow(g, (g.setStar or 0) + 1) then
+            return function()
+                g.setStar = (g.setStar or 0) + 1
+                local mark = refineMark(g)
+                if mark then refineTo(g, mark) end
+            end
+        end
+    end
+
+    local function toyMark(g)
+        local top = g.star
+        while cfg("BaseToyStar", g.toyId * 100 + top + 1) do top = top + 1 end
+        return api.nextMark(g.star, 5, top)
+    end
+
+    -- the toy a hero wears, and else the best free one
+    local function toyOf(heroId)
+        local worn, best
         for _, g in pairs(G().toy) do
             if g.heroId == heroId then worn = g end
             if g.heroId == 0 and (not best or toyScore(heroId, g) > toyScore(heroId, best)) then best = g end
         end
-        if not worn and best then
-            putOn(ch, best, heroId)
-            for _, g in pairs(G().toy) do if g.heroId == heroId then worn = g end end
+        return worn, best
+    end
+
+    -- wears the best free gear and toy in the empty places, then raises everything worn to its next milestone;
+    -- returns what does it, or nil when there is nothing left
+    function api.gearStep(heroId)
+        local left = false
+        for kind, info in pairs(KINDS) do
+            for slot = info.first, info.last do
+                local g = bestFree(kind, slot, heroId)
+                if g and g.heroId ~= heroId then left = true end
+            end
+            for _, g in pairs(G()[kind]) do
+                if g.heroId == heroId and pieceStep(kind, g) then left = true end
+            end
         end
-        if not worn then return end
-        while cfg("BaseToyStar", worn.toyId * 100 + worn.star + 1) do worn.star = worn.star + 1 end
-        ch.heroes[heroId] = true
-        ch.ids[#ch.ids + 1] = worn.id
+        local worn, best = toyOf(heroId)
+        if worn and toyMark(worn) or not worn and best then left = true end
+        if not left then return nil end
+        return function()
+            for kind, info in pairs(KINDS) do
+                local ch = change(kind)
+                for slot = info.first, info.last do
+                    local g = bestFree(kind, slot, heroId)
+                    if g and g.heroId ~= heroId then wear(ch, g.id, heroId, slot) end
+                end
+                for _, g in pairs(copyKeys(G()[kind])) do
+                    if g.heroId == heroId then
+                        local step = pieceStep(kind, g)
+                        if step then step() end
+                        ch.ids[#ch.ids + 1] = g.id
+                    end
+                end
+                ch.heroes[heroId] = true
+                commit(ch)
+            end
+            local ch = change("toy")
+            local toy, free = toyOf(heroId)
+            if not toy and free then
+                putOn(ch, free, heroId)
+                toy = toyOf(heroId)
+            end
+            if not toy then return end
+            toy.star = toyMark(toy) or toy.star
+            ch.heroes[heroId] = true
+            ch.ids[#ch.ids + 1] = toy.id
+            commit(ch)
+        end
+    end
+
+    -- the pages of one piece: a single piece only, never a whole stack at once
+    local function onePiece(id)
+        local g = id and G().rune[id]
+        return g and (g.count or 1) <= 1 and g or nil
+    end
+
+    local function raised(g, name, extra)
+        local ch = change("rune")
+        if g.heroId ~= 0 then ch.heroes[g.heroId] = true end
         commit(ch)
+        extra.roleRune = record("rune", g)
+        ok(name, extra)
+        push("rune", 3, { record("rune", g) })
+    end
+
+    function api.steppers.refine(id)
+        local g = onePiece(id)
+        local to = g and refineMark(g)
+        return to and { to = "Lv." .. to, go = function()
+            refineTo(g, to)
+            raised(g, "ProtoID_RuneRefine", {})
+        end }
+    end
+
+    function api.steppers.setStar(id)
+        local g = onePiece(id)
+        if not g or (g.setId or 0) == 0 or not setStarRow(g, (g.setStar or 0) + 1) then return nil end
+        local to = (g.setStar or 0) + 1
+        return { to = "★" .. to, go = function()
+            g.setStar = to
+            raised(g, "ProtoID_RuneUpStar", { backRewardList = {} })
+        end }
     end
 
     ---------------------------------------------------------------- toys
@@ -878,6 +985,22 @@ return function(api)
         g.count = g.count - 1
         ch.ids[#ch.ids + 1] = g.id
         return addToy(g.toyId)
+    end
+
+    -- returns the number of the toy that got the stars: one taken off a stack has a new one
+    function api.steppers.toy(id)
+        local g = id and G().toy[id]
+        local to = g and toyMark(g)
+        return to and { to = "★" .. to, go = function()
+            local ch = change("toy")
+            local one = single(ch, g)
+            one.star = to
+            if one.heroId ~= 0 then ch.heroes[one.heroId] = true end
+            ch.new[1] = one.id
+            commit(ch)
+            ok("ProtoID_ToyUpStar", { roleToy = record("toy", one) })
+            return one.id
+        end }
     end
 
     function H.ProtoID_ToyUpStar(p)

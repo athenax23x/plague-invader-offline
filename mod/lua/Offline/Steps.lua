@@ -102,6 +102,33 @@ return function(api)
                 return self.UpgradeNeeds:GetChild("btnSure"), function() return S.treasure(id) end
             end)
         end,
+        stepRefine = function()
+            require("UI/HeroUp/ComHeroRuneRefine")          -- this one only sets a global
+            follow("refine", "UI/HeroUp/ComHeroRuneRefine", { "RefreshInfo" }, function(self)
+                return self.Btn_Left, function() return S.refine(self.equipEntity:Id()) end,
+                    function(anchor) return (anchor.parent.width - W) / 2 - anchor.x, anchor.height + 12 end
+            end, ComHeroRuneRefine)
+        end,
+        stepSetStar = function()
+            require("UI/HeroUp/ComHeroRuneUpStar")
+            follow("setStar", "UI/HeroUp/ComHeroRuneUpStar", { "RefreshInfo" }, function(self)
+                return self.Btn_Confirm, function() return S.setStar(self.RuneEntity:Id()) end,
+                    function(anchor) return 80, anchor.height + 54 end
+            end, ComHeroRuneUpStar)
+        end,
+        stepToy = function()
+            require("UI/Toy/ComToyUpStar")
+            follow("toy", "UI/Toy/ComToyUpStar", { "RefreshInfo" }, function(self)
+                return self.BtnBaseReward, function()
+                    local step = S.toy(self._ToyEntity:Id())
+                    return step and { to = step.to, go = function()
+                        local id = step.go()                -- one taken off a stack has a new number
+                        self._ToyId, self._ToyEntity = id, ToyModel.GetEntityById(id)
+                        self:RefreshInfo()
+                    end }
+                end, function() return 320, 65 end
+            end, ComToyUpStar)
+        end,
         stepBehemoth = function()
             require("UI.TaiTanJuShou.ComCarrierMonsterMainBottom")
             follow("behemoth", "UI.TaiTanJuShou.ComCarrierMonsterMainBottom", { "RefreshMonsterInfo" }, function(self)
