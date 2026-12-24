@@ -1,12 +1,12 @@
--- Computer opponents for every mode against other players. The owner set how strong they are: with 101 M of their
--- own they meet 102 M on easy and up to 111 M, so every opponent stands 1 to 10 % above the player's whole team
--- (heroes, vehicle and Behemoth), however strong that grows. Their heroes are really developed: rank SSS or SSS+,
+-- Computer opponents for every mode against other players. The owner set how strong they are: with 150 M of their
+-- own, where their team tops out, they meet 151 M on easy and 155 to 157 M at the hardest, so every opponent stands
+-- 1 to 5 % above the player's whole team (heroes, vehicle and Behemoth), however strong that is. Their heroes are really developed: rank SSS or SSS+,
 -- awakened three times, fully ascended, highest level, potentials and gear raised as far as they go. Their line-up
 -- answers the player's factions, and they bring a Behemoth and one of the newest mecha.
 return function(api)
     local cfg, copy = api.cfg, api.copy
     local GAPS = 5
-    local OWN, EASY, HARD = 101, 102, 111          -- the owner's numbers, in millions
+    local OWN, EASY, HARD, MOST = 150, 151, 156, 157          -- the owner's numbers, in millions
     local TOP_SET, TOP_WATCH, SIZE, AWAKE, ROLLS = 18, 501, 5, 3, 6
     local HERO_ID = 900000000          -- the player's own heroes count up from 100
     local MECHA, BEHEMOTHS = { 100008, 100007, 100006 }, { 2001, 2002 }
@@ -25,11 +25,11 @@ return function(api)
         if place <= 10 then return 0 end
         return math.min(math.floor(GAPS * math.log(place / 10) / math.log(places / 10) + 0.5), GAPS)
     end
-    -- an opponent's strength as a part of the player's whole team: gap 5 near 102 of 101, gap 0 near 111, every bot a
+    -- an opponent's strength as a part of the player's whole team: gap 5 near 151 of 150, gap 0 near 156, every bot a
     -- little off in its own direction
     function api.botShare(gap, botId)
         local value = HARD - (HARD - EASY) * math.max(math.min(gap, GAPS), 0) / GAPS + (((botId or 0) * 7) % 11 - 5) * 0.18
-        return math.max(math.min(value, HARD), EASY) / OWN
+        return math.max(math.min(value, MOST), EASY) / OWN
     end
     api.BOT_GAPS = GAPS
 

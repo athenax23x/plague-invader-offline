@@ -1,4 +1,4 @@
--- Opponents grow with the player, always a little above: from 102 of the owner's 101 million up to 111, measured on
+-- Opponents grow with the player, always a little above: from 1 million over the owner's 150 up to 7 over, measured on
 -- the whole team (heroes, vehicle, Behemoth). Their heroes are awakened, fully ascended, at the highest level and in
 -- raised armour and watches; their line-up answers the player's factions. tough.lua covers the fight itself.
 dofile("crawl.lua")
@@ -22,16 +22,17 @@ local function count(t) local n = 0 for _ in pairs(t) do n = n + 1 end return n 
 local before = { count(S.heroes), S.gear and count(S.gear.rune) or 0, S.gear and count(S.gear.equip) or 0 }
 api.roleRecord()
 local mine, heroPart = api.wholePower(100)
-local LOW, HIGH = 102 / 101, 111 / 101
+local LOW, HIGH = 151 / 150, 157 / 150
 local function within(share) return share >= LOW - 0.0001 and share <= HIGH + 0.0001 end
-check("the last place is near 102 of 101", within(api.botShare(api.botGap(5000, 5000), 7)) and api.botShare(api.botGap(5000, 5000), 7) < 1.02,
+check("the last place is near 151 of 150", within(api.botShare(api.botGap(5000, 5000), 7)) and api.botShare(api.botGap(5000, 5000), 7) < 152 / 150,
     api.botShare(api.botGap(5000, 5000), 7))
 check("the top ten are the strongest", api.botGap(10, 5000) == 0 and api.botGap(1, 5000) == 0, "")
 local least, most, all = 2, 0, true
 for gap = 0, 5 do for id = 1, 50 do all = all and within(api.botShare(gap, id)) end end
 for id = 1, 50 do least, most = math.min(least, api.botShare(0, id)), math.max(most, api.botShare(0, id)) end
-check("every level and every bot stays between 102 and 111", all, "")
-check("the strongest vary near 111", least >= 110 / 101 and most <= HIGH + 0.0001 and most > least, least .. " " .. most)
+check("every level and every bot stays between 151 and 157", all, "")
+check("the strongest are 5 to 7 million over 150", least >= 155 / 150 and most <= HIGH + 0.0001 and most > least,
+    (least - 1) * 150 .. " " .. (most - 1) * 150)
 local falling, last = true, 2
 for place = 1, 5000 do
     local share = api.botShare(api.botGap(place, 5000))
@@ -45,7 +46,7 @@ local offered, steps, previous = data:GetTargetList(), {}, 2
 for i, target in ipairs(offered) do
     local share = target:Power() / mine
     steps[i] = string.format("%.3f", share)
-    check("offer " .. i .. " is between 102 and 111, none above the one before", within(share) and share <= previous + 0.0001, steps[i])
+    check("offer " .. i .. " is between 151 and 157, none above the one before", within(share) and share <= previous + 0.0001, steps[i])
     previous = share
 end
 check("six opponents to choose from", #offered == 6, table.concat(steps, " "))

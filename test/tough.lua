@@ -44,17 +44,17 @@ local whole = S.power + titanPower
 check("the player has a Behemoth to measure by", titanPower > 0, titanPower)
 local targets = data:GetTargetList()
 check("six opponents", targets and #targets == 6, targets and #targets)
--- 102 to 111 of the owner's 101 million
-local LOW, HIGH = 102 / 101, 111 / 101
+-- 1 to 7 million over the owner's 150
+local LOW, HIGH = 151 / 150, 157 / 150
 local listed, inside = {}, true
 for i, t in ipairs(targets or {}) do
     local part = t:Power() / whole
     listed[i] = string.format("%.4f", part)
     inside = inside and part >= LOW - 0.0001 and part <= HIGH + 0.0001
 end
-check("every opponent between 102 and 111 of 101", inside, table.concat(listed, " "))
-check("the hardest is near the top", targets[1]:Power() >= whole * 1.085, table.concat(listed, " "))
-check("the easiest is near the bottom", targets[6]:Power() <= whole * 1.025, table.concat(listed, " "))
+check("every opponent between 151 and 157 of 150", inside, table.concat(listed, " "))
+check("the hardest is 5 million over 150 or more", targets[1]:Power() >= whole * 155 / 150 - 1, table.concat(listed, " "))
+check("the easiest is near the bottom", targets[6]:Power() <= whole * 152 / 150, table.concat(listed, " "))
 
 -- what is on a fighter while the game works out their record: gear raised as far as it goes
 local raised, checked = true, 0

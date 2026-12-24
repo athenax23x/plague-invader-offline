@@ -166,7 +166,7 @@ HandlerPinnacleArena.SendMatch() frames(2)
 local target = match.randomList[1]
 local mine = 0
 for _, kind in ipairs(PinnacleArenaModel.FormationList) do mine = mine + (api.wholePower(kind)) end
-local LOW, HIGH = 102 / 101 - 0.0001, 111 / 101 + 0.0001
+local LOW, HIGH = 151 / 150 - 0.0001, 157 / 150 + 0.0001
 check("an opponent is a little above all three teams", target.power / mine >= LOW and target.power / mine <= HIGH, target.power / mine)
 local heroes, sum = {}, 0
 for _, kind in ipairs(PinnacleArenaModel.FormationList) do
@@ -236,7 +236,7 @@ for i = 1, 3 do
     -- a team carries its line-up as a whole, the opponents' heroes stand for their team
     local value = share * worth(rounds[i], 1) / worth(rounds[i], 2)
     -- their watches add up to 28% life and 8% attack on top, as the player's do
-    check("round " .. i .. ": a little above in the fight", value > 1 and value < 111 / 101 * math.sqrt(1.28 * 1.08) + 0.01,
+    check("round " .. i .. ": a little above in the fight", value > 1 and value < 157 / 150 * math.sqrt(1.28 * 1.08) + 0.01,
         share .. " by value " .. value)
 end
 check("a lost fight costs a star", S.arena3.peak.score == 60 and S.arena3.peak.records[1].isWin == false, S.arena3.peak.score)
