@@ -371,6 +371,11 @@ return function(api)
         return fight ~= nil and fight.fightType == fightType and fight.stronger
     end
 
+    -- true while the running fight is one the strengths do not give to the player in every round
+    function api.skipUnsure(bfid)
+        return lastFight ~= nil and lastFight.id == bfid and not lastFight.sure
+    end
+
     -- the skip button: the stronger team wins at once
     function api.H.ProtoID_SkipBattle(p)
         local fight = lastFight
@@ -485,7 +490,9 @@ return function(api)
                 index = i, maxIndex = #zones, bfId = lastId, isBack = 0, battleVerify = 0, battleVerifyLog = 0,
                 formationBuffList = skills })
         end
-        lastFight = { id = lastId, fightType = fightType, stronger = mine >= theirs }
+        local sure = mine >= theirs
+        for _, round in ipairs(rounds) do sure = sure and round.stronger end
+        lastFight = { id = lastId, fightType = fightType, stronger = mine >= theirs, sure = sure }
         report = opts.rivals and { id = lastId, fightType = fightType, rounds = rounds } or nil
         -- one tip for each round: the bigger arenas have three
         if #notes > 0 then api.later(function() for _, note in ipairs(notes) do GlobalFunc.ShowTipWin(note) end end) end

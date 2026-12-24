@@ -39,9 +39,9 @@ return function(api)
     api.BOT_GAPS = GAPS
 
     -- The eight teams of each way to build one, as faction and number of heroes, 0 = a faction of chance. The sixth
-    -- faction has only four heroes and no healer, so one of the fourth joins them: it has the best stats at the same level
-    -- and ascension.
-    local ONE = { { { 1, 5 } }, { { 2, 5 } }, { { 3, 5 } }, { { 4, 5 } }, { { 5, 5 } }, { { 6, 4 }, { 4, 1 } },
+    -- faction has only three heroes of rank SSS and no healer, so two of the fourth join them: it has the best stats at
+    -- the same level and ascension.
+    local ONE = { { { 1, 5 } }, { { 2, 5 } }, { { 3, 5 } }, { { 4, 5 } }, { { 5, 5 } }, { { 6, 3 }, { 4, 2 } },
         { { 1, 5 } }, { { 2, 5 } } }
     local TWO = { { { 4, 3 }, { 2, 2 } }, { { 1, 3 }, { 3, 2 } }, { { 2, 3 }, { 1, 2 } }, { { 3, 3 }, { 4, 2 } },
         { { 5, 3 }, { 1, 2 } }, { { 1, 3 }, { 4, 2 } }, { { 2, 3 }, { 3, 2 } }, { { 3, 3 }, { 1, 2 } } }
@@ -78,6 +78,10 @@ return function(api)
         return orders[gap]
     end
 
+    -- Opponents bring heroes of rank SSS and SSS+ (quality1 of the tables) only; of SSS+ as many as the level allows.
+    local SSS, PLUS = 4, 5
+    local MOST_PLUS = { [0] = 2, [1] = 2, [2] = 1, [3] = 1 }
+
     -- heroes of a faction
     local pool
     local function heroes(faction)
@@ -86,7 +90,7 @@ return function(api)
             local t = ConfigMgr.Get(ConfigData.BaseHero)
             for i = 1, t:GetCount() do
                 local r = t:GetByIndex(i)
-                if r and r.officialHero == 1 and r.quality >= 8 and tostring(r.name) ~= "" then
+                if r and r.officialHero == 1 and r.quality >= 8 and r.quality1 >= SSS and tostring(r.name) ~= "" then
                     pool[r.camp] = pool[r.camp] or {}
                     table.insert(pool[r.camp], r)
                 end
@@ -150,19 +154,24 @@ return function(api)
         local roll, picked = dice(gap * 1000 + number * 10 + team), {}
         local way = math.max(math.min(gap, GAPS), 0)          -- the last of the Championship stand a step further down
         local wanted, without = roles(way, number)
+        local plus, mostPlus = 0, MOST_PLUS[way] or 0
         -- one of the faction: a role still wanted first, none that is left out, and able to reach the wanted ascension
         local function take(faction)
             local best, fit = -1, {}
             for _, r in ipairs(heroes(faction) or {}) do
-                if not used[r.id] then
+                local top = r.quality1 >= PLUS
+                if not used[r.id] and not (top and plus >= mostPlus) then
                     local kind = role(r)
+                    -- where an SSS+ is allowed and fits as well as an SSS, it comes
                     local score = (without[kind] and 0 or 4) + ((wanted[kind] or 0) > 0 and 2 or 0) + (r.maxStar >= star and 1 or 0)
+                        + (top and 0.5 or 0)
                     if score > best then best, fit = score, { r } elseif score == best then fit[#fit + 1] = r end
                 end
             end
             if #fit == 0 then return end
             local r = fit[roll(#fit)]
             used[r.id] = true
+            if r.quality1 >= PLUS then plus = plus + 1 end
             wanted[role(r)] = (wanted[role(r)] or 0) - 1
             picked[#picked + 1] = r
         end

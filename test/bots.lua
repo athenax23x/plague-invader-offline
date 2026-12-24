@@ -57,7 +57,8 @@ for _, r in ipairs(seen and seen.heroList or {}) do
     sum = sum + r.power
 end
 check("an equal has the player's hero level and ascension", full, "")
-check("an equal has the player's strength", sum / S.heroPower > 0.99 and sum / S.heroPower < 1.051, sum / S.heroPower)
+-- the card carries the power the list shows for that place, which counts everything the player has
+check("an equal has the player's strength", sum / mine > 0.99 and sum / mine < 1.051, sum / mine)
 check("same heroes every time", api.botTeams(1, 0)[1][1].hero.baseId == api.botTeams(1, 0)[1][1].hero.baseId, "")
 
 -- the roles and factions each way of building brings
@@ -93,7 +94,7 @@ for gap = 0, 5 do
     check("level " .. gap .. ": different teams", count(teams) >= 7, count(teams))
     if gap == 0 then
         check("level 0: every role", full == 8, full)
-        check("level 0: five of one faction, or four of the sixth with one", biggest == 39, biggest)
+        check("level 0: five of one faction, or three of the sixth with two", biggest == 38, biggest)
     elseif gap == 1 then
         check("level 1: every role", full == 8, full)
         check("level 1: three and two of a faction", biggest == 24, biggest)
@@ -105,6 +106,28 @@ for gap = 0, 5 do
     end
     if gap == 0 then check("level 0: the biggest faction bonus on average", faction / 8 > 0.15, faction / 8) end
 end
+-- every opponent hero is of rank SSS or SSS+, and only a few of a team are SSS+
+local lowest, plus = 9, {}
+for gap = 0, 5 do
+    plus[gap] = { most = 0, sum = 0 }
+    for id = 1, 40 do
+        for _, team in ipairs(api.botTeams(id, gap, 3)) do
+            local n = 0
+            for _, m in ipairs(team) do
+                local rank = BASE:GetById(m.hero.baseId).quality1
+                lowest = math.min(lowest, rank)
+                if rank >= 5 then n = n + 1 end
+            end
+            plus[gap].most, plus[gap].sum = math.max(plus[gap].most, n), plus[gap].sum + n
+        end
+    end
+end
+check("no opponent brings a hero below SSS", lowest == 4, lowest)
+for gap = 0, 5 do
+    local top = gap <= 1 and 2 or gap <= 3 and 1 or 0
+    check("level " .. gap .. ": at most " .. top .. " SSS+ in a team", plus[gap].most <= top, plus[gap].most)
+end
+check("level 0: the main team usually has SSS+", plus[0].sum >= 60, plus[0].sum / 120)
 check("the order differs between levels", count(orders) >= 5, count(orders))
 check("each level is one hero level and one ascension lower", lower, "")
 check("armour and both watches on everyone", dressed, "")

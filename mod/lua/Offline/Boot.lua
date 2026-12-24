@@ -327,19 +327,58 @@ else
     OfflineLog("3v3 window setup failed: " .. tostring(versus))
 end
 -- Skip: the rounds left over must not start behind the result, and the 3v3 window wants its result at once.
+-- The strengths only guess who wins and are often wrong when they say the player loses (skills, awakenings and the
+-- carrier are not in them). Such a fight plays itself out fast, everything on automatic, and what happens counts.
+local RUSH, LONGEST = 4, 0.2      -- speed, and the longest step the engine takes itself (2x at 10 frames a second)
 if loaded and type(fighting) == "table" and type(fighting.OnPassClick) == "function" then
-    local pass = fighting.OnPassClick
+    local pass, passAll = fighting.OnPassClick, fighting.OnPassAllClick
+    local speed, auto = fighting.SetSpeedScale, fighting.SetAuto
+    local rushed
+    local function shut(button) return button and button.sender and (tonumber(button.sender.iTag) or 0) > 0 end
+    local function number(window) return Battlefield:Instance():GetBattlefiledID(window._battleType) end
+    local function everything(window) return BattleFormationModel.CheckBattleTypeCarrier(window._battleType) and 2 or 1 end
+    -- true: the button does not decide this fight
+    local function rush(window, button)
+        if not button or shut(button) then return end
+        local bfid = number(window)
+        local zone = Battlefield:Instance():GetBFZone(bfid)
+        if not zone or zone._bfZoneState == require("Battle/DefineEnum").EZoneState.EOver
+            or not Server.Api.skipUnsure(bfid) then return end
+        if rushed ~= bfid then
+            rushed = bfid
+            GlobalFunc.ShowTipWin("Lawan kuat: pertarungan dipercepat, hasil aslinya yang dihitung")
+        end
+        Battlefield:Instance():SetTimeScale(RUSH)
+        auto(window, everything(window))
+        if window.com_BtnUnits then window.com_BtnUnits:OnBtnAutoEvent() end
+        return true
+    end
+    -- a new round sets the speed and the automatic fighting of the settings again
+    function fighting:SetSpeedScale(...)
+        speed(self, ...)
+        if rushed and rushed == number(self) then Battlefield:Instance():SetTimeScale(RUSH) end
+    end
+    function fighting:SetAuto(value, ...)
+        if value == nil and rushed and rushed == number(self) then value = everything(self) end
+        return auto(self, value, ...)
+    end
     function fighting:OnPassClick(clickItem, ...)
-        local shutButton = clickItem and clickItem.sender and (tonumber(clickItem.sender.iTag) or 0) > 0
-        if MATCH[self._battleType] and not shutButton then
-            local zone = Battlefield:Instance():GetBFZone(Battlefield:Instance():GetBattlefiledID(self._battleType))
+        if rush(self, clickItem) then return end
+        if MATCH[self._battleType] and not shut(clickItem) then
+            local zone = Battlefield:Instance():GetBFZone(number(self))
             if zone then zone:OnSetBattleOverState() end
             if self._battleType == BattleType.ESkyArena then Server.Api.finishSky() end
-        elseif self._battleType == BattleType.EChampione and not shutButton then
+        elseif self._battleType == BattleType.EChampione and not shut(clickItem) then
             Server.Api.finishCup()
         end
         return pass(self, clickItem, ...)
     end
+    function fighting:OnPassAllClick(clickItem, ...)
+        if rush(self, clickItem) then return end
+        return passAll(self, clickItem, ...)
+    end
+    local step = Battlefield.BattleDeltaTime
+    function Battlefield:BattleDeltaTime() return math.min(step(self), LONGEST) end
 end
 
 -- Championship: the server fought every round at a fixed hour and players watched the recording. Here the player's own

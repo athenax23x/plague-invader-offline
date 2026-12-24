@@ -278,21 +278,26 @@ return function(api)
         ok("ProtoID_GetWarReport", { battleRecordList = api.copy(data().records) })
     end
 
+    -- what a screen shows of an opponent of the arena: the team it fights with, at the power its place in the list has
+    function api.robotCard(npc, formationType)
+        if not cfg("BaseArenaNpc", npc) then return end
+        local rank = npc
+        for key, robot in pairs(data().moved) do if robot == npc then rank = tonumber(key:sub(2)) end end
+        local record, gap = robotRecord(npc, rank), gapAt(rank)
+        local formation, list = api.botFormation(npc, gap, formationType, 1, record.power / api.botShare(gap, npc))
+        local info = api.roleRecord()
+        for key, value in pairs(record) do info[key] = value end
+        info.heroPower, info.maxPower = info.power, info.power
+        return { formation = formation, heroList = list, titan = {}, carrierList = {}, roleInfo = info, power = formation.power }
+    end
+
     -- the player's own team, shown when the player's card is opened from a list
     function H.ProtoID_GetRoleFormation(p)
         local S, wanted, id = api.save(), tonumber(p.formationType) or 100, tonumber(p.roleId) or 0
         local other = api.botCard and api.botCard(id, wanted)
         if other then return ok("ProtoID_GetRoleFormation", other) end
-        if id < 0 and cfg("BaseArenaNpc", -id) then
-            local rank = -id
-            for key, robot in pairs(data().moved) do if robot == -id then rank = tonumber(key:sub(2)) end end
-            local formation, list = api.botFormation(-id, gapAt(rank), wanted)
-            local info = api.roleRecord()
-            for key, value in pairs(robotRecord(-id, rank)) do info[key] = value end
-            info.heroPower, info.maxPower = info.power, info.power
-            ok("ProtoID_GetRoleFormation", { formation = formation, heroList = list, titan = {}, carrierList = {}, roleInfo = info, power = formation.power })
-            return
-        end
+        local robot = id < 0 and api.robotCard(-id, wanted)
+        if robot then return ok("ProtoID_GetRoleFormation", robot) end
         local f = S.formations[wanted]
         if not f or not tostring(f.heroListStr):find("%d") then f = S.formations[100] end
         if tonumber(p.roleId) ~= api.ROLE_ID or not f then

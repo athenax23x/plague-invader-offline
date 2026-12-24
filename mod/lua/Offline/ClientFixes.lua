@@ -249,6 +249,22 @@ return function(Server, log)
     local function script(name) return require(uiTable[name].script) end
 
     api.patchWindows({
+        -- An opponent with a negative number was shown with one of the game's fixed monster teams, while the fight used
+        -- the team made for it. Both screens now ask for that team, like for a real player.
+        rivals = function()
+            local formation = script("WndBattleFormation")
+            local shown = formation.InitMonsterByArena
+            function formation:InitMonsterByArena(roleId, name, formationType)
+                if roleId >= 0 then return shown(self, roleId, name, formationType) end
+                HandlerChat.SendGetRoleFormation(roleId, formationType or FORMATION_LOG_TYPE.Defense)
+            end
+            local monsters = ChatModel.GetMonsterFormation
+            function ChatModel.GetMonsterFormation(robot, isCross)
+                local card = not isCross and api.robotCard(robot, FORMATION_LOG_TYPE.Defense)
+                if not card then return monsters(robot, isCross) end
+                return ChatModel.GetChatPlayInfoHeroList(card.heroList, card.formation), {}
+            end
+        end,
         -- closing the screen stopped listeners that were never started
         vehiclePicker = function() fill(script("WndCarrierFormation"), "OnHideRegisterEvent", { "formation_guide_end" }, nothing) end,
         behemothPicker = function() fill(script("WndMonsterFormation"), "OnHideRegisterEvent", { "formation_guide_end" }, nothing) end,

@@ -47,6 +47,8 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Arena opponents | [Arena.lua:52](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Arena.lua#L52) | `ProtoID_GetArenaInfo` | `arena.lua` |
 | Line-up in fights (roles, faction bonus) and how computer teams are built | `Battle.lua`, `Bots.lua` | `api.lineup`, `lineups`, `BUILDS` | `lineup.lua`, `bots.lua` |
 | Watch effects in a fight (the engine never runs skill type 100) | `Battle.lua` | `addWatchStats` | `watch.lua` (needs `bench.lua`, which runs the client's engine) |
+| Skip button: a fight the strengths do not give the player plays itself out fast | `Boot.lua`, `Battle.lua` | `rush`, `api.skipUnsure` | `skip.lua` |
+| Arena screens that show an opponent before the fight | `Arena.lua`, `ClientFixes.lua` | `api.robotCard`, `rivals` patch | `rivals.lua` |
 | Polar March | [March.lua:64](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/March.lua#L64) | `ProtoID_ChampionRoleInfo` | `march.lua` |
 | City events | [City.lua:224](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/City.lua#L224) | `ProtoID_BranchInfo` | `city.lua` |
 | Mecha | [Carrier.lua:122](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Carrier.lua#L122) | `ProtoID_PGRoleCarrierList` | `carrier.lua`, `mecha.lua`, `vehicle_forms.lua` |
