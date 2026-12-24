@@ -4,7 +4,7 @@ return function(api)
     local SCALE, W, H, GAP = 0.6, 240, 84, 14           -- the game's button is 400 x 140 at full size
 
     api.stepButtons = {}                                -- name -> { button, page }: the last page of each kind shown
-    local buttons = setmetatable({}, { __mode = "k" })  -- page -> its button
+    local buttons = setmetatable({}, { __mode = "k" })  -- page -> its buttons by name
 
     local function press(name, find, again)
         local step = find()
@@ -22,12 +22,14 @@ return function(api)
     -- shows the button beside the page's own one (anchor), naming the next milestone, or hides it at the last level.
     -- beside(anchor) gives the place from the anchor's top left corner.
     local function show(name, page, anchor, find, beside)
-        local button = buttons[page]
+        local own = buttons[page] or {}
+        buttons[page] = own
+        local button = own[name]
         if button == nil then
             button = api.gameButton(anchor.parent, "", 0, 0, SCALE, function()
                 press(name, find, function() show(name, page, anchor, find, beside) end)
             end) or false
-            buttons[page] = button
+            own[name] = button
         end
         if not button then return end
         api.stepButtons[name] = { button = button, page = page }
@@ -101,6 +103,22 @@ return function(api)
             follow("cauldron", uiTable.WndCarrierGem.script, { "RefreshInfo" }, function(self)
                 return confirmOf(self), function() return S.cauldron() end
             end)
+        end,
+        stepMecha = function()
+            local script = "UI/CarrierMain/ComCarrierMain"
+            require(script)                                 -- this one only sets a global
+            -- one button on each tab; only the one of the tab that is open shows
+            for _, tab in ipairs({ { "carrierLevel", "UpLevel", "Btn_UpLevel" },
+                { "carrierMod", "Transform", "BtnTransform" }, { "carrierStar", "UpStar", "Btn_UpStar" } }) do
+                local name, menu, own = tab[1], tab[2], tab[3]
+                follow(name, script, { "RefrreshInfo_MenuInfo" }, function(self)
+                    -- the buttons of the last two tabs stand near the right edge: the jump goes above them there
+                    return self[own], function()
+                        if self.SelectMenu ~= self.MenuType[menu] then return nil end
+                        return S[name]()
+                    end, menu ~= "UpLevel" and function(anchor) return anchor.width - W, -H - 8 end or nil
+                end, ComCarrierMain)
+            end
         end,
         stepTreasure = function()
             follow("treasure", uiTable.WndSecretTreasureProperty.script, { "InitPage" }, function(self)

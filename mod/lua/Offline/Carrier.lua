@@ -195,6 +195,45 @@ return function(api)
         reply("ProtoID_CarrierUpTransformRank")
     end
 
+    -- The three tabs of the mecha page, each to its next milestone and no further than the last level of the game:
+    -- levels in tens (above 240 they are the extended levels, which start with no small grade), modification to the
+    -- next step of the mecha's grade, stars in fives.
+    local function open(system)
+        return RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType[system], false, false)
+    end
+
+    function api.steppers.carrierLevel()
+        local me = carrier()
+        local normal, last = CarrierModel.GetCarrierMaxLevel(), 0
+        local ex = ConfigMgr.Get(ConfigData.BaseCarrierUpgradeEx)
+        if open("CarrierUpLevelExtend") then last = ex:GetByIndex(ex:GetCount()).lv end
+        local extended = me.level >= normal
+        local mark = api.nextMark(me.level, 10, extended and math.max(last, normal) or normal)
+        return mark and { to = "Lv." .. mark, go = function()
+            if not extended then return H.ProtoID_CarrierLevelUp({ level = mark }) end
+            me.level, me.smallGrade = mark, 0
+            api.event("carrierUp")
+            reply("ProtoID_CarrierUpSmallGrade")
+        end }
+    end
+
+    function api.steppers.carrierMod()
+        local me, ranks = carrier(), CarrierModel.GetCarrierTransformConfig()
+        if not open("CarrierTransform") then return nil end
+        local mark = me.transformRank + 1
+        while ranks[mark] and ranks[mark].load ~= 0 do mark = mark + 1 end
+        if not ranks[mark] then mark = #ranks end
+        return mark > me.transformRank and { to = "Mod " .. mark, go = function()
+            H.ProtoID_CarrierUpTransformRank({ transformRank = mark })
+        end } or nil
+    end
+
+    function api.steppers.carrierStar()
+        if not open("CarrierUpStar") then return nil end
+        local mark = api.nextMark(carrier().star, 5, ConfigMgr.Get(ConfigData.BaseCarrierStar):GetCount())
+        return mark and { to = "Bintang " .. mark, go = function() H.ProtoID_CarrierUpStar({ star = mark }) end }
+    end
+
     function H.ProtoID_UpCarrierEvolveRank(p)
         local rank = tonumber(p.evolveRank) or 0
         local evolve = CarrierModel.GetCarrierCfgByEvolveRank(rank)
