@@ -75,6 +75,12 @@ return function(api)
                 return confirmOf(self), function() return S.factionSkill(self.element, self.skillSort) end
             end)
         end,
+        stepResonance = function()
+            require("UI/Resonance/ComResonanceCenter")      -- this one only sets a global
+            follow("resonance", "UI/Resonance/ComResonanceCenter", { "RefreshLv" }, function(self)
+                return self.btnSure, S.resonance
+            end, ComResonanceCenter)
+        end,
         stepHonorCore = function()
             require("UI/Resonance/ComResonanceCore")         -- this one only sets a global
             follow("honorCore", "UI/Resonance/ComResonanceCore", { "InitInfo" }, function(self)

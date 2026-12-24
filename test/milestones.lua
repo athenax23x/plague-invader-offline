@@ -124,6 +124,27 @@ walk({ name = "cauldron", window = "WndCarrierGem",
     get = function() return S.carrier.gemLv end,
     set = function(top) S.carrier.gemLv = top H.ProtoID_PGRoleCarrierList({}) frames(5) end,
     marks = { 150, 200 }, after = 250, top = 2000 })
+-- the shared level of the resonance above 240: it stops at what the twelve-star heroes allow (240 + 5 each)
+local rows, added = ConfigMgr.Get(ConfigData.BaseHero), 0
+for i = 1, rows:GetCount() do
+    local r = rows:GetByIndex(i)
+    if added < 6 and r and r.officialHero == 1 and r.illustratedOrder > 0 and r.id < 100000 and r.maxStar >= 12 then
+        Api.addHero(r.id, 12, 240)
+        added = added + 1
+    end
+end
+S.progress.high = { lv = 248, small = 3 }
+HandlerHero.SendGetHeroList()
+H.ProtoID_GetResonanceInfo()
+H.ProtoID_ResonanceHigh()
+frames(10)
+walk({ name = "resonance", window = "WndResonanceMain", data = { type = ResonanceModel.Tab_Type.Center },
+    get = function()
+        local rd = DataMgr.Get(ResonanceData)
+        return rd:GetHighLv() + rd:GetHighSmallLv() / 100          -- the small steps start over
+    end,
+    set = function(top) S.progress.high.lv, S.progress.high.small = top, 0 H.ProtoID_ResonanceHigh() frames(5) end,
+    marks = { 250, 255 }, after = 260, top = 270 })
 walk({ name = "treasure", window = "WndSecretTreasureProperty",
     data = { id = 12007, star = 5, isHave = true, rollList = { 12007 }, curPos = 1 },
     get = function() return S.misc.treasure[12007] end,

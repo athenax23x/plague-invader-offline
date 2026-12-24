@@ -171,13 +171,29 @@ return function(api)
 
     function H.ProtoID_ResonanceHigh() ok("ProtoID_ResonanceHigh", { roleHonorResonace = highRecord() }) end
 
-    function H.ProtoID_ResonanceHighUpLv()
-        local high, rule, stars = state().high, cfg("BaseGameConfig", GameConfigModel.HighResona), 0
-        if not high then return fail("ProtoID_ResonanceHighUpLv") end
+    -- how far the high level goes: a start, more for every hero of enough stars, never past the game's last
+    local function highTop()
+        local rule, stars = cfg("BaseGameConfig", GameConfigModel.HighResona), 0
         for _, h in pairs(api.save().heroes) do if h.star >= rule.param1 then stars = stars + 1 end end
-        if high.lv >= math.min(rule.param3 + rule.param2 * stars, rule.param4) then
-            return fail("ProtoID_ResonanceHighUpLv", "sudah maksimal")
-        end
+        return math.min(rule.param3 + rule.param2 * stars, rule.param4)
+    end
+
+    -- the high level to its next fifth, free
+    function api.steppers.resonance()
+        local high = state().high
+        local to = high and api.nextMark(high.lv, 5, highTop())
+        return to and { to = "Lv." .. to, go = function()
+            high.lv, high.small = to, 0
+            api.markDirty()
+            refreshSlotted()
+            ok("ProtoID_ResonanceHighUpLv", { roleHonorResonance = highRecord() })
+        end }
+    end
+
+    function H.ProtoID_ResonanceHighUpLv()
+        local high = state().high
+        if not high then return fail("ProtoID_ResonanceHighUpLv") end
+        if high.lv >= highTop() then return fail("ProtoID_ResonanceHighUpLv", "sudah maksimal") end
         local row = highRow()
         if not api.pay(row.materialId, row.materialCount) then return fail("ProtoID_ResonanceHighUpLv", "bahan kurang") end
         high.small = high.small + 1
