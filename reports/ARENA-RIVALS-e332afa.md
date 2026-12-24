@@ -1,6 +1,6 @@
 # Skipped fights, shown opponents and opponent ranks
 
-**Source:** `fix/arena-rivals` (`e332afa`, tree `81d64b01`), one commit on `3d51e19`. Claude Code Cloud. No APK built from it yet.
+**Source:** `fix/arena-rivals` (`e332afa`, tree `81d64b01`), one commit on `3d51e19`. Claude Code Cloud. Build 12 made from it (below).
 
 ## Owner requests (phone run of Build 11)
 
@@ -53,3 +53,16 @@ Now a skip ends at once only where the estimate gives the player every round. Ot
 | Independent QA | NOT RUN |
 
 The step-limit check at the end of `test/skip.lua` was added after the suite run and run on its own; no mod code changed after the run.
+
+## Build 12
+
+Made from a clean copy of `e332afa` with `tools/build_apk.sh`, on the owner's word. Unsigned; the owner signs it.
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `com.anotherworld.android.apk` | 28,427,923 | `e6fb01249517412b8147d1e6614dc620e67b763ef80e14f4e4314243c78e609f` |
+
+- The arm64 split and the asset pack manifest are byte-identical to Build 11's, so only this file is new.
+- All 49 mod files in the APK equal the files the build used; the 48 tracked ones equal `e332afa`.
+- Against Build 11, only `Arena.lua`, `Battle.lua`, `Boot.lua`, `Bots.lua` and `ClientFixes.lua` differ. The game's 8,695 classes are the same by name and content.
+- Android device NOT RUN.
