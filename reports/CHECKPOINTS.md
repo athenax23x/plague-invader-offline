@@ -4,7 +4,7 @@ Last reconciled 23 December 2026 (Antigravity High coordinator). [Start here](..
 
 ## Latest (Claude Code Cloud)
 
-`origin/fix/button-owner` `212fa12`: free step-by-step upgrades inside the game's limits (heroes with gear and toys, Behemoth, faction, Honor, cauldrons, collectibles, resonance), role filter, watch skill pick, every hero bond, discard of purple cores. Linux simulator 118/118, walks 8/8 with no new error; `save.lua`, Android and independent QA NOT RUN. No APK yet. Guild War is the one large PvP mode still closed; the owner has not decided on it. See [FREE-UPGRADES-212fa12.md](FREE-UPGRADES-212fa12.md).
+`origin/fix/button-owner` `212fa12`: free step-by-step upgrades inside the game's limits (heroes with gear and toys, Behemoth, faction, Honor, cauldrons, collectibles, resonance), role filter, watch skill pick, every hero bond, discard of purple cores. Linux simulator 118/118, walks 8/8 with no new error, `save.lua` 57,638/57,638; Android and independent QA NOT RUN. Build 14 made and sent unsigned. **Waiting:** the owner's phone run. Guild War is the one large PvP mode still closed; the owner has not decided on it. See [FREE-UPGRADES-212fa12.md](FREE-UPGRADES-212fa12.md).
 
 Before it:
 

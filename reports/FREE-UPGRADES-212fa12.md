@@ -1,6 +1,6 @@
 # Free upgrades, watch pick, role filter and limits audit
 
-Source tip: `fix/button-owner` `212fa12a08dd40731cc8972878dd34a9ec0eec1e` (tree `76179e94391b44534294e30223c143c12e5c92b0`), eleven commits on top of `fix/tough-rivals` `e3729ab`. No APK was built from it.
+Source tip: `fix/button-owner` `212fa12a08dd40731cc8972878dd34a9ec0eec1e` (tree `76179e94391b44534294e30223c143c12e5c92b0`), eleven commits on top of `fix/tough-rivals` `e3729ab`. Build 14 made from it (below).
 
 ## What the owner asked for and what changed
 
@@ -47,4 +47,17 @@ The owner asked to leave PvE out.
 
 ## Verification
 
-Linux simulator only, on `212fa12`: full suite 118/118, walks of the strict interface 8/8 with no new error. `save.lua` NOT RUN. Android and independent QA NOT RUN.
+Linux simulator only, on `212fa12`: full suite 118/118, walks of the strict interface 8/8 with no new error, `save.lua` 57,638/57,638. Android and independent QA NOT RUN.
+
+## Build 14
+
+Made from a clean copy of `212fa12` with `tools/build_apk.sh`, on the owner's word. Unsigned; the owner signs it.
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `com.anotherworld.android.apk` | 28,440,062 | `e2d1d33204ce60edeb3016d8c1cc45319b1a1cb5f7676267f35f475fba314d65` |
+
+- The eight entries of the arm64 split and the asset pack manifest equal Build 13's, so only this file is new.
+- The 51 mod files in the APK equal `212fa12`.
+- Against Build 13, twelve mod files, their index and `classes.dex` differ. The dex has the same 8,695 classes by content; two obfuscated file names of the disassembly are swapped.
+- Phone: not yet reported on.
