@@ -219,6 +219,26 @@ return function(api)
         ok("ProtoID_SecretTreasureList", { roleSecretTreasureList = treasureList() })
     end
 
+    -- The game adds the collectible of an activation or upgrade reply to the list it already holds, and then counts
+    -- it twice on a hero's detail screen. The list sent after the reply puts that right.
+    local function tell(name, id)
+        ok(name, { roleSecretTreasure = treasureRecord(id) })
+        H.ProtoID_SecretTreasureList()
+    end
+
+    -- what a collectible gives beside its stats: more from armour, watches, faction boost, bonds, trophy and Titan
+    -- Cores, and more from idle play
+    api.buffSources[#api.buffSources + 1] = function()
+        local out = {}
+        for id, star in pairs(state().treasure) do
+            local row = cfg("BaseSecretTreasureStar", id * 100 + star)
+            for _, buffId in ipairs(row and { row.buffId1, row.buffId2 } or {}) do
+                if buffId > 0 then out[#out + 1] = buffId end
+            end
+        end
+        return out
+    end
+
     local byItem
     local function treasureOf(itemId)
         if not byItem then
@@ -235,7 +255,7 @@ return function(api)
             count = count - 1
             H.ProtoID_SecretTreasureList()
             api.refreshBuffs()
-            ok("ProtoID_ActiveSecretTreasure", { roleSecretTreasure = treasureRecord(id) })
+            tell("ProtoID_ActiveSecretTreasure", id)
         end
         api.addItem(item.id, count)
         api.markDirty()
@@ -255,7 +275,7 @@ return function(api)
         api.markDirty()
         H.ProtoID_SecretTreasureList()
         api.refreshBuffs()
-        ok("ProtoID_UpgradeSecretTreasure", { roleSecretTreasure = treasureRecord(id) })
+        tell("ProtoID_UpgradeSecretTreasure", id)
     end
 
     -- a collectible to its next fifth star: yellow to 5, red to 10, rainbow above
@@ -270,7 +290,7 @@ return function(api)
             api.markDirty()
             H.ProtoID_SecretTreasureList()
             api.refreshBuffs()
-            ok("ProtoID_UpgradeSecretTreasure", { roleSecretTreasure = treasureRecord(id) })
+            tell("ProtoID_UpgradeSecretTreasure", id)
         end }
     end
 
@@ -305,11 +325,16 @@ return function(api)
     end
 
     api.accountSources[#api.accountSources + 1] = function(total)
+        local sum = {}                  -- the game boosts the bonds together and rounds once
         for _, row in ipairs(getFetterRows()) do
             local points, best = bondTop(row), nil
             local needs, attrs = api.split(row.integral), api.split(row.attrId)
             for i, need in ipairs(needs) do if points >= need then best = attrs[i] end end
-            api.addAttr(total, best, 1, RoleBuffModel.BuffType.FetterAttrUpPercent)
+            api.addAttr(sum, best)
+        end
+        for key, value in pairs(sum) do
+            if value > 0 then value = RoleBuffModel.Get_AttrUpPercent(RoleBuffModel.BuffType.FetterAttrUpPercent, key, value) end
+            total[key] = (total[key] or 0) + value
         end
     end
 
@@ -342,7 +367,8 @@ return function(api)
             local buff = row and cfg("BaseBuff", row.buffId1)
             for part in tostring(buff and buff.itemList or ""):gmatch("%d+") do
                 local p = cfg("BaseBuffPart", tonumber(part))
-                local skill = p and p.type == BUFFPART_TYPE.skill and p.camp == camp and cfg("BaseSkills", p.param1)
+                local skill = p and p.type == BUFFPART_TYPE.skill and (p.camp == camp or p.camp == 0)
+                    and cfg("BaseSkills", p.param1)
                 if skill then out[#out + 1] = skill end
             end
         end

@@ -18,7 +18,10 @@ return function(api)
                 local buff = cfg("BaseBuff", buffId)
                 for part in tostring(buff and buff.itemList or ""):gmatch("%d+") do
                     local id = tonumber(part)
-                    if cfg("BaseBuffPart", id) and not byId[id] then
+                    local row = cfg("BaseBuffPart", id)
+                    -- skills of a buff are given in fights by whoever owns the buff; in the game's list the same
+                    -- number means an expedition bonus
+                    if row and row.type ~= BUFFPART_TYPE.skill and not byId[id] then
                         byId[id] = true
                         list[#list + 1] = { id = id, baseBuffId = buffId, roleId = api.ROLE_ID, expireTime = -1,
                             leftUseTime = buff.useTime }

@@ -195,17 +195,19 @@ return function(api)
             if c then addAttr(total, c.attrId, 1, buff) end
             return total
         end
-        local set, star = cfg("BaseEquipmentSet", g.setId), setStarRow(g, g.setStar or 0)
-        if set then addAttr(total, set.attrId, 1, buff) end
+        -- as the game does it: the parts are added up first and the boost of armour goes on the sum, rounded once
+        local set, star, sum = cfg("BaseEquipmentSet", g.setId), setStarRow(g, g.setStar or 0), {}
+        if set then addAttr(sum, set.attrId) end
         if star then
-            addAttr(total, star.attr, 1, buff)
+            addAttr(sum, star.attr)
             total.powerExtraEnd = star.power
         end
         -- refining: a bit per step, and a bonus for the level reached
         for key, value in pairs(EquipModel.GetAttrByRefineStar(g.equipId, g.star or 0, g.starExp or 0):GetCfg()) do
-            if type(value) == "number" and key ~= "id" then
-                total[key] = (total[key] or 0) + RoleBuffModel.Get_AttrUpPercent(buff, key, value)
-            end
+            if type(value) == "number" and key ~= "id" then sum[key] = (sum[key] or 0) + value end
+        end
+        for key, value in pairs(sum) do
+            total[key] = (total[key] or 0) + RoleBuffModel.Get_AttrUpPercent(buff, key, value)
         end
         return total
     end
