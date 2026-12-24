@@ -41,7 +41,7 @@ Manual skill timing and the owner's real team are not in these numbers.
 | `test/save.lua` | PASS 57,638/57,638 |
 | `test/tough.lua` (new) | PASS 77/77; on the old code the value, development, vehicle and Behemoth checks fail, and the two checks for the win rule and the frozen fight failed before their fixes |
 | Old tests with old rules (`bots`, `arena3`, `build10_fixes`, `lineup`, `skip`, `watch`) | expectations changed to the new rules, PASS |
-| Android device | NOT RUN |
+| Android device | owner reports Build 13 fine (below) |
 | Independent QA | NOT RUN |
 
 In-fight strength is above the list value: the opponents' watches add up to 28% life and 8% attack on top, as the player's do.
@@ -57,4 +57,4 @@ Made from a clean copy of `e3729ab` with `tools/build_apk.sh`, on the owner's wo
 - The arm64 split and the asset pack manifest are byte-identical to Build 12's, so only this file is new.
 - The 48 tracked mod files in the APK equal `e3729ab`.
 - Against Build 12, only the nine mod files of this change differ, and `classes.dex` in byte order: its 8,695 classes are the same by name and content.
-- Phone: not yet reported on.
+- Phone: the owner tried it and reports it fine ("aman"). No log or item-by-item result was given.

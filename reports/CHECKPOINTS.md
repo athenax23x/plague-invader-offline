@@ -4,7 +4,7 @@ Last reconciled 23 December 2026 (Antigravity High coordinator). [Start here](..
 
 ## Latest (Claude Code Cloud)
 
-`origin/fix/tough-rivals` `e3729ab`: developed PvP opponents at 102–111% of the player, with mecha and Behemoth; heroes decide PvP fights. Linux simulator 110/110, phone walks 8/8, `save.lua` 57,638/57,638. Android and independent QA NOT RUN. Build 13 made and sent unsigned. **Waiting:** the owner's phone run. See [TOUGH-RIVALS-e3729ab.md](TOUGH-RIVALS-e3729ab.md).
+`origin/fix/tough-rivals` `e3729ab`: developed PvP opponents at 102–111% of the player, with mecha and Behemoth; heroes decide PvP fights. Linux simulator 110/110, phone walks 8/8, `save.lua` 57,638/57,638. Android and independent QA NOT RUN. Build 13 made; the owner signed, tried it and reports it fine (no log or item-by-item result). Independent QA still NOT RUN; not merged. See [TOUGH-RIVALS-e3729ab.md](TOUGH-RIVALS-e3729ab.md).
 
 ## Active coordinator reconciliation (23 December 2026)
 
