@@ -1,3 +1,5 @@
 # Errors already present at 8d679e5, accepted by run_all.sh only in the named case and with exactly this text.
 # Listed is not the same as harmless: PI-04C classifies them. Remove a line once its cause is fixed.
 # case|error as logged, without the time
+# awaken_paths stops fights half way; the client's own healing listener then finds no battle left. Whole fights end clean.
+awaken_paths|lua error: lua/lua/battle/buffsystem/buffentity_500.lua.txt:73: attempt to index local 'skillLogic' (a nil value)
