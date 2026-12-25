@@ -57,12 +57,12 @@ window.Btn_Nuclear = { GetChild = function() return label end }
 step("page", function() window:CheckActivted() end)
 check("the page writes their strength when it opens", label.text == StringUtils.ConvertNum(sum), label.text)
 
----------------------------------------------------------------- opponents: 102 to 111 of the owner's 101 million, for any strength
+---------------------------------------------------------------- opponents: 151 to 157 of the owner's 150 million, for any strength
 for gap = 0, api.BOT_GAPS do
     for id = 1, 50 do
         local share = api.botShare(gap, id)
-        if share < 102 / 101 - 0.0001 or share > 111 / 101 + 0.0001 then
-            check("opponent " .. gap .. "/" .. id .. " between 102 and 111", false, share)
+        if share < 151 / 150 - 0.0001 or share > 157 / 150 + 0.0001 then
+            check("opponent " .. gap .. "/" .. id .. " between 151 and 157", false, share)
         end
     end
 end
@@ -77,7 +77,7 @@ for _, r in ipairs(ranks and ranks.fixedList or {}) do
         low, high = math.min(low, r.power / ranks.self.power), math.max(high, r.power / ranks.self.power)
     end
 end
-check("everybody in the ranking is a little above the player", ranks and low >= 102 / 101 - 0.0001 and high <= 111 / 101 + 0.0001,
+check("everybody in the ranking is a little above the player", ranks and low >= 151 / 150 - 0.0001 and high <= 157 / 150 + 0.0001,
     low .. " " .. high)
 ---------------------------------------------------------------- screens that are gone, pages without data
 local function quiet(name, fn)
