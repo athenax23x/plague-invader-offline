@@ -442,17 +442,17 @@ return function(api)
         return out
     end
 
-    -- the skill picked, in the strength of the level reached, and its place in the list; the last but one digit tells
-    -- which of the two paths of an awakening a skill belongs to
+    -- the skill picked, in the strength of the level reached, and its place in the list; the last digit of a skill is its
+    -- strength, the digits before it tell which of the choices (or paths of an awakening) it is
     local function chosenSkill(row, own)
         local first, place, n = 0, 1, 0
         for text in tostring(row.skills):gmatch("%d+") do
             local id = tonumber(text)
             n = n + 1
             if id == own.skill then return id, n end
-            if n == 1 or own.skill and row.sort == 6 and math.floor(id / 10) == math.floor(own.skill / 10) then first, place = id, n end
+            if n == 1 or own.skill and math.floor(id / 10) == math.floor(own.skill / 10) then first, place = id, n end
         end
-        return row.sort ~= 6 and own.skill or first, place
+        return first, place
     end
 
     local function potentialRecord(heroId, row, own)

@@ -408,35 +408,50 @@ return function(api)
         api.battles[fight.fightType]({ fightType = fight.fightType, skipped = true }, fight.stronger)
     end
 
-    -- Watch effects that only add to a stat (skill type 100: attack, life, crit, leech, healing) were counted into the
-    -- hero by the original server: the engine has no such skill type and never runs them. Nor can they run as battle
-    -- buffs, because of the engine's bonuses of this kind only the highest one is kept, whatever it adds to.
+    -- Effects that only add to a stat (skill type 100: from watches, armour sets, the potential skill, faction skills,
+    -- collectibles) were counted into the hero by the original server: the engine has no such skill type and never runs
+    -- them. Nor can they run as battle buffs, because of the engine's bonuses of this kind only the highest one is kept,
+    -- whatever it adds to.
     -- Super Vampirism and Super Bloodthirst also carry a triggered part that their text does not mention; it stays off.
-    local WATCH_STAT = { [2023] = "suckCritBloodValue", [2032] = "toShieldCorrect" }   -- not among the picked buffs' stats
-    local watchStats                          -- skill id -> the bonuses it adds
-    local function addWatchStats(list)
-        if not watchStats then
-            watchStats = {}
-            local t = ConfigMgr.Get(ConfigData.BaseEquipSkillRandom)
-            for i = 1, t:GetCount() do
-                local random = t:GetByIndex(i)
-                local skill = random and cfg("BaseSkills", random.skillId)
-                if skill and skill.skillType == 100 then
-                    local rows = {}
-                    for buffId in tostring(skill.buffs or ""):gmatch("%d+") do
-                        local row = cfg("BaseSkillBuff", tonumber(buffId))
-                        if row and row.buffType == 100 then rows[#rows + 1] = row end
-                    end
-                    watchStats[skill.id] = rows
+    local MORE_STAT = { [2021] = "restraintCorrect", [2022] = "defRestraintCorrect", [2023] = "suckCritBloodValue",
+        [2032] = "toShieldCorrect" }                                          -- not among the picked buffs' stats
+    local skillStats = {}                     -- skill id -> the bonuses it adds
+    local function statsOf(skillId)
+        local rows = skillStats[skillId]
+        if not rows then
+            rows = {}
+            local skill = cfg("BaseSkills", skillId)
+            for buffId in tostring(skill and skill.skillType == 100 and skill.buffs or ""):gmatch("%d+") do
+                local row = cfg("BaseSkillBuff", tonumber(buffId))
+                if row and row.buffType == 100 then rows[#rows + 1] = row end
+            end
+            skillStats[skillId] = rows
+        end
+        return rows
+    end
+    local function addSkillStats(list)
+        for _, u in ipairs(list) do
+            for _, skillId in ipairs(u.objType == DefineEnum.EUnitType.Hero and u.skillIds or {}) do
+                for _, row in ipairs(statsOf(skillId)) do
+                    local name = MORE_STAT[tonumber(row.tParam2)]
+                    if name then u.attrInfo[name] = (u.attrInfo[name] or 0) + row.percent
+                    else strengthen(u.attrInfo, row, 1) end
                 end
             end
         end
+    end
+
+    -- faction skills for the whole team (skill type 101): the engine runs them for the battle, not for the hero they
+    -- came with, and only for the player's side; each once, however many heroes bring it
+    local function addTeamSkills(skills, list)
+        local have = {}
+        for _, id in ipairs(skills) do have[id] = true end
         for _, u in ipairs(list) do
-            for _, skillId in ipairs(u.objType == DefineEnum.EUnitType.Hero and u.skillIds or {}) do
-                for _, row in ipairs(watchStats[skillId] or {}) do
-                    local name = WATCH_STAT[tonumber(row.tParam2)]
-                    if name then u.attrInfo[name] = (u.attrInfo[name] or 0) + row.percent
-                    else strengthen(u.attrInfo, row, 1) end
+            for _, id in ipairs(u.side == 1 and u.objType == DefineEnum.EUnitType.Hero and u.skillIds or {}) do
+                local skill = not have[id] and cfg("BaseSkills", id)
+                if skill and skill.skillType == 101 then
+                    have[id] = true
+                    skills[#skills + 1] = id
                 end
             end
         end
@@ -501,9 +516,11 @@ return function(api)
                 for _, skillId in ipairs(special) do skills[#skills + 1] = skillId end
                 if note then notes[#notes + 1] = (#zones > 1 and "Ronde " .. i .. "\n" or "") .. note end
             end
-            -- after the opponents have been fitted to the player, so that they do not follow the player's watches
-            addWatchStats(list)
-            addWatchStats(reserve)
+            -- after the opponents have been fitted to the player, so that they do not follow the player's effects
+            addSkillStats(list)
+            addSkillStats(reserve)
+            addTeamSkills(skills, list)
+            addTeamSkills(skills, reserve)
             for _, u in ipairs(list) do
                 if opts.enemyLife and u.side == 2 and u.attrInfo.hp then
                     u.attrInfo.hp = math.max(math.floor(u.attrInfo.maxHp * opts.enemyLife / 10000), 1)
