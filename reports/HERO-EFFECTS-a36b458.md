@@ -1,6 +1,6 @@
 # Role armour, both awakening paths and hero effects that work in a fight
 
-Source tip: `feat/role-gear` `a36b45824be628d5953864adb41afebfe00f83dc` (tree `ae5a73b62988b516d135ea0960948fabde9f5c8d`), six commits on top of `feat/mecha-steps` `1705f82` (Build 15). No APK made from it yet.
+Source tip: `feat/role-gear` `a36b45824be628d5953864adb41afebfe00f83dc` (tree `ae5a73b62988b516d135ea0960948fabde9f5c8d`), six commits on top of `feat/mecha-steps` `1705f82` (Build 15). Build 16 made from it (below).
 
 ## What the owner asked for and what changed
 
@@ -36,3 +36,16 @@ Linux simulator only; each check run once, as the owner asked.
   - `bots`: in 2 of 8 offers an opponent is slightly stronger than the one above it. Opponents differ by up to 0.9 million either way by design since Build 15 and the check does not allow for it. That code is unchanged here. **Open:** loosen the check or sort the offers.
 - Walks of the strict interface: 8/8. `save.lua`: 57,638/57,638.
 - Android and independent QA: NOT RUN.
+
+## Build 16
+
+Made from a clean copy of `a36b458` with `tools/build_apk.sh`, on the owner's word. Unsigned; the owner signs it.
+
+| File | Bytes | SHA-256 |
+| --- | --- | --- |
+| `com.anotherworld.android.apk` | 28,443,884 | `8259bb31757e8123e286e239954c74935dafed7c90ecb938004764a6e400c312` |
+
+- The eight entries of the arm64 split and the asset pack manifest equal Build 15's, so only this file is new.
+- The 51 mod files in the APK equal `a36b458`.
+- Against Build 15, six mod files and `classes.dex` differ. The dex has the same 8,695 classes with the same content.
+- Phone: not yet reported on.
