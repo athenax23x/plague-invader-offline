@@ -113,9 +113,10 @@ check("one star only", hero.star == startStar + 1, hero.star)
 check("the level of that star", hero.lv == cfg("BaseHeroStar", hero.baseId * 100 + hero.star).maxLv, hero.lv)
 check("gear is worn", #worn("rune", hero.id) == 4 and #worn("equip", hero.id) == 2 and #worn("toy", hero.id) == 1,
     #worn("rune", hero.id) .. "/" .. #worn("equip", hero.id) .. "/" .. #worn("toy", hero.id))
-local low = true
-for _, g in ipairs(worn("rune", hero.id)) do low = low and g.quality > 1 and g.quality < 17 end
-check("gear goes up one step, not to the top", low and worn("equip", hero.id)[1].quality == 2, worn("equip", hero.id)[1].quality)
+local low = true                -- the armour is the rainbow set of the role at once (role_gear.lua), from its first step
+for _, g in ipairs(worn("rune", hero.id)) do low = low and g.quality == 18 and (g.setStar or 0) == 0 end
+check("armour is rainbow with no set star yet, watches go up one step, not to the top",
+    low and worn("equip", hero.id)[1].quality == 2, worn("equip", hero.id)[1].quality)
 check("the toy goes to 5 stars", worn("toy", hero.id)[1].star == math.min(5, toyTop(6001)), worn("toy", hero.id)[1].star)
 check("still inside the limits", beyond() == "", beyond())
 check("the window shows the new star", window.heroEntity:Star() == hero.star, window.heroEntity:Star())

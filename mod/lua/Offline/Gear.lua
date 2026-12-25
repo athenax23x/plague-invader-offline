@@ -886,14 +886,89 @@ return function(api)
         return worn, best
     end
 
-    -- wears the best free gear and toy in the empty places, then raises everything worn to its next milestone;
-    -- returns what does it, or nil when there is nothing left
+    ---------------------------------------------------------------- the armour of the hero's role
+    -- The game gives every armour set a role: DMG reduction for tanks, attack speed for shooters, crit for assault,
+    -- healing and shields for support, DMG for firepower. A hero takes the rainbow one of its own.
+    local ARMOUR, RAINBOW = 4, 18
+
+    local function roleSet(heroId, slot)
+        local h = api.save().heroes[heroId]
+        local base = h and cfg("BaseHero", h.baseId)
+        if not base or (base.profession or 0) <= 0 then return nil end
+        local sets = ConfigMgr.Get(ConfigData.BaseEquipmentSet)
+        for i = 1, sets:GetCount() do
+            local c = sets:GetByIndex(i)
+            if c.setType == RAINBOW and c.profession == base.profession and math.floor(c.equipPool / 100) == slot then
+                return c
+            end
+        end
+    end
+
+    local function wornAt(heroId, slot)
+        for _, g in pairs(G().rune) do
+            local c = g.heroId == heroId and row("rune", g)
+            if c and c.type == slot then return g end
+        end
+    end
+
+    local function isOf(g, set) return g.setId == set.id and g.quality == set.setType end
+
+    -- puts the role's piece on one armour place: a free one from the bag, else a new one. It is given the set stars and
+    -- refine level of the piece it replaces, which goes back to the bag as it is.
+    local function dressRole(ch, heroId, slot)
+        local set, old = roleSet(heroId, slot), wornAt(heroId, slot)
+        if not set or old and isOf(old, set) then return end
+        local piece
+        for _, g in pairs(G().rune) do
+            if g.heroId == 0 and isOf(g, set) and (not piece
+                or (g.setStar or 0) * 100 + (g.star or 0) > (piece.setStar or 0) * 100 + (piece.star or 0)) then piece = g end
+        end
+        if not piece then
+            piece = addRune(set.equipPool, set.setType, set.id)
+            ch.new[#ch.new + 1] = piece.id
+        end
+        if old then
+            while (piece.setStar or 0) < (old.setStar or 0) and setStarRow(piece, (piece.setStar or 0) + 1) do
+                piece.setStar = (piece.setStar or 0) + 1
+            end
+            local limit = setStarRow(piece, piece.setStar or 0)
+            while (piece.star or 0) < (old.star or 0) and refineRow(piece, (piece.star or 0) + 1)
+                and not (limit and (piece.star or 0) >= limit.refineLvMax) do
+                refineTo(piece, (piece.star or 0) + 1)
+            end
+        end
+        wear(ch, piece.id, heroId)
+    end
+
+    -- the empty places of one kind: armour goes by role, watches by what is best in the bag
+    local function fill(ch, heroId, info)
+        for slot = info.first, info.last do
+            if ch.kind == "rune" and roleSet(heroId, slot) then
+                dressRole(ch, heroId, slot)
+            else
+                local g = bestFree(ch.kind, slot, heroId)
+                if g and g.heroId ~= heroId then wear(ch, g.id, heroId, slot) end
+            end
+        end
+    end
+
+    local function wantsGear(kind, heroId, slot)
+        local set = kind == "rune" and roleSet(heroId, slot)
+        if set then
+            local g = wornAt(heroId, slot)
+            return not (g and isOf(g, set))
+        end
+        local g = bestFree(kind, slot, heroId)
+        return g ~= nil and g.heroId ~= heroId
+    end
+
+    -- puts on the armour of the role and the best free watches and toy, then raises everything worn to its next
+    -- milestone; returns what does it, or nil when there is nothing left
     function api.gearStep(heroId)
         local left = false
         for kind, info in pairs(KINDS) do
             for slot = info.first, info.last do
-                local g = bestFree(kind, slot, heroId)
-                if g and g.heroId ~= heroId then left = true end
+                if wantsGear(kind, heroId, slot) then left = true end
             end
             for _, g in pairs(G()[kind]) do
                 if g.heroId == heroId and pieceStep(kind, g) then left = true end
@@ -905,10 +980,7 @@ return function(api)
         return function()
             for kind, info in pairs(KINDS) do
                 local ch = change(kind)
-                for slot = info.first, info.last do
-                    local g = bestFree(kind, slot, heroId)
-                    if g and g.heroId ~= heroId then wear(ch, g.id, heroId, slot) end
-                end
+                fill(ch, heroId, info)
                 for _, g in pairs(copyKeys(G()[kind])) do
                     if g.heroId == heroId then
                         local step = pieceStep(kind, g)

@@ -199,7 +199,7 @@ return function(Server, log)
                 button.onClick:Set(function()
                     local step = api.steppers.hero(self.heroEntity:Id())
                     if step then
-                        api.confirm("Naikkan hero ke " .. step.to .. "? Potensial, gear dan toy ikut satu tahap. Gratis.",
+                        api.confirm("Naikkan hero ke " .. step.to .. "? Potensial, gear dan toy ikut satu tahap; armor jadi set Rainbow sesuai role. Gratis.",
                             function() raise(self) end)
                     end
                 end, self)
