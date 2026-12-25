@@ -35,6 +35,7 @@ return function(api)
             if r and life > 0 then
                 local skills = { r.skill1, r.skill2, r.skill3, r.skill4 }
                 for _, skillId in ipairs(api.extraSkills(h)) do skills[#skills + 1] = skillId end
+                skills[#skills + 1] = api.otherPath(h)       -- the player's heroes fight with both, Light and Dark
                 local u = builder():HeroCfgToHeroInfo(h.baseId, 1, tonumber(pos),
                     { hp = math.max(math.floor(r.hp * life / 10000), 1), maxHp = r.hp, atk = r.atk, def = r.def }, false, skills)
                 addSpecials(u, (api.heroTotal(h)))

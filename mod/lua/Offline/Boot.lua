@@ -468,6 +468,53 @@ local judged, unfair = pcall(function()
 end)
 if not judged then OfflineLog("vehicle rule setup failed: " .. tostring(unfair)) end
 
+-- The skills of both paths of an awakening (Light in slot 6, Dark in slot 7) begin with the bonus of the first
+-- awakening. A hero with both would have it twice: the narrower of the two goes, and so does any effect they share.
+local joined, apart = pcall(function()
+    local skills = require"Battle.Logic.SkillsMgr"
+    local addSkill = skills.AddSkill
+    local function row(buff) return buff:BuffCfg() end
+    local function reach(r) return #tostring(r.tParam) + #tostring(r.tParam2) end
+    -- a skill that is also used later keeps what it starts the fight with in a list of its own
+    local function opening(skill) return next(skill._startBuffGroup) and skill._startBuffGroup or skill._buffGroup end
+    local function once(light, dark)
+        local first = Server.Api.cfg("BaseSkills", math.floor(light._sid / 100) * 100 + 11)
+        local bonus = {}
+        for _, id in ipairs(first and Server.Api.split(first.buffs) or {}) do
+            local r = Server.Api.cfg("BaseSkillBuff", id)
+            if r and r.buffType ~= 100 then bonus[r.buffType] = true end        -- 100: plain stats, the same in both
+        end
+        local function same(a, b)
+            return a.id == b.id or a.buffType == b.buffType and (bonus[a.buffType]
+                or a.tParam == b.tParam and a.tParam2 == b.tParam2 and a.percent == b.percent and a.offset == b.offset)
+        end
+        for _, ours in ipairs(opening(light)) do
+            for _, theirs in ipairs(opening(dark)) do
+                for i = #ours, 1, -1 do
+                    for k = #theirs, 1, -1 do
+                        local a, b = row(ours[i]), row(theirs[k])
+                        if same(a, b) then
+                            if reach(b) > reach(a) then
+                                table.remove(ours, i)
+                                break
+                            end
+                            table.remove(theirs, k)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    function skills:AddSkill(sid, ...)
+        local light, dark = self._skillTags[6], self._skillTags[7]
+        local result = addSkill(self, sid, ...)
+        local a, b = self._skillTags[6], self._skillTags[7]
+        if a and b and (a ~= light or b ~= dark) and math.floor(a._sid / 100) == math.floor(b._sid / 100) then once(a, b) end
+        return result
+    end
+end)
+if not joined then OfflineLog("both paths setup failed: " .. tostring(apart)) end
+
 -- A skill that calls a creature to where the enemies are fails when none are left, and an error in a fight takes its
 -- update out of the game's loop: the screen stands still. The creature then appears next to whoever called it.
 local aimed, blind = pcall(function()

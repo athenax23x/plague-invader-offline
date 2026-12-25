@@ -660,7 +660,9 @@ return function(api)
             local kind = cfg("BasePotentialType", p.row.group)
             local skill = potentialRecord(h.id, p.row, p.own).skillsId
             if p.row.sort == 6 then
-                if canWake then out[#out + 1] = { attr = p.row.attr, skill = p.row.wakeTimes >= 1 and skill or nil } end
+                if canWake then
+                    out[#out + 1] = { attr = p.row.attr, skill = p.row.wakeTimes >= 1 and skill or nil, paths = api.split(p.row.skills) }
+                end
             elseif canGrow and kind then
                 out[#out + 1] = kind.type == 1 and { attr = p.row.attr } or { skill = kind.type == 2 and skill or nil }
             end
@@ -681,6 +683,15 @@ return function(api)
         local out = leagueSkills(cfg("BaseHero", h.baseId).camp, 4)
         for _, p in ipairs(workingPotentials(h)) do out[#out + 1] = p.skill end
         return out
+    end
+
+    -- the skill of the path of its awakening that a hero did not choose, as strong as the chosen one
+    function api.otherPath(h)
+        for _, p in ipairs(workingPotentials(h)) do
+            for _, id in ipairs(p.skill and p.paths or {}) do
+                if id ~= p.skill then return id end
+            end
+        end
     end
 
     ---------------------------------------------------------------- hero stats
