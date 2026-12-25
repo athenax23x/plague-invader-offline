@@ -195,7 +195,7 @@ return function(Server, log)
                 local button = UIPackage.CreateObject("公共ICON", "BtnCommon")
                 if not button then return end
                 button:SetScale(0.55, 0.55)               -- 400 x 140 at full size
-                button:SetXY(840, 40)
+                button:SetXY(760, 40)                  -- it shrinks around its middle: 760 keeps it on a screen 1080 wide
                 button.onClick:Set(function()
                     local step = api.steppers.hero(self.heroEntity:Id())
                     if step then

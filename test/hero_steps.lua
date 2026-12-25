@@ -104,6 +104,9 @@ local window = UIWindManage.GetWind("WndHeroMain")
 window:OnListMenuClick(HREO_TAB.LevelUp) frames(30)
 local button = window.offlineMax
 check("the hero window has the button", button and button.visible == true, button and button.visible)
+-- the game scales its button around the middle
+local right = button and button.x + button.width * (1 + button.scaleX) / 2
+check("the whole button is on the screen", right and right <= window.width, tostring(right) .. " of " .. window.width)
 check("it names the next star", button and button.title == "Ke ★" .. (startStar + 1), button and button.title)
 check("it starts inside the limits", beyond() == "", beyond())
 
