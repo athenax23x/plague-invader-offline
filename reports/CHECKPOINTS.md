@@ -4,7 +4,7 @@ Last reconciled 23 December 2026 (Antigravity High coordinator). [Start here](..
 
 ## Latest (Claude Code Cloud)
 
-`origin/feat/mecha-steps` `1705f82`: the sixth faction in the hero list, opponents 1 to 7 million over 150 million, collectible boosts counted once, milestone jumps on the mecha page. Linux simulator: 121 cases, 116 passed at first run; 4 failed only because the run passed midnight and passed again after it, 1 held the old opponent range and was updated. Walks 8/8, `save.lua` 57,638/57,638; Android and independent QA NOT RUN. No build yet. See [OWNER-150M-1705f82.md](OWNER-150M-1705f82.md).
+`origin/feat/mecha-steps` `1705f82`: the sixth faction in the hero list, opponents 1 to 7 million over 150 million, collectible boosts counted once, milestone jumps on the mecha page. Linux simulator: 121 cases, 116 passed at first run; 4 failed only because the run passed midnight and passed again after it, 1 held the old opponent range and was updated. Walks 8/8, `save.lua` 57,638/57,638; Android and independent QA NOT RUN. Build 15 made and sent unsigned. **Waiting:** the owner's phone run. See [OWNER-150M-1705f82.md](OWNER-150M-1705f82.md).
 
 Before it:
 
