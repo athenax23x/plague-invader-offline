@@ -415,7 +415,7 @@ return function(api)
     -- whatever it adds to.
     -- Super Vampirism and Super Bloodthirst also carry a triggered part that their text does not mention; it stays off.
     local MORE_STAT = { [2009] = "pDamageReduce", [2021] = "restraintCorrect", [2022] = "defRestraintCorrect", [2023] = "suckCritBloodValue",
-        [2032] = "toShieldCorrect" }                                          -- not among the picked buffs' stats
+        [2015] = "baseIgnoreDef", [2024] = "shieldCorrect", [2032] = "toShieldCorrect" }                                          -- not among the picked buffs' stats
     local skillStats = {}                     -- skill id -> the bonuses it adds
     local function statsOf(skillId)
         local rows = skillStats[skillId]
@@ -424,7 +424,7 @@ return function(api)
             local skill = cfg("BaseSkills", skillId)
             for buffId in tostring(skill and skill.skillType == 100 and skill.buffs or ""):gmatch("%d+") do
                 local row = cfg("BaseSkillBuff", tonumber(buffId))
-                if row and row.buffType == 100 then rows[#rows + 1] = row end
+                if row and (row.buffType == 100 or row.buffType == ULTIMATE) then rows[#rows + 1] = row end
             end
             skillStats[skillId] = rows
         end

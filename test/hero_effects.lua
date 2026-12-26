@@ -317,4 +317,9 @@ end
 local bad = bonds({ { 1001, 20014, 2005, "finalDamage" }, { 1002, 20015, 2006, "finalImmuneDamage" }, { 1003, 40001, 2005, "finalDamage" },
     { 2005, 20013, 1005, "atkSpeedpct" }, { 2004, 20012, 2008, "recoveryRate" } })
 check("every level of a Hero Bond counts in a fight", #bad == 0, table.concat(bad, " | "))
+-- a bonus for ultimates only is worth half as much on all damage, as everywhere in the mod
+bad = bonds({ { 1005, 40002, 2015, "baseIgnoreDef", "ignDefpct" }, { 2003, 30013, 2005, "finalDamage", nil, 2 },
+    { 2004, 20012, 2024, "shieldCorrect" }, { 2001, 10010, 2015, "baseIgnoreDef", "ignDefpct" },
+    { 3002, 60004, 2015, "baseIgnoreDef", "ignDefpct" } })
+check("bonds that ignore defence or strengthen ultimates and shields work", #bad == 0, table.concat(bad, " | "))
 report("hero_effects")
