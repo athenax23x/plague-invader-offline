@@ -188,7 +188,7 @@ if kind ~= "new" then
     local items, gifts, had = ConfigMgr.Get(ConfigData.BaseItem), {}, {}
     for i = 1, items:GetCount() do
         local row = items:GetByIndex(i)
-        if row and not had[row.id] then had[row.id] = true gifts[#gifts + 1] = { a = row.id, b = kind == "max" and 30 or 3 } end
+        if row and not had[row.id] then had[row.id] = true gifts[#gifts + 1] = { a = row.id, b = kind == "max" and row.type ~= ITEM_TYPE.Hero and 30 or 3 } end
     end
     where = "collection"
     try("collection", Server.Api.grant, gifts)
