@@ -17,9 +17,38 @@ Read [the fresh-session handoff](START-HERE.md) first. Treat this as a design an
 
 Numbers below are starting values for playtests. These decisions do not require stronger bots, new currencies or changes to combat stats.
 
-## Phase 1 · Watch the battle
+## Build 18 playtest revision · Direct control first
 
-**First patch.** Trace timing, then prototype speed in ordinary Arena behind a reversible setting. Scope dispatch by verified battle type. Keep PvE, existing combat effects, rewards and save data intact. Follow the [QA cases](QA.md). Introduce inspection in a separate small change once the timing path is understood.
+The owner played Build 18 on Android. The fight still felt like unattended Auto with extra buttons. The owner wants to read attack direction, then point a hero straight at a rival or a location. This revision supersedes conflicting controls and first-session sequencing in the original brief. Preserve A3–F3. Reuse Build 18. Defer new modes and permanent HUD additions.
+
+### One fight worth playing twice
+
+Prototype a rescue and counterattack in ordinary Arena. Start with a support hero in danger and a friendly damage dealer occupied by a frontliner. First watch Auto. Repeat from the same starting state. Show the attacker winding up. In one tactical pause let the player steer the support to a safe flank and direct the damage dealer at the exposed attacker. On resume, let both orders unfold together and watch the rival respond. Each ally gives up its next alternative action. The opponent can pursue or complete a legal hit. No guaranteed win.
+
+The signature playtest is **baiting a committed attack**. Find a real ability that locks a point or direction ahead of impact. Show its public wind-up, then freeze its danger footprint at the real commit event. Allow a hero to leave that area at its actual speed while a second hero turns on the caster. A late dodge can fail. A tracking shot still tracks. Never turn a targeted ability into a dodgeable one by drawing a circle. If no suitable skill can be verified, demonstrate breaking a real range check before commitment and record the precise limitation. Treat a new dodge, body block or interrupt rule as a separate proposal. Do not silently change damage or targeting rules.
+
+### Control the fight on the field
+
+1. Tap a living allied portrait or body. Slow to 0.1× by default, honoring C3 and any existing manual pause. Show a bright foot ring, a matching portrait rim and only that unit's relationships. Gold arrow outward for the current target, thin dashed red arrows inward from actual attackers aiming at it. Offset reciprocal arrows. Pulse on a verified impact, show a brief green cross from a real heal, and keep intent distinct from damage. Handle overlapping models, camera motion and high VFX. No walls of labels.
+2. Tap ground to move or tap an enemy to attack. Drag from an ally directly without preselection for the same actions. Resolve the release against the highlighted unit **before** ground projection. A friendly tap changes selection, Guard needs explicit intent. Preserve idle enemy inspection, ground drag to pan, pinch to zoom and native UI ownership. Never pass a canceled or invalid gesture through to a move, mecha action or ultimate.
+3. While aiming, preview **before release**. A chain of cyan chevrons starts at the hero's feet and follows the finger to a pulsing destination ring with a ghost footprint. Keep the marker visible around the thumb. Show a suggested bearing only if no actual route is available. Use a crosshair and enemy rim for attack. Invalid ground, control locks and invalid targets show a crossed marker with a short reason. Never imply a safe destination or a guaranteed hit without engine evidence.
+4. A valid release leaves a waypoint or target pin. In manual pause, keep one editable intent per hero, allow switching heroes, cancel or replace an intent, then resume together. Outside pause, exit selection-owned slowdown upon commit. Never release an independent pause. Revalidate on execution. Keep pending intent distinct from actual targeting. Shrink the route with real movement, pulse on arrival and show blocked, interrupted or expired orders briefly. Avoid instant Auto reversal before observable execution. No teleporting, permanent lock or free extra cast.
+5. Preserve individual priority through a confirmed legal action or explicit failure. Do not clear at entry to the skill function. Trace the actual chosen recipient, cast commitment and hit or miss independently. Do not recast on miss. Return to Auto after the action, preserving explicit stances. If an earlier cast cannot be interrupted, distinguish waiting from refusal. Keep both sides on the same rules.
+
+### Match the shipped interface
+
+- Restore the native battlefield composition. Remove the production grid, floating text plates and long attacker lists. Leave portraits, Behemoth, mecha, Skip and faction help unobstructed. Keep a single effective speed or pause state at the native speed control. Put CP and team actions behind one compact native entry. Keep advanced hero actions contextual. Hide diagnostic UI in normal play.
+- Inspect the real FairyGUI package and item identities, state controllers and scaling. Reuse the actual Arena button family seen on x5 and x1 for series selection with an anchored lobby slot. Use the combat toolbar family inside fights. Match font, contour, shadow, pressed and disabled states and touch bounds. Create fresh instances with only the intended listener. Never clone purchase or challenge handlers. If unavailable, report the missing resource and keep the native view usable.
+- Build 18 references in `mod/lua/Offline/` at `f30bf48` include the raw rectangle factory in `Pace.lua` (234–260), `Series.lua` (24–47), and the grid and text markers in `Tactics.lua` (199–247, 313–342). See `ClientFixes.lua` (195) for `UIPackage.CreateObject("公共ICON", "BtnCommon")` as a construction example only. Verify the exact skin in the client.
+- Treat the missing left faction badge as a separate defect. In the owner's sample the details still count four Reconstructors. Verify the source of the team badge, special faction count, ordinary aura eligibility and applied attributes independently. Never manufacture an ordinary aura or modify balance to make the badge appear.
+
+Run the [paired playtest and failure cases](QA.md) before claiming a gameplay improvement. Keep experimental behavior reversible. Report any missing client evidence in Indonesian.
+
+## Earlier phase plan · Regression reference
+
+### Phase 1 · Watch the battle
+
+**Original timing baseline.** Trace timing, then prototype speed in ordinary Arena behind a reversible setting. Scope dispatch by verified battle type. Keep PvE, existing combat effects, rewards and save data intact. Follow the [QA cases](QA.md). Introduce inspection in a separate small change once the timing path is understood.
 
 - Offer 0.25×, 0.5×, **0.75×**, 1×, 1.5× and 2×. Try 0.75× as the new PvP default after validation. Keep the original 1× behavior selectable and remember the player's base speed. Preserve the existing conditional 4× Skip path.
 - In [Boot.lua](https://github.com/athenax23x/plague-invader-offline/blob/be48682/mod/lua/Offline/Boot.lua#L329-L382) trace SetSpeedScale, SetTimeScale, SetAuto, BattleDeltaTime and skipUnsure into the actual client. The existing rush path proves neither fractional rates nor safe full pause. Inspect timer sources, RNG, fixed versus variable updates, frame limits, animations, effect expiry, victory checks and round setup.
@@ -34,10 +63,10 @@ Trace target acquisition, forced Auto, navigation, movement locks, skill selecti
 
 | Input | Result |
 | --- | --- |
-| Tap own portrait or unit | Inspect the hero and open individual actions using the chosen C3 setting |
-| Tap enemy | Inspect its public state, or choose it as the target of an armed command |
-| Drag selected hero onto an enemy, ally or legal ground | Request target, assist or reposition according to available abilities |
-| Tap Move then a location | Perform the same reposition without dragging |
+| Tap own portrait or unit | Select and reveal directional links using the chosen C3 setting |
+| Tap enemy | Direct the selected ally to attack, otherwise inspect or complete an explicit command |
+| Drag an ally onto an enemy or legal ground | Preview and request attack or movement on release |
+| Tap legal ground with an ally selected | Move directly without an extra mode button |
 | Drag empty ground or pinch | Pan or zoom. Cancel any uncommitted move on a pinch |
 | Hold portrait or use the ultimate button | Inspect details or release a ready ultimate. Make double-tap release optional |
 | Cancel, tap empty ground when idle, or choose Auto | Dismiss selection, restore speed or hand control back as indicated |
