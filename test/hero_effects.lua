@@ -31,6 +31,7 @@ BuffMgr.AddBuff = function(self, buff, ...)
     end
     return add(self, buff, ...)
 end
+api.save().pace = { rate = 1 }          -- look() reads the first 8 seconds of a fight, not 8 slowed-down ones
 local rivals = api.botTeams(1, 0)
 rivals[1].skin, rivals[1].titan = nil, nil
 
