@@ -4,6 +4,10 @@ Last reconciled 23 December 2026 (Antigravity High coordinator). [Start here](..
 
 ## Latest (Claude Code Cloud)
 
+`origin/feat/all-choices` `bb8529b`: the awaken window lights both paths; the player's Behemoth uses all three skills of each choice. Linux simulator: 126 cases, 124 passed, 2 explained; walks 8/8; Android and independent QA NOT RUN. **Waiting:** the owner's word for Build 17. See [ALL-CHOICES-bb8529b.md](ALL-CHOICES-bb8529b.md).
+
+Before it:
+
 `origin/feat/role-gear` `a36b458`: role armour on MAX, role filter on the line-up screen, both awakening paths for the player only, and potential, set, faction and collectible effects that work in a fight. Linux simulator: 125 cases, 123 passed, 2 explained; walks 8/8, `save.lua` 57,638/57,638; Android and independent QA NOT RUN. Build 16 made and sent unsigned. **Waiting:** the owner's phone run. See [HERO-EFFECTS-a36b458.md](HERO-EFFECTS-a36b458.md).
 
 Before it:
