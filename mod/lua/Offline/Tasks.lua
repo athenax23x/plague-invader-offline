@@ -11,13 +11,13 @@ return function(api)
                 accumulateValue = 0, achievementValue = 0, drawAchievementIDList = {}, achievement = {} }
             S.tasks = t
         end
-        local today, week = os.date("%Y%m%d"), os.date("%Y%U")
+        local today, week = os.date("%Y%m%d"), api.period("week")
         -- later than, not different from: a clock set back starts no new day or week
         if (t.day or "") < today then
             t.day, t.daily, t.claimed = today, {}, {}
             api.markDirty()
         end
-        if (t.week or "") < week then
+        if api.newDay(t.week, week) then
             t.week, t.weekValue, t.drawIDList = week, 0, {}
             api.markDirty()
         end

@@ -281,6 +281,19 @@ expect("a week later everything starts again", later.exchange == 0 and later.goo
 expect("and pays again", (ask("ProtoID_SignInReward")) and (ask("ProtoID_GetMonthFundGift", "id", 1)), S.signIn.no)
 shift = 0
 
+-- the weekly missions run from Monday to Sunday like the other weekly pages, over New Year too
+local function pointsOn(year, month, day)
+    shift = math.floor((realTime({ year = year, month = month, day = day, hour = 12 }) - realTime()) / 86400 + 0.5)
+    return daily().week
+end
+S.tasks.week = ""
+pointsOn(2026, 12, 28)
+S.tasks.weekValue = 300
+expect("Thursday, New Year and Sunday are one week", pointsOn(2026, 12, 31) == 300 and pointsOn(2027, 1, 1) == 300
+    and pointsOn(2027, 1, 3) == 300, S.tasks.weekValue)
+expect("Monday starts the next", pointsOn(2027, 1, 4) == 0, S.tasks.weekValue)
+shift = 0
+
 ---------------------------------------------------------------- Double Benefit runs out while playing
 S.monthCards = { c1 = { untilTime = os.time() + 20 * 86400 }, c3 = { untilTime = os.time() + 60 } }
 ask("ProtoID_Tick")
