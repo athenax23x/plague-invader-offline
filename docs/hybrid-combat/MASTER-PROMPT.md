@@ -4,7 +4,45 @@ Read [the fresh-session handoff](START-HERE.md) first. Treat this as a design an
 
 **Player experience.** I want to see who targets my healer, slow the fight, direct one tank to help and watch the opponent respond. Sometimes I want to watch a whole fight without touching the screen. Preserve Full Auto in every round, including unattended play. Keep the fight on the same battlefield as I switch between automatic play, individual orders and team commands.
 
-## Decisions confirmed by the owner
+## Combat redesign after Build 18
+
+**Design status.** The owner wants to replace the idle decision loop while retaining the game as a foundation. This is the current design for review. It supersedes conflicting one-shot instructions elsewhere in this folder. The first encounter, input gestures and timing below are prototypes. No Android result or new build is implied.
+
+### Current choices
+
+The post-playtest questionnaire reused letters from the original brief. Use the names below to keep both sets unambiguous.
+
+| Topic | Current direction |
+| --- | --- |
+| Control A3 | Hybrid. Switch between tactical command of five allies and direct movement and aiming for one hero during the same fight. |
+| Autonomy B3 | Basic AI fills unassigned actions. Explicit player objectives persist across casts and hero switches. B3 is the working interpretation of the spoken “P3”. |
+| Skill control C3 | Independent Auto or Manual for each controllable active skill. Treat passives and triggered effects separately. |
+| Combat scope D3 | Deep mechanical changes are in scope, including movement, spatial targeting, evasion and interception. Specify and verify each new rule. |
+| Depth E3 | Tactical planning, real-time execution and direct hero control. Keep the field readable without opening a grid of commands. |
+
+The owner endorsed tactical freeze and queues, combinations, attack telegraphs and counterplay, persistent orders and direct hero control. Keep the original principles of legal movement, free individual actions, priced team commands, pause, gear limits, equal rules and camera options.
+
+### The first playable encounter
+
+Before the first simulation step, choose Auto, Semi-Auto or Manual on formation. Auto retains the existing unattended experience. Semi-Auto may acquire targets and use enabled skills until the player overrides them. In Manual the player chooses the opening, explicit objectives and skill automation. Prototype a paused deployment before either side advances. The same fight continues when changing control. Preserve the prior mode on return from direct control.
+
+**Proposed opening.** An enemy healer stands on the left, a dangerous ranged attacker on the right, a tank in front. The player can send the assassin straight to the right, or bait the tank toward an exposed friendly shooter and dive left when the tank commits. A support can reserve its heal for the diver even when a different ally is lower. The shooter can step sideways without forgetting its locked target. A rival that stays home to protect its support leaves a different lane open. Each decision trades time, position, range or a real cooldown. The opening should work with no scripted deaths, target immunity or forced outcomes.
+
+1. In tactical view tap or drag an ally. Drag to a point to move, or onto a hostile to lock it. Aim a particular ability from its contextual skill icon to choose a legal unit, ground point or direction. A ground move must never accidentally consume a dash. Show the queued route, destination, actual skill reach and legal targets before committing.
+2. In pause, edit the next steps of several allies. For the pilot, try a two-step sequence per hero, such as move to the flank then use a chosen leap. Explicitly append, replace or cancel. Store the persistent attack objective separately. Do not erase it when the player moves. Revalidate each step at execution. No cost for a preview. Resolve a failed step visibly and cancel dependent actions.
+3. During play, hold an allied portrait to take direct control. Use analog movement and contextual skill aiming. Released movement stops steering. No snap back to a previous waypoint. Other allies keep their own plans. Hand back control or switch heroes without clearing the team's orders. Selection slow motion belongs to planning, never to the entire period of possession.
+4. Let real interactions create combos. A displacement changes who is inside a later blast. A legal stun can stop an interruptible wind-up. A sidestep can escape a locked area, while a tracking projectile may follow. Test one explicitly blockable projectile and one piercing or tracking exception before broadening the rule. No automatic combo multiplier.
+
+### Implementation boundary
+
+- **Reuse where verified.** Existing models, rigs, animations, battle environment, VFX, sound, icons, progression, gear, faction modifiers, match setup and settlement. Bind animation events to the new decision and impact rules. Reuse real packaged UI controls. Add a small number of purpose-built world markers or aiming assets where a suitable native resource does not exist. Never substitute generic text rectangles for missing controls.
+- **Replace decision authority in the experimental Arena path.** Give each unit one controller. Native hard restrictions and committed actions apply first, followed by valid direct input, explicit orders, compatible team instructions and finally AI for unassigned actions. Separate locomotion, attack objective, queued casts and skill policy. A move can delay a shot without deleting the target. A locked shooter holds position out of range unless pursuit is allowed. A taunt temporarily takes precedence. Restore the old objective if legal after release. Death, invalidation or explicit cancellation ends it. Clean up on Skip and fight exit.
+- **Trace skill resolution.** For one real hero per role record ID, skill ID, native selection rule, when targets are read again, cast point, displacement, hit validation, actual recipient, resource spend and cooldown. An assassin's leap destination may be computed independently from the basic attack target. A heal may independently search for the lowest HP. Change the responsible selector or resolver for that skill. Do not fake success by moving the model or changing HP after the fact.
+- **Build 18 evidence.** In `Orders.lua` lines 95–104, a new walk replaces the individual attack. Lines 143–150 gate an ultimate. Lines 272–278 discard the individual attack at entry to UseSkill. `test/orders.lua` lines 101–115 sample the target before native use and expect release after one attack. Keep this as a legacy case scoped to the appropriate mode. Add persistent-mode tests through actual effects.
+- **Escalate by capability.** Start with an isolated Arena controller driving verified client movement and skill routines. If native code unconditionally overwrites results, identify the exact boundary and prototype a replacement resolver for one skill in isolation. If even that requires a separate combat simulation, document the missing access, animation synchronization and settlement costs. Do not declare a control supported based on a HUD, simulator stub or a changed targeting arrow. Leave the legacy path available.
+- **First milestone.** Demonstrate the [paired cases](QA.md) with an assassin, shooter and healer in a normal five-unit formation, against the same enemy team. Prototype only the necessary input and visual feedback. Verify one hero switch and one outcome-changing spatial play on Android before expanding to other heroes or modes. Keep unresolved controls explicitly experimental.
+
+## Original decisions retained from the first questionnaire
 
 | ID | Required behavior |
 | --- | --- |
@@ -19,21 +57,21 @@ Numbers below are starting values for playtests. These decisions do not require 
 
 ## Build 18 playtest revision · Direct control first
 
-The owner played Build 18 on Android. The fight still felt like unattended Auto with extra buttons. The owner wants to read attack direction, then point a hero straight at a rival or a location. This revision supersedes conflicting controls and first-session sequencing in the original brief. Preserve A3–F3. Reuse Build 18. Defer new modes and permanent HUD additions.
+The owner played Build 18 on Android. The fight still felt like unattended Auto with extra buttons. The owner wants to read attack direction, then point a hero straight at a rival or a location. This revision supersedes conflicting controls and first-session sequencing in the original brief. Preserve A3–F3. Reuse the verified Build 18 foundations. Defer other PvP playlists and permanent HUD additions.
 
 ### One fight worth playing twice
 
 Prototype a rescue and counterattack in ordinary Arena. Start with a support hero in danger and a friendly damage dealer occupied by a frontliner. First watch Auto. Repeat from the same starting state. Show the attacker winding up. In one tactical pause let the player steer the support to a safe flank and direct the damage dealer at the exposed attacker. On resume, let both orders unfold together and watch the rival respond. Each ally gives up its next alternative action. The opponent can pursue or complete a legal hit. No guaranteed win.
 
-The signature playtest is **baiting a committed attack**. Find a real ability that locks a point or direction ahead of impact. Show its public wind-up, then freeze its danger footprint at the real commit event. Allow a hero to leave that area at its actual speed while a second hero turns on the caster. A late dodge can fail. A tracking shot still tracks. Never turn a targeted ability into a dodgeable one by drawing a circle. If no suitable skill can be verified, demonstrate breaking a real range check before commitment and record the precise limitation. Treat a new dodge, body block or interrupt rule as a separate proposal. Do not silently change damage or targeting rules.
+The signature playtest is **baiting a committed attack**. Find a real ability that locks a point or direction ahead of impact. Show its public wind-up, then freeze its danger footprint at the real commit event. Allow a hero to leave that area at its actual speed while a second hero turns on the caster. A late dodge can fail. A tracking shot still tracks. Never turn a targeted ability into a dodgeable one by drawing a circle. If no suitable skill can be verified, demonstrate breaking a real range check before commitment and record the precise limitation. Separate original behavior from newly designed Manual rules in each test. Do not silently change damage or targeting rules.
 
 ### Control the fight on the field
 
 1. Tap a living allied portrait or body. Slow to 0.1× by default, honoring C3 and any existing manual pause. Show a bright foot ring, a matching portrait rim and only that unit's relationships. Gold arrow outward for the current target, thin dashed red arrows inward from actual attackers aiming at it. Offset reciprocal arrows. Pulse on a verified impact, show a brief green cross from a real heal, and keep intent distinct from damage. Handle overlapping models, camera motion and high VFX. No walls of labels.
 2. Tap ground to move or tap an enemy to attack. Drag from an ally directly without preselection for the same actions. Resolve the release against the highlighted unit **before** ground projection. A friendly tap changes selection, Guard needs explicit intent. Preserve idle enemy inspection, ground drag to pan, pinch to zoom and native UI ownership. Never pass a canceled or invalid gesture through to a move, mecha action or ultimate.
 3. While aiming, preview **before release**. A chain of cyan chevrons starts at the hero's feet and follows the finger to a pulsing destination ring with a ghost footprint. Keep the marker visible around the thumb. Show a suggested bearing only if no actual route is available. Use a crosshair and enemy rim for attack. Invalid ground, control locks and invalid targets show a crossed marker with a short reason. Never imply a safe destination or a guaranteed hit without engine evidence.
-4. A valid release leaves a waypoint or target pin. In manual pause, keep one editable intent per hero, allow switching heroes, cancel or replace an intent, then resume together. Outside pause, exit selection-owned slowdown upon commit. Never release an independent pause. Revalidate on execution. Keep pending intent distinct from actual targeting. Shrink the route with real movement, pulse on arrival and show blocked, interrupted or expired orders briefly. Avoid instant Auto reversal before observable execution. No teleporting, permanent lock or free extra cast.
-5. Preserve individual priority through a confirmed legal action or explicit failure. Do not clear at entry to the skill function. Trace the actual chosen recipient, cast commitment and hit or miss independently. Do not recast on miss. Return to Auto after the action, preserving explicit stances. If an earlier cast cannot be interrupted, distinguish waiting from refusal. Keep both sides on the same rules.
+4. A valid release leaves a waypoint or target pin. In manual pause, edit the queue per hero, switch heroes, then resume together. Outside pause, exit selection-owned slowdown upon commit. Never release an independent pause. Revalidate on execution. Keep pending intent distinct from actual targeting. Shrink the route with real movement, pulse on arrival and show blocked, interrupted or expired orders briefly. Avoid instant Auto reversal before observable execution. No unauthorized teleport or free extra cast.
+5. Preserve individual priority through a confirmed legal action or explicit failure. Do not clear at entry to the skill function. Trace the actual chosen recipient, cast commitment and hit or miss independently. Do not recast on miss. Complete one-time casts independently of persistent orders. Return a unit to Auto only when explicitly requested or when it has no assigned job under the selected policy. If an earlier cast cannot be interrupted, distinguish waiting from refusal. Keep both sides on the same rules.
 
 ### Match the shipped interface
 
@@ -68,10 +106,10 @@ Trace target acquisition, forced Auto, navigation, movement locks, skill selecti
 | Drag an ally onto an enemy or legal ground | Preview and request attack or movement on release |
 | Tap legal ground with an ally selected | Move directly without an extra mode button |
 | Drag empty ground or pinch | Pan or zoom. Cancel any uncommitted move on a pinch |
-| Hold portrait or use the ultimate button | Inspect details or release a ready ultimate. Make double-tap release optional |
+| Hold portrait or use a skill icon | Take direct control or aim the selected skill, respectively |
 | Cancel, tap empty ground when idle, or choose Auto | Dismiss selection, restore speed or hand control back as indicated |
 
-Preview orders during pause. Keep only the latest individual order per hero. Validate again at execution. Explain a rejected order briefly and avoid charging CP for it. Return to automatic behavior after a one-shot instruction unless the player explicitly holds an ultimate or locks a stance. No invented taunt, shield, heal or interrupt. Preserve casting and range rules. A hero can still be stunned, killed or interrupted.
+Preview orders during pause. Distinguish a new replacement from a queued step. Validate again at execution. Explain a rejected order briefly and avoid charging CP for it. A one-shot action can end without clearing an ongoing target lock or a Manual skill setting. No invented taunt, shield, heal or interrupt. Preserve casting and range rules. A hero can still be stunned, killed or interrupted.
 
 Add Hold and Release Ultimate, then a manual Behemoth call when ready. Later try conditional rules and synchronized ultimates with a visible fallback if a participant cannot act. Consider Aggressive, Defensive, Balanced, Guardian, Assassin, Support and Hold Position stances. Test target priorities for nearest, lowest HP, highest attack, highest energy, healer, backline, carry and marked enemy using information actually available.
 
