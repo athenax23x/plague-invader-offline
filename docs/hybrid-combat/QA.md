@@ -2,14 +2,24 @@
 
 Use with [the master prompt](MASTER-PROMPT.md). The checks below are proposed acceptance criteria. Synthetic probes are identified separately. They cannot establish phone behavior.
 
-## Manual mode requires a different combat result
+## First checkpoint · Separate the effects of placement and manual aim
+
+Use the same match seed, arena, five heroes, levels, gear, active faction bonuses, combat rate and locked opponent for all runs. The same fixture should give repeatable results. Run these comparisons before adding any joystick controls.
+
+1. **Placement only.** Auto skills on. Start the same assassin on opposite legal flanks with all other positions held fixed. Verify actual world positions after entrance and at the first targeting tick. Compare path, time to contact and actual victim in a fixture where both choices are meaningful. An initial model offset erased on the next tick fails. No hidden stat modifiers.
+2. **Aim only.** Keep positions identical. Compare an Auto cast with two legal Manual choices at the same simulation time. Record caster, skill ID, selected target or point, actual recipient, HP or status change, cooldown and resource spend. Check the same skill can be held and canceled without spending. Test a support choosing the higher-HP ally and an assassin choosing between two backliners.
+3. **Formation integrity.** Verify swap, invalid drop, double occupancy, portrait identity, faction badges and actual bonuses, round retry, BO3 intermission, prior saves, mirror orientation and untouched PvE. Auto must finish unattended. Confirm no grid after start, no idle menu over the battlefield and no manual skill fired by AI.
+4. **Release evidence.** Show the same Android encounter before and after each single change. Report simulation-only evidence separately. No forced win, hidden attack bonus or fabricated hit.
+
+## Further tests for advanced control
+
 
 Run the following tests on the integrated client. A mock can exercise command state, but cannot establish native action, motion, damage, healing or Android touch fidelity. Compare the same starting positions, gear, RNG and time of command. Record selected unit IDs, actual recipients and timing. Use a fixed opponent first, then repeat against the live opposing AI. Do not disable enemy skills, damage or crowd control for the final acceptance run.
 
 | Test | Required evidence |
 | --- | --- |
 | Legacy Auto | No interaction required, no planning pause, matching baseline at the same rate and seed. Verify no manual orders or UI leak into the next round or PvE. |
-| First decision | Choose Manual before combat. No pre-emptive AI movement or ultimate before the initial plan starts. Verify Semi-Auto independently. |
+| First decision | Lock formation before combat. No movement before Start. Basic movement and attacks resume on Start. Verify mixed per-skill overrides independently. |
 | Assassin left vs right | Two runs varying only the chosen legal backliner. Inspect actual landing point and target-specific effect. A changed crosshair with the original victim fails. Include a target that dies during approach. |
 | Shooter under pressure | Ignore the closer tank for at least three legal attacks on the selected target. Sidestep, switch to another hero and return. Verify recorded attack recipients, natural cadence, range and lock. Repeat with taunt, expiration and explicit cancellation. |
 | Chosen heal | Two injured allies in legal range. Select the higher-HP ally. Verify who actually receives the single-target heal, HP delta, cost and cooldown. Repeat with an invalid recipient. Do not silently select the lowest ally. |
