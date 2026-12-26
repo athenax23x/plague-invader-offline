@@ -4,7 +4,11 @@ Last reconciled 23 December 2026 (Antigravity High coordinator). [Start here](..
 
 ## Latest (Claude Code Cloud)
 
-`origin/fix/behemoth-effects` `61cbbf2`: the five fixes the owner asked for (weekly missions, gear over 100, heroes over the limit, Behemoth choices and passives), then a one-round audit of everything that counts in a fight, no code changed for it. Both awakening paths and every kind of watch skill come out in fights; four findings: PvP bonuses are not used in PvP fights, Hero Bonds count only their last level, five of 21 bonds do nothing or half, and Fairy Lamp does not reach the Behemoth. Linux simulator: 126 cases, 124 passed, 2 explained; walks 8/8, `save.lua` 57,638/57,638; Android and independent QA NOT RUN. **Waiting:** the owner's word on the four findings; Build 17 is authorised and not made yet. See [BATTLE-AUDIT-61cbbf2.md](BATTLE-AUDIT-61cbbf2.md).
+`origin/fix/behemoth-collectible` `be48682`: the four findings of the battle audit are fixed (PvP bonuses in PvP fights, all levels and effects of the Hero Bonds, Fairy Lamp for Behemoths). Linux simulator: 126 cases, 124 passed, 2 explained; walks 8/8; Android and independent QA NOT RUN. Build 17 made and sent unsigned. **Waiting:** the owner's phone run. See [BATTLE-FIXES-be48682.md](BATTLE-FIXES-be48682.md).
+
+Before it:
+
+`origin/fix/behemoth-effects` `61cbbf2`: the five fixes the owner asked for (weekly missions, gear over 100, heroes over the limit, Behemoth choices and passives), then a one-round audit of everything that counts in a fight, no code changed for it. Both awakening paths and every kind of watch skill come out in fights; four findings: PvP bonuses are not used in PvP fights, Hero Bonds count only their last level, five of 21 bonds do nothing or half, and Fairy Lamp does not reach the Behemoth. Linux simulator: 126 cases, 124 passed, 2 explained; walks 8/8, `save.lua` 57,638/57,638; Android and independent QA NOT RUN. The findings are fixed in the entry above. See [BATTLE-AUDIT-61cbbf2.md](BATTLE-AUDIT-61cbbf2.md).
 
 Before it:
 
