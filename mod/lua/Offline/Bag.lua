@@ -171,6 +171,15 @@ return function(api)
         end
         if #list == 0 then return no() end
         if not api.coresFit(list) then return no(1610) end      -- board and bag of the cores are full
+        local heroes = 0                                        -- those who do not fit stay in their boxes
+        for _, r in ipairs(list) do if (cfg("BaseItem", r.a) or {}).type == ITEM_TYPE.Hero then heroes = heroes + r.b end end
+        if heroes > 0 then
+            for _ in pairs(api.save().heroes) do heroes = heroes + 1 end
+            if heroes > HeroModel.MaxHaveNum() then
+                GlobalFunc.ShowTipWin(L(213042))                -- "Your Hero Bag is full ..."
+                return no()
+            end
+        end
         api.addItem(itemId, -count)
         -- some AFK tickets pay in fragments; too few for a whole item leave the list empty and wait in the bag
         if kind == AFK then list = api.assemble(list) else api.grant(list) end

@@ -136,7 +136,30 @@ api.save().gear.rune[5] = { id = 5, equipId = math.floor(below.id / 100), qualit
     starExp = 0, heroId = 0, count = 300 * (below.equipCount + 1) }
 had = pieces("rune")
 api.H.ProtoID_RuneUpLv({ idListStr = "5", countListStr = "300" })
+frames(5)
 expect("300 merged at once", pieces("rune") == had + 300 and not api.save().gear.rune[5], pieces("rune") - had)
+
+-- heroes above the limit: a box stays closed, a reward is paid all the same
+local function heroCount() local n = 0 for _ in pairs(api.save().heroes) do n = n + 1 end return n end
+local some = api.copy(select(2, next(api.save().heroes)))
+for i = 1, HeroModel.MaxHaveNum() - 5 - heroCount() do
+    api.save().heroes[900000 + i] = api.copy(some)
+    api.save().heroes[900000 + i].id = 900000 + i
+end
+clear()
+r = use(55001, 300)
+expect("ten heroes and five places: the shards stay", not r and heroCount() == HeroModel.MaxHaveNum() - 5
+    and api.save().items[55001] == 300, heroCount())
+clear()
+r = use(55001, 150)
+expect("five heroes fill the places", r and heroCount() == HeroModel.MaxHaveNum(), heroCount())
+local prize
+for i = 1, items:GetCount() do
+    local c = items:GetByIndex(i)
+    if not prize and c and c.type == ITEM_TYPE.Hero and api.cfg("BaseHero", c.effectValue2) then prize = c.id end
+end
+api.grant({ { a = prize, b = 3 } })
+expect("a prize of three heroes comes on top", heroCount() == HeroModel.MaxHaveNum() + 3, heroCount())
 
 -- and every other item with a button, sent the way the window sends it
 local tested, failed = 0, {}
