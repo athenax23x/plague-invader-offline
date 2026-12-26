@@ -25,7 +25,8 @@ return function(Server, log)
     end
     local function each(list, ...) for _, fn in ipairs(list) do safe("hook", fn, ...) end end
 
-    -- the player's choices; on: false brings back the speed of the game itself. pick: what choosing a hero does to time
+    -- the player's choices; on: false brings back the speed of the game itself. pick: what choosing a hero does to time.
+    -- rival: how well the opponent commands (Command.lua). behemoth: true when it waits for the player's call
     function pace.settings()
         local S = api.save()
         if type(S.pace) ~= "table" then S.pace = {} end
@@ -35,6 +36,8 @@ return function(Server, log)
         for _, r in ipairs(RATES) do known = known or r == s.rate end
         if not known then s.rate = DEFAULT end
         if s.pick ~= "pause" and s.pick ~= "none" then s.pick = "slow" end
+        if s.rival ~= "off" and s.rival ~= "easy" and s.rival ~= "hard" then s.rival = "normal" end
+        s.behemoth = s.behemoth == true
         return s
     end
     function pace.set(key, value)
