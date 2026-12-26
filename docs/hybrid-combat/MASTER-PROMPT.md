@@ -8,7 +8,19 @@ Read [the fresh-session handoff](START-HERE.md) first. Treat this as a design an
 
 **Design status.** The owner wants to replace the idle decision loop while retaining the game as a foundation. This is the current design for review. It supersedes conflicting one-shot instructions elsewhere in this folder. The first encounter, input gestures and timing below are prototypes. No Android result or new build is implied.
 
-### Current choices
+### Start with placement and two skill settings
+
+The latest owner direction puts formation first. The reference is the freedom to place a small squad before an auto-battle. Keep the existing 3D Arena, roster, faction rules and equipment. The player should be able to win through placement alone with skills on Auto. No shop, economy, new match currency or mandatory joystick is required. Preserve legacy combat as a reversible fallback. Treat the following board size, controls and example as design proposals to playtest.
+
+1. **Scout.** Show the visible opponent in its actual starting locations with a clear orientation. In the pilot, fix its formation before the player arranges allies. Do not secretly recalculate rival stats, scouting or placement in response to every drag.
+2. **Deploy.** Try five columns by three rows per side, five allied heroes and empty spaces. Overlay a temporary snapping grid on the floor of the actual Arena. Drag to an empty legal cell, drag to swap or tap a hero and a destination. Show range, opening path and likely first contact for the selected unit only. Give a clear warning for collision or blocked cells. Preview is conditional on enemy movement. Never imply a guaranteed target.
+3. **Choose skills.** Present only Auto and Manual at formation. Both start from the same board and use automatic locomotion and basic attacks without further input. Auto handles eligible active skills. Manual reserves player-directed active skills for timing and aiming. A per-skill override allows a mixed setup without a third chooser. Keep passive effects automatic. A separate option can expose direct hero control later. None of these settings may erase a placement.
+4. **Fight.** Hide the grid when combat begins. Keep continuous real-time movement in world space. Use the existing portraits for skills. Hold a ready portrait to aim the default active skill, pick another eligible skill contextually if needed, drag to a legal unit, point or direction, release to commit or return to cancel. Provide tap selection as an alternative. Slow only while aiming if enabled. Revalidate at cast. The recipient, timing, range and effect must agree with the preview. Auto and Manual share the same rules.
+5. **Learn.** Keep the next round's formation editable. Show actual first target and first meaningful skill result in playtest evidence. Swapping just the assassin from the left flank to the right should alter a reproducible opening without changing stats. Try the same board twice with different aim. Both experiments must be possible without steering a hero.
+
+**Code boundary at f30bf48.** In `mod/lua/Offline/Battle.lua` lines 26–47 and 82–93, heroes enter through HeroCfgToHeroInfo with a formation slot and isPos set to zero. Explicit posX and posY in the monster path (lines 143–150) do not prove hero support. Trace the actual hero spawn, entry animation, regroup and first AI tick in the merged client. Preserve the native slot and hero identity separately from the deployment cell. Do not send 15 new slot IDs through a five-hero system. Map validated cells to walkable world coordinates before first acquisition on both sides. Verify that physical positions survive formation initialization, and include deployment in the locked round snapshot used by startBattle. Keep old saves valid. Never emulate deployment by teleporting after combat starts. If the engine resets placement, solve that boundary before polishing the board.
+
+### Advanced controls retained from the previous discussion
 
 The post-playtest questionnaire reused letters from the original brief. Use the names below to keep both sets unambiguous.
 
@@ -22,9 +34,9 @@ The post-playtest questionnaire reused letters from the original brief. Use the 
 
 The owner endorsed tactical freeze and queues, combinations, attack telegraphs and counterplay, persistent orders and direct hero control. Keep the original principles of legal movement, free individual actions, priced team commands, pause, gear limits, equal rules and camera options.
 
-### The first playable encounter
+### Follow-up encounter with advanced controls
 
-Before the first simulation step, choose Auto, Semi-Auto or Manual on formation. Auto retains the existing unattended experience. Semi-Auto may acquire targets and use enabled skills until the player overrides them. In Manual the player chooses the opening, explicit objectives and skill automation. Prototype a paused deployment before either side advances. The same fight continues when changing control. Preserve the prior mode on return from direct control.
+Use the two skill settings above. Combine per-skill overrides to play semi-automatically. Keep advanced possession optional. Prototype a planning pause if desired. The same fight continues when switching control. Preserve the prior skill policy on return from direct control.
 
 **Proposed opening.** An enemy healer stands on the left, a dangerous ranged attacker on the right, a tank in front. The player can send the assassin straight to the right, or bait the tank toward an exposed friendly shooter and dive left when the tank commits. A support can reserve its heal for the diver even when a different ally is lower. The shooter can step sideways without forgetting its locked target. A rival that stays home to protect its support leaves a different lane open. Each decision trades time, position, range or a real cooldown. The opening should work with no scripted deaths, target immunity or forced outcomes.
 
@@ -40,7 +52,7 @@ Before the first simulation step, choose Auto, Semi-Auto or Manual on formation.
 - **Trace skill resolution.** For one real hero per role record ID, skill ID, native selection rule, when targets are read again, cast point, displacement, hit validation, actual recipient, resource spend and cooldown. An assassin's leap destination may be computed independently from the basic attack target. A heal may independently search for the lowest HP. Change the responsible selector or resolver for that skill. Do not fake success by moving the model or changing HP after the fact.
 - **Build 18 evidence.** In `Orders.lua` lines 95–104, a new walk replaces the individual attack. Lines 143–150 gate an ultimate. Lines 272–278 discard the individual attack at entry to UseSkill. `test/orders.lua` lines 101–115 sample the target before native use and expect release after one attack. Keep this as a legacy case scoped to the appropriate mode. Add persistent-mode tests through actual effects.
 - **Escalate by capability.** Start with an isolated Arena controller driving verified client movement and skill routines. If native code unconditionally overwrites results, identify the exact boundary and prototype a replacement resolver for one skill in isolation. If even that requires a separate combat simulation, document the missing access, animation synchronization and settlement costs. Do not declare a control supported based on a HUD, simulator stub or a changed targeting arrow. Leave the legacy path available.
-- **First milestone.** Demonstrate the [paired cases](QA.md) with an assassin, shooter and healer in a normal five-unit formation, against the same enemy team. Prototype only the necessary input and visual feedback. Verify one hero switch and one outcome-changing spatial play on Android before expanding to other heroes or modes. Keep unresolved controls explicitly experimental.
+- **After placement and skill direction work.** Demonstrate the [paired cases](QA.md) with an assassin, shooter and healer in a normal five-unit formation, against the same enemy team. Prototype only the necessary input and visual feedback. Verify one hero switch and one outcome-changing spatial play on Android before expanding to other heroes or modes. Keep unresolved controls explicitly experimental.
 
 ## Original decisions retained from the first questionnaire
 
@@ -59,7 +71,7 @@ Numbers below are starting values for playtests. These decisions do not require 
 
 The owner played Build 18 on Android. The fight still felt like unattended Auto with extra buttons. The owner wants to read attack direction, then point a hero straight at a rival or a location. This revision supersedes conflicting controls and first-session sequencing in the original brief. Preserve A3–F3. Reuse the verified Build 18 foundations. Defer other PvP playlists and permanent HUD additions.
 
-### One fight worth playing twice
+### Additional encounter to test spatial counterplay
 
 Prototype a rescue and counterattack in ordinary Arena. Start with a support hero in danger and a friendly damage dealer occupied by a frontliner. First watch Auto. Repeat from the same starting state. Show the attacker winding up. In one tactical pause let the player steer the support to a safe flank and direct the damage dealer at the exposed attacker. On resume, let both orders unfold together and watch the rival respond. Each ally gives up its next alternative action. The opponent can pursue or complete a legal hit. No guaranteed win.
 
