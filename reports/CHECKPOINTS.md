@@ -4,6 +4,8 @@ Last reconciled 23 December 2026 (Antigravity High coordinator). [Start here](..
 
 ## Latest (Claude Code Cloud)
 
+Audit of the whole code at `bb8529b`, no code changed: three bugs that lose the player's progress or items were proven in the Linux simulator (weekly missions around the New Year, more than 100 gear pieces at once, heroes above 1000). **Waiting:** the owner's choice of what to fix. See [AUDIT-bb8529b.md](AUDIT-bb8529b.md).
+
 `origin/feat/all-choices` `bb8529b`: the awaken window lights both paths; the player's Behemoth uses all three skills of each choice. Linux simulator: 126 cases, 124 passed, 2 explained; walks 8/8; Android and independent QA NOT RUN. **Waiting:** the owner's word for Build 17. See [ALL-CHOICES-bb8529b.md](ALL-CHOICES-bb8529b.md).
 
 Before it:
