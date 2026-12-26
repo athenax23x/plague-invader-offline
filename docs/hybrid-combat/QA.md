@@ -2,6 +2,24 @@
 
 Use with [the master prompt](MASTER-PROMPT.md). The checks below are proposed acceptance criteria. Synthetic probes are identified separately. They cannot establish phone behavior.
 
+## Manual mode requires a different combat result
+
+Run the following tests on the integrated client. A mock can exercise command state, but cannot establish native action, motion, damage, healing or Android touch fidelity. Compare the same starting positions, gear, RNG and time of command. Record selected unit IDs, actual recipients and timing. Use a fixed opponent first, then repeat against the live opposing AI. Do not disable enemy skills, damage or crowd control for the final acceptance run.
+
+| Test | Required evidence |
+| --- | --- |
+| Legacy Auto | No interaction required, no planning pause, matching baseline at the same rate and seed. Verify no manual orders or UI leak into the next round or PvE. |
+| First decision | Choose Manual before combat. No pre-emptive AI movement or ultimate before the initial plan starts. Verify Semi-Auto independently. |
+| Assassin left vs right | Two runs varying only the chosen legal backliner. Inspect actual landing point and target-specific effect. A changed crosshair with the original victim fails. Include a target that dies during approach. |
+| Shooter under pressure | Ignore the closer tank for at least three legal attacks on the selected target. Sidestep, switch to another hero and return. Verify recorded attack recipients, natural cadence, range and lock. Repeat with taunt, expiration and explicit cancellation. |
+| Chosen heal | Two injured allies in legal range. Select the higher-HP ally. Verify who actually receives the single-target heal, HP delta, cost and cooldown. Repeat with an invalid recipient. Do not silently select the lowest ally. |
+| Independent skills | Reserve a Manual active skill while another runs automatically. Check a basic attack cannot consume the reserve. Use the reserved skill once. Preserve passive triggers. |
+| Queued play | Move then cast on one ally and retarget a second while paused. Resume together. Check order, cancellation, a failed prerequisite and no double spend. |
+| Possession | Steer a hero away from its previous route, release, switch and return. Verify real displacement and no rubber-banding. The other four allies retain their instructions. |
+| Spatial rules | Test a committed area attack with early and late evasions, a tracking exception and a verified interruptible cast. For a new intercept rule, compare a blocker in and out of the projectile path, including a piercing exception. |
+
+Report capability per hero and skill as verified on Android, observed in simulation, blocked or untested. Identify any new mechanic and its effect on both teams. If a test only changes input, animation or labels, the corresponding gameplay feature remains unproven.
+
 ## Build 18 playtest follow-up
 
 **A playable difference is the primary acceptance criterion.** Record the same starting fight with the same stats, teams, RNG, opponent settings and simulation tick for input. Use a controlled fixture without random opponents changing between attempts. Retain full traces privately. Compare these runs.
@@ -18,7 +36,7 @@ Verify movement and targeting separately first. A route animation alone fails. A
 ### Reproduce against f30bf48 before patching
 
 - A synthetic Lua run of the actual Tactics and Orders modules with stubbed camera, input and native calls found that selection plus a ground tap without Move gave no order. Dragging the selected ally onto an enemy gave a move to its coordinates. A direct tap on that enemy produced an attack request. Cover all three paths and dragging an unselected ally. Check release over UI, stale targets, canceled input, overlap, pinch and zoom.
-- In this fixture the attack order was already absent inside a stubbed native UseSkill that returned false. Inspect `Orders.lua` lines 272–295 against real engine events. Native failure semantics are unverified. Add tests for busy hero, taunt, late death, failed cast, successful cast with a miss, and Auto regaining control. Verify selection pause does not hide execution indefinitely.
+- In this fixture the attack order was already absent inside a stubbed native UseSkill that returned false. Inspect `Orders.lua` lines 272–295 against real engine events. Native failure semantics are unverified. Add tests for busy hero, taunt, late death, failed cast, successful cast with a miss, and explicitly handing control back to Auto. Verify selection pause does not hide execution indefinitely.
 - Test the HUD on a tall phone and 16:9. Record idle, selection, live preview, release, execution and return to Auto. Include one crowded fight with three threats, a large Behemoth and a cinematic. Verify direction at a glance, legible endpoint outside thumb, speed display, button press states, no clipped names and no UI blocking native taps. Test lobby series selector separately.
 - Repeat the same four-Reconstructor lineup on Build 17 and 18, with tactics on and off where available. Swap sides. Compare a mixed team and a normal aura. Capture raw faction counts, badge item or controller, help panel, enabled thresholds and resulting attributes. The screenshot shows four in detail with no ordinary aura. A blank badge alone proves neither lost buffs nor when the bug began.
 - Isolate other Build 18 probe findings in separate regressions. Deliver a delayed R1 result after R2 starts and assert no extra settlement. Reset input after four synthetic touch failures and start a fresh fight. Replace a paused team order before a tick and count CP. Check all heroes guarding, rival AI switched off mid-plan, manual Behemoth during rush and a targetless move outside Arena. Preserve unrelated native behavior.
