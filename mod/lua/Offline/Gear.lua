@@ -293,7 +293,7 @@ return function(api)
         local isSet = setId or (c and c.attrId == 0)
         local added = {}
         if isSet then
-            for i = 1, math.min(count, 100) do
+            for i = 1, count do
                 sets[i] = setId or randomSet(equipId, quality) or 0
                 added[i] = addRune(equipId, quality, sets[i])
             end
@@ -326,7 +326,7 @@ return function(api)
             end
             added[1] = record(kind, g)
         end
-        for _ = 1, kind == "toy" and 0 or math.min(count, 100) do
+        for _ = 1, kind == "toy" and 0 or count do
             local g = { id = newId(), star = 0, heroId = 0, equipId = math.floor(cfgId / 100), quality = cfgId % 100 }
             g.skills = rollSkills(g)
             G()[kind][g.id] = g

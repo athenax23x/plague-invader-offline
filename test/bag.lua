@@ -111,6 +111,33 @@ local after = 0
 for _, g in pairs(api.save().gear.rune) do after = after + (g.count or 1) end
 expect("random gear becomes gear", after == gear + 2 and not api.save().items[30030], after - gear)
 
+-- however many are opened or merged at once, every piece arrives
+local function pieces(kind, all)
+    local n = 0
+    for _, g in pairs(api.save().gear[kind]) do if all or (g.setId or 0) > 0 then n = n + (g.count or 1) end end
+    return n
+end
+clear()
+local had = pieces("equip", true)
+r, why = use(45001, 300 * items:GetById(45001).synthesisCount)
+expect("300 watches from shards", r and total(r) == 300 and pieces("equip", true) == had + 300, why or pieces("equip", true) - had)
+had = pieces("rune")
+r, why = use(52166, 300, 1114001)
+expect("300 boxes of rainbow gear", r and pieces("rune") == had + 300, why or pieces("rune") - had)
+local below                                                     -- a plain piece whose next colour is a set piece
+local colours = ConfigMgr.Get(ConfigData.BaseRune)
+for i = 1, colours:GetCount() do
+    local row = colours:GetByIndex(i)
+    local next = row and colours:GetById(row.id + 1)
+    if not below and next and next.attrId == 0 and row.attrId ~= 0 then below = row end
+end
+if below.materialId > 0 then api.save().items[below.materialId] = 1e6 end
+api.save().gear.rune[5] = { id = 5, equipId = math.floor(below.id / 100), quality = below.id % 100, setId = 0, setStar = 0, star = 0,
+    starExp = 0, heroId = 0, count = 300 * (below.equipCount + 1) }
+had = pieces("rune")
+api.H.ProtoID_RuneUpLv({ idListStr = "5", countListStr = "300" })
+expect("300 merged at once", pieces("rune") == had + 300 and not api.save().gear.rune[5], pieces("rune") - had)
+
 -- and every other item with a button, sent the way the window sends it
 local tested, failed = 0, {}
 for i = 1, items:GetCount() do
