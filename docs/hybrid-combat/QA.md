@@ -1,6 +1,28 @@
 # Acceptance checks · Hybrid Tactical Combat
 
-Use with [the master prompt](MASTER-PROMPT.md). These are proposed checks. No new gameplay test has been run for this documentation change.
+Use with [the master prompt](MASTER-PROMPT.md). The checks below are proposed acceptance criteria. Synthetic probes are identified separately. They cannot establish phone behavior.
+
+## Build 18 playtest follow-up
+
+**A playable difference is the primary acceptance criterion.** Record the same starting fight with the same stats, teams, RNG, opponent settings and simulation tick for input. Use a controlled fixture without random opponents changing between attempts. Retain full traces privately. Compare these runs.
+
+| Run | What to observe |
+| --- | --- |
+| A · Unattended | Which enemy commits, which ally is the target, frontliner attacked by the friendly damage dealer, first affected HP or status and timing. |
+| B · Inspect then cancel | Same material sequence as A. Pausing alone confers no advantage. |
+| C · Rescue and counter | Pick an endangered ally, move to a legal flank, switch ally, target the exposed attacker, resume. Capture first diverging tick, actual position, chosen recipient of the next eligible attack and a downstream difference such as an avoided area hit or different heal opportunity. No CP spent. |
+| D · Too late | Repeat after commitment with too little travel time. Check a legal hit still lands. Also test a tracking skill that cannot be dodged by stepping away. |
+
+Verify movement and targeting separately first. A route animation alone fails. A changed winner is neither necessary nor sufficient. A hero shown moving while its simulation position is unchanged fails. Reject fabricated evasion, bonus damage and forced victory. Document the exact ability and target evaluation event used. If none supports an area dodge, report that limit explicitly.
+
+### Reproduce against f30bf48 before patching
+
+- A synthetic Lua run of the actual Tactics and Orders modules with stubbed camera, input and native calls found that selection plus a ground tap without Move gave no order. Dragging the selected ally onto an enemy gave a move to its coordinates. A direct tap on that enemy produced an attack request. Cover all three paths and dragging an unselected ally. Check release over UI, stale targets, canceled input, overlap, pinch and zoom.
+- In this fixture the attack order was already absent inside a stubbed native UseSkill that returned false. Inspect `Orders.lua` lines 272–295 against real engine events. Native failure semantics are unverified. Add tests for busy hero, taunt, late death, failed cast, successful cast with a miss, and Auto regaining control. Verify selection pause does not hide execution indefinitely.
+- Test the HUD on a tall phone and 16:9. Record idle, selection, live preview, release, execution and return to Auto. Include one crowded fight with three threats, a large Behemoth and a cinematic. Verify direction at a glance, legible endpoint outside thumb, speed display, button press states, no clipped names and no UI blocking native taps. Test lobby series selector separately.
+- Repeat the same four-Reconstructor lineup on Build 17 and 18, with tactics on and off where available. Swap sides. Compare a mixed team and a normal aura. Capture raw faction counts, badge item or controller, help panel, enabled thresholds and resulting attributes. The screenshot shows four in detail with no ordinary aura. A blank badge alone proves neither lost buffs nor when the bug began.
+- Isolate other Build 18 probe findings in separate regressions. Deliver a delayed R1 result after R2 starts and assert no extra settlement. Reset input after four synthetic touch failures and start a fresh fight. Replace a paused team order before a tick and count CP. Check all heroes guarding, rival AI switched off mid-plan, manual Behemoth during rush and a targetless move outside Arena. Preserve unrelated native behavior.
+
 
 ## Reproduce before changing behavior
 
@@ -31,8 +53,8 @@ Freeze both teams, gear, skills, bot scouting state, initial RNG and commands. F
 
 ## Short Android playtest
 
-1. Watch at 0.75×. Tap the healer and identify its attacker. Dismiss the panel and watch at normal 1×.
-2. Pause. Preview a legal tank move. Resume and check actual travel and CP. Use this step only once individual controls are available.
+1. Watch at 0.75×. Tap the healer and identify its attacker. Dismiss selection and watch at normal 1×.
+2. Pause. Preview a legal tank move. Resume and check actual travel and CP. Check the target persists through resume and disappears on arrival.
 3. Switch selection to 0.1×, hold an ultimate until an enemy shield expires, then release it if legal. Try one team order.
 4. Restore Full Auto, use Skip and enter another battle. Check the saved speed, camera, selection and pending orders.
 5. Watch one full unattended fight with optional effects disabled. Confirm that no mandatory input interrupts it.
