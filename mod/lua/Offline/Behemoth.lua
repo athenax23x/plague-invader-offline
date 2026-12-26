@@ -55,6 +55,18 @@ return function(api)
             type12SkillsSort = reached(id, own.star, 1), type3SkillsSort = reached(id, own.star, 3), power = power or 0 }
     end
 
+    -- the game's formula leaves out what a collectible gives to Behemoths
+    local plainAttr = TiTanMonsterModel.GetMonsterAttr
+    TiTanMonsterModel.GetMonsterAttr = function(...)
+        local total = plainAttr(...)
+        for _, r in ipairs(api.buffParts()) do
+            local part = cfg("BaseBuffPart", r.id)
+            local attr = part.type == BUFFPART_TYPE.carrier_monster_2 and cfg("BaseAttr", part.param1)
+            if attr then total:AddCfgAttr(attr) end
+        end
+        return total
+    end
+
     -- the game's own formula, on an entity of its own so that the page still sees what changed
     local function values(id)
         local twin = BigMonsterEntity.New()

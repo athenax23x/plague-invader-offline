@@ -41,6 +41,31 @@ step("without copies", function() HandlerTiTanMonster.SendCarrierMonsterUpgradeS
 check("no star without a copy", titans:GetBigMonsterEntity(2001):Star() == 1)
 step("not owned", function() call("ProtoID_CarrierMonsterUpgradeStar", "monsterId", 999) end)
 
+-- the Fairy Lamp strengthens the Behemoth itself: 2 % of its own life and attack at 20 stars. It strengthens the heroes
+-- too, and a Behemoth takes a part of theirs, so the same moment is looked at with and without the part for Behemoths.
+step("Fairy Lamp", function()
+    local function now() HandlerTiTanMonster.SendGetAllMonsterInfo() frames(3) return third:Hp(), third:Atk() end
+    S.misc.treasure[12009] = 20
+    api.refreshBuffs()
+    local hp, atk = now()
+    HandlerTiTanMonster.SendCarrierMonsterUpgradeStar(2003) frames(3)
+    check("client and server count the same power with it", math.abs(third:Power() - third:ServerPower()) <= 1, third:ServerPower())
+    S.behemoth.own[2003].star, S.behemoth.own[2003].count = 2, 3
+    local all = api.buffParts
+    api.buffParts = function()
+        local out = {}
+        for _, r in ipairs(all()) do if api.cfg("BaseBuffPart", r.id).type ~= BUFFPART_TYPE.carrier_monster_2 then out[#out + 1] = r end end
+        return out
+    end
+    local hp0, atk0 = now()
+    api.buffParts = all
+    local own = api.cfg("BaseAttr", model.GetMonsterAttrId(2003, 2))
+    local life, attack = own.hp * (1 + own.hpR / 10000) * 0.02, own.atk * (1 + own.atkR / 10000) * 0.02
+    check("a collectible for Behemoths strengthens them", math.abs(hp - hp0 - life) <= 1 and math.abs(atk - atk0 - attack) <= 1,
+        hp - hp0 .. " for " .. life .. ", " .. atk - atk0 .. " for " .. attack)
+    S.misc.treasure[12009] = nil
+    api.refreshBuffs()
+end)
 S.behemoth.own[2003].star, S.behemoth.own[2003].count = 199, 2000
 local opened
 local hear = function(list) opened = list end
