@@ -381,6 +381,11 @@ if loaded and type(fighting) == "table" and type(fighting.OnPassClick) == "funct
     function Battlefield:BattleDeltaTime() return math.min(step(self), LONGEST) end
 end
 
+do
+    local good, problem = pcall(function() require("Offline/Pace")(Server, OfflineLog) end)
+    if not good then OfflineLog("Pace setup failed: " .. tostring(problem)) end
+end
+
 -- The opponent's Titan Behemoth: the engine can field one for either side, but only the player's was ever called. The
 -- opponent calls theirs as soon as its time is up, at its own call point.
 local called, problem = pcall(function()
