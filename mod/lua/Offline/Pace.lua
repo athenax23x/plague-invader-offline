@@ -14,7 +14,8 @@ return function(Server, log)
 
     -- run: the Arena fight on the screen. onStep: called before every step, inside the time of the fight.
     -- onClear: Skip, or the end of the fight. onFrame: once a frame, also in a pause.
-    local pace = { RATES = RATES, SLOW = SLOW, STEP = STEP, run = nil, onStep = {}, onClear = {}, onFrame = {}, onStart = {} }
+    -- onPanel: the speed panel opens. onDraw: the buttons of the window are drawn again.
+    local pace = { RATES = RATES, SLOW = SLOW, STEP = STEP, run = nil, onStep = {}, onClear = {}, onFrame = {}, onStart = {}, onPanel = {}, onDraw = {} }
     api.pace = pace
 
     local function field() return Battlefield:Instance() end
@@ -26,7 +27,8 @@ return function(Server, log)
     local function each(list, ...) for _, fn in ipairs(list) do safe("hook", fn, ...) end end
 
     -- the player's choices; on: false brings back the speed of the game itself. pick: what choosing a hero does to time.
-    -- rival: how well the opponent commands (Command.lua). behemoth: true when it waits for the player's call
+    -- rival: how well the opponent commands (Command.lua). behemoth: true when it waits for the player's call.
+    -- cinema: the camera goes to an ultimate. film: a moment of slow motion at ultimates and deaths (both Lens.lua)
     function pace.settings()
         local S = api.save()
         if type(S.pace) ~= "table" then S.pace = {} end
@@ -37,7 +39,7 @@ return function(Server, log)
         if not known then s.rate = DEFAULT end
         if s.pick ~= "pause" and s.pick ~= "none" then s.pick = "slow" end
         if s.rival ~= "off" and s.rival ~= "easy" and s.rival ~= "hard" then s.rival = "normal" end
-        s.behemoth = s.behemoth == true
+        s.behemoth, s.cinema, s.film = s.behemoth == true, s.cinema == true, s.film == true
         return s
     end
     function pace.set(key, value)
@@ -261,6 +263,19 @@ return function(Server, log)
 
     local PICK = { slow = "Pilih hero: pelan 0,1x", pause = "Pilih hero: jeda penuh", none = "Pilih hero: waktu tetap jalan" }
     local AFTER = { slow = "pause", pause = "none", none = "slow" }
+    local RIVAL = { off = "mati", easy = "mudah", normal = "normal", hard = "sulit" }
+    local HARDER = { off = "easy", easy = "normal", normal = "hard", hard = "off" }
+    local function switch(key, name, yes, no)
+        return { text = function(s) return name .. ": " .. (s[key] and yes or no), s[key] end,
+            press = function(s) pace.set(key, not s[key]) end }
+    end
+    local MORE = {
+        { text = function(s) return "AI lawan: " .. RIVAL[s.rival], s.rival ~= "off" end,
+            press = function(s) pace.set("rival", HARDER[s.rival]) end },
+        switch("behemoth", "Behemoth", "tunggu", "otomatis"),
+        switch("cinema", "Sinematik", "aktif", "mati"),
+        switch("film", "Slow otomatis", "aktif", "mati"),
+    }
     local controls = setmetatable({}, { __mode = "k" })          -- window -> its buttons
     pace.controls = controls
     local function build(window)
@@ -268,14 +283,18 @@ return function(Server, log)
         controls[window] = c
         local function redraw() pace.draw(window) end
         local y = window.btnSpeed.y + 18
-        c.tempo = pace.plate(window, 396, y, 170, 100, 34, function() c.open = not c.open redraw() end)
+        c.tempo = pace.plate(window, 396, y, 170, 100, 34, function()
+            c.open = not c.open
+            if c.open then each(pace.onPanel, window) end
+            redraw()
+        end)
         c.pause = pace.plate(window, 574, y, 150, 100, 34, function()
             pace.pause(not pace.run.paused)
             redraw()
         end)
         c.panel = GComponent.New()
-        c.panel:SetSize(1064, 216)
-        c.panel:SetXY(8, y - 236)
+        c.panel:SetSize(1064, 324)
+        c.panel:SetXY(8, y - 344)
         window:AddChild(c.panel)
         c.rates = {}
         for i, rate in ipairs(RATES) do
@@ -289,6 +308,10 @@ return function(Server, log)
                 or "Tempo asli game dipakai mulai pertarungan berikutnya")
             redraw()
         end)
+        c.more = {}
+        for i, one in ipairs(MORE) do
+            c.more[i] = pace.plate(c.panel, (i - 1) * 267, 216, 259, 100, 28, function() one.press(pace.settings()) redraw() end)
+        end
         return c
     end
     function pace.draw(window)
@@ -296,6 +319,7 @@ return function(Server, log)
         local arena = window.data.battleType == BattleType.ENArena
         if not arena then
             if c then c.tempo.root.visible, c.pause.root.visible, c.panel.visible = false, false, false end
+            each(pace.onDraw, window)
             return
         end
         c = c or build(window)
@@ -308,6 +332,8 @@ return function(Server, log)
         c.panel.visible = c.open and free
         for i, rate in ipairs(RATES) do c.rates[i].set(pace.name(rate), s.on and rate == s.rate) end
         c.pick.set(PICK[s.pick], false)
+        for i, one in ipairs(MORE) do c.more[i].set(one.text(s)) end
         c.on.set(s.on and "Tempo Arena: aktif" or "Tempo Arena: mati (asli)", s.on)
+        each(pace.onDraw, window)
     end
 end

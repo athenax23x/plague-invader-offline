@@ -18,7 +18,8 @@ return function(Server, log)
 
     -- one: the latest order of a hero. guard: whom a hero protects. ult: how a hero keeps the ultimate. aim: whom a guard
     -- or a team command (Command.lua) points a hero at. All by unit, forgotten with the fight.
-    local orders = { MINE = MINE, THEIRS = THEIRS, one = {}, guard = {}, ult = {}, aim = {}, clock = 0 }
+    local orders = { MINE = MINE, THEIRS = THEIRS, one = {}, guard = {}, ult = {}, aim = {}, clock = 0,
+        onCast = {} }      -- onCast: called with the hero whose ultimate starts
     Server.Api.orders = orders
     local ofSkills = setmetatable({}, { __mode = "k" })     -- SkillsMgr -> its hero
 
@@ -28,7 +29,6 @@ return function(Server, log)
     end
     -- the player reads why something did not happen; the computer does not talk
     orders.tell = function(unit, text) end
-    local function units() return pace.eachUnit end
 
     ---------------------------------------------------------------- what is allowed
     local OUT = { [Fsm.ENoneFsm] = true, [Fsm.EInitFsm] = true, [Fsm.EBattleInFsm] = true, [Fsm.EStandByFsm] = true,
@@ -155,11 +155,12 @@ return function(Server, log)
             kept.open = nil
             if kept.how == "hold" then orders.ult[unit] = nil end
         end
+        if unit and pace.run then for _, fn in ipairs(orders.onCast) do pcall(fn, unit) end end
         return used(self, ...)
     end
     local function conditions()
         local waiting, late, hurt = {}, {}, {}
-        units()(pace.run.zone, function(unit)
+        pace.eachUnit(pace.run.zone, function(unit)
             local camp = unit:GetCamp()
             ofSkills[unit:GetSkillMgr()] = unit
             if unit:GetParam("hp") < unit:GetParam("maxHp") * 0.4 then hurt[camp] = true end
@@ -168,7 +169,7 @@ return function(Server, log)
                 if orders.ready(unit) then waiting[camp] = true else late[camp] = true end
             end
         end)
-        units()(pace.run.zone, function(unit)
+        pace.eachUnit(pace.run.zone, function(unit)
             local kept, camp = orders.ult[unit], unit:GetCamp()
             if not kept or kept.open or not orders.ready(unit) then return end
             if kept.how == "shield" then
@@ -298,7 +299,7 @@ return function(Server, log)
     function orders.attackerOf(ward)
         local found, best
         local at = ward:GetCurPosV2()
-        units()(pace.run.zone, function(unit)
+        pace.eachUnit(pace.run.zone, function(unit)
             if unit:GetCamp() ~= ward:GetCamp() and unit:GetCurTarget() == ward and orders.canBeHit(unit) then
                 local far = Vector2.Distance(unit:GetCurPosV2(), at)
                 if not best or far < best then found, best = unit, far end
@@ -324,7 +325,7 @@ return function(Server, log)
         if Battlefield:Instance():IsPause() or not run.zone._battleMgr then return end      -- an ultimate holds the fight
         orders.clock = orders.clock + pace.STEP
         if steps % 5 == 0 then conditions() end
-        units()(run.zone, function(unit)
+        pace.eachUnit(run.zone, function(unit)
             local order = orders.one[unit]
             if order then return carryOut(unit, order) end
             local ward = orders.guard[unit]
