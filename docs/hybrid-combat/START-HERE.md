@@ -2,15 +2,15 @@
 
 Work in `athenax23x/plague-invader-offline` for personal offline Android play. This brief is self-contained. No previous conversation, local checkout, session memory or installed APK is required to understand the assignment. Reply to the owner in Indonesian. Write repository notes in English.
 
-**Owner priority** — Slow PvP down enough to watch who attacks, heals or protects whom. Keep Full Auto enjoyable. Let the owner intervene for one hero, issue a team order, then return to Auto without restarting. The first playable change is ordinary Arena speed and observation. No gameplay change is included in this documentation branch.
+**Owner priority** — After testing Build 18, the owner found ordinary Arena still felt like Auto with floating buttons. Follow the Build 18 playtest revision in [MASTER-PROMPT.md](MASTER-PROMPT.md) and its [paired QA cases](QA.md). Start with one rescue and counterattack in the same fight. Direct targeting, movement feedback and native controls come first. The example encounter is a playtest proposal. Keep the six owner decisions and the original Indonesian brief as context. This branch contains instructions only.
 
 ## Find the right starting point
 
 1. Inspect the working tree, active branch, remotes and open work. Preserve local edits. Read `CLAUDE.md`, `AGENTS.md` and the relevant queue entry. Reconcile earlier priorities against this owner request.
 2. Locate the latest combined source via the **remote** [handoff](https://github.com/athenax23x/plague-invader-offline/blob/docs/claude-cloud-handoff/HANDOFF.md) and [checkpoint register](https://github.com/athenax23x/plague-invader-offline/blob/docs/claude-cloud-handoff/reports/CHECKPOINTS.md). The source branch can have an older root handoff. The docs branch carries reports separately.
-3. At preparation on 27 December 2026, Build 17 came from `fix/behemoth-collectible` at `be4868297b5d95445b45ff8a3749c6c6e1731481`. At that time `main` was Build 6 (`29f52a6`). Check for later combined work and inspect the diff before picking a base. Do not roll back subsequent fixes.
+3. The reviewed Build 18 combined source is `fix/behemoth-collectible` at `f30bf481febcbd66d0364474e38ae289e7f0018b` after PR #22. Older handoff material names Build 17 (`be48682`). Verify current ancestry before continuing. Preserve newer combined changes. Do not start from `main`, the instructions branch, or a stale Build 17 checkout.
 4. Read [the master prompt](MASTER-PROMPT.md) and [acceptance checks](QA.md). Keep the remote docs ref available after switching to the source. [PvP roadmap](PVP-ROADMAP.md) is for later sessions.
-5. Resume an existing matching candidate if one exists. Otherwise create a separate feature branch from the verified combined source for Arena speed. Keep the instructions branch and source baseline intact. Do not overwrite another session's changes.
+5. Resume an existing matching candidate if one exists. Otherwise create a separate feature branch from the verified combined source for the corrective work. Continue the existing implementation thread. Keep the instructions branch and source baseline intact. Do not overwrite another session's changes.
 
 ### Reading from a fresh clone
 
@@ -21,13 +21,15 @@ git status --short --branch
 git fetch origin refs/heads/docs/hybrid-combat:refs/remotes/origin/docs/hybrid-combat refs/heads/docs/claude-cloud-handoff:refs/remotes/origin/docs/claude-cloud-handoff
 git show origin/docs/claude-cloud-handoff:HANDOFF.md | head -n 24
 git show origin/docs/claude-cloud-handoff:reports/CHECKPOINTS.md | head -n 35
-git show origin/docs/hybrid-combat:docs/hybrid-combat/MASTER-PROMPT.md
-git show origin/docs/hybrid-combat:docs/hybrid-combat/QA.md
+git fetch origin fix/behemoth-collectible
+for f in START-HERE MASTER-PROMPT QA Plague-Invader-Hybrid-Combat-Claude PVP-ROADMAP; do
+  git show "origin/docs/hybrid-combat:docs/hybrid-combat/$f.md"
+done
 ```
 
-## First session outcome
+## Next checkpoint
 
-Start by tracing the battle clock and reproducing the baseline. Continue into the smallest reversible Arena prototype and regression tests where the actual interfaces can be verified. Keep the original 1× setting. Test 0.75× as the proposed PvP default. Record the first divergence if changing speed changes a fight. Keep unverified behavior opt-in. Avoid folding camera, movement and rival AI into this patch.
+Reproduce Build 18 input mapping, trace a real move and attack through execution, and run the paired encounter before expanding scope. Work in reversible increments. Preserve Full Auto and the original speed option. Keep the original brief's historical first-patch directions as background. Report missing proof rather than substituting new buttons. Keep separate regression fixes isolated.
 
 Consult [private input setup](https://github.com/athenax23x/plague-invader-offline/blob/docs/claude-cloud-handoff/reports/INPUTS.md) for a clean simulator. A cloud session may lack private bundles or a phone. Run independent checks where possible and give the precise missing input for each blocked check. Never commit binaries, extracted original content, private archives, signing material, personal saves or raw logs.
 
