@@ -472,6 +472,7 @@ if not judged then OfflineLog("vehicle rule setup failed: " .. tostring(unfair))
 -- awakening. A hero with both would have it twice: the narrower of the two goes, and so does any effect they share.
 local joined, apart = pcall(function()
     local skills = require"Battle.Logic.SkillsMgr"
+    local SkillsEnum, DefineEnum = require"Battle.Data.SkillsEnum", require"Battle.DefineEnum"
     local addSkill = skills.AddSkill
     local function row(buff) return buff:BuffCfg() end
     local function reach(r) return #tostring(r.tParam) + #tostring(r.tParam2) end
@@ -511,6 +512,16 @@ local joined, apart = pcall(function()
         local a, b = self._skillTags[6], self._skillTags[7]
         if a and b and (a ~= light or b ~= dark) and math.floor(a._sid / 100) == math.floor(b._sid / 100) then once(a, b) end
         return result
+    end
+    -- The player's Behemoth brings all three ultimates, but the engine always takes the first one: they take turns.
+    local useSkill = skills.UseSkill
+    function skills:UseSkill(skill, ...)
+        local list = self._skillInfos[SkillsEnum.ESkillType.Initiative]
+        if self._unitType == DefineEnum.EUnitType.Behemoth and #list > 1 and list[1] == skill then
+            table.insert(list, table.remove(list, 1))
+            self._skillTags[skill._skillTag] = list[1]                              -- the one a tap on the button fires
+        end
+        return useSkill(self, skill, ...)
     end
 end)
 if not joined then OfflineLog("both paths setup failed: " .. tostring(apart)) end

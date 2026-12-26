@@ -74,8 +74,8 @@ return function(api)
 
     local function full(id) return record(id, values(id).power) end
 
-    -- of skills of the same kind only the highest one works
-    local function skills(id)
+    -- of skills of the same kind only the highest one works; with every, all that could be chosen in its place come too
+    local function skills(id, every)
         local own, base, list = data().own[id], cfg("BaseHero", id), {}
         local best, order = {}, {}
         local function add(skillId)
@@ -95,6 +95,12 @@ return function(api)
         for _, row in ipairs(skillRows(id, 3)) do if row.needStar <= own.star then aura = row.skills end end
         add(aura)
         for _, kind in ipairs(order) do list[#list + 1] = best[kind].id end
+        for _, row in ipairs(every and skillRows(id, 1) or {}) do
+            local chosen = row.skillsType == 2 and row.needStar <= own.star and api.split(row.skills)[(own.skill[tostring(row.sort)] or 0) + 1]
+            for _, skillId in ipairs(chosen and api.split(row.skills) or {}) do
+                if skillId ~= chosen then list[#list + 1] = skillId end
+            end
+        end
         return list
     end
 
@@ -291,7 +297,7 @@ return function(api)
         local v = values(id)
         if v.hp <= 0 then return nil end
         return { id = id, star = data().own[id].star, stats = { hp = math.floor(v.hp), maxHp = math.floor(v.hp),
-            atk = math.floor(v.atk), def = math.floor(v.def) }, skills = skills(id),
+            atk = math.floor(v.atk), def = math.floor(v.def) }, skills = skills(id, true),
             wait = (cfg("BaseGameConfig", 1004) or {}).param2 or 5000 }
     end
     local function open()

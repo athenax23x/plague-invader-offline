@@ -373,6 +373,31 @@ return function(Server, log)
                 if not good then error(why, 0) end
             end
         end,
+        -- the player's heroes use both paths of their awakening: the window lights both, the chosen one last
+        bothPaths = function()
+            local window = script("WndAwakenSkillSelect")
+            local light = window.RefreshLine
+            function window:RefreshLine(...)
+                local mine = self.curSkillId
+                for i, other in pairs({ [2] = 3, [3] = 2, [4] = 5, [5] = 4 }) do
+                    if self.skillCfgList[i].id == mine then
+                        self.curSkillId = self.skillCfgList[other].id
+                        light(self, ...)
+                        self.curSkillId = mine
+                    end
+                end
+                return light(self, ...)
+            end
+        end,
+        -- and the player's Behemoth all three skills of a choice: each is marked as in use
+        allBehemothSkills = function()
+            local window = script("WndMonsterSkillSelectNew")
+            local show = window.OnItemRefresh
+            function window:OnItemRefresh(index, item, ...)
+                show(self, index, item, ...)
+                item:GetChild("curTip").visible = self.SelectSkillId ~= 0
+            end
+        end,
         -- the recruit points window before anything was chosen
         recruitPoints = function()
             local window = script("IntegralDrawCard")
