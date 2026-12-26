@@ -282,4 +282,39 @@ api.startBattle(BattleType.EForever, 10, FORMATION_LOG_TYPE.Attack)
 frames(5)
 more, less = sentTo(1)
 check("against monsters the PvE bonus counts", more == sum("pveDamageAdd") and less == sum("pveDamageReduce"), more .. " " .. less)
+
+---------------------------------------------------------------- Hero Bonds: each level adds to the ones before it
+-- what the skills of a bond add to one stat, from the game's table
+local function bondSum(bond, stat)
+    local total = 0
+    for lv = 1, 3 do
+        for _, id in ipairs(numbers(SKILL:GetById(cfg("BaseFetterSkill", bond * 100 + lv).skillId).buffs)) do
+            local row = BUFF:GetById(id)
+            if tonumber(row.tParam2) == stat then total = total + row.percent end
+        end
+    end
+    return total
+end
+-- bond, a hero of it, stat, where a fight has it
+local function bonds(list)
+    reset()
+    place.treasure[TREASURE] = nil
+    local bad = {}
+    for pos, b in ipairs(list) do S.heroes[100 + pos].baseId, S.heroes[100 + pos].star = b[2], BASE:GetById(b[2]).maxStar end
+    look(ALL)
+    for pos, b in ipairs(list) do
+        for _, u in ipairs(sent.battleHeros) do
+            if u.side == 1 and u.id == b[2] then
+                local total, column = api.heroTotal(S.heroes[100 + pos]), b[5] or b[4]
+                local got = (u.attrInfo[b[4]] or 0) - (total[column] or 0) - (total.special[column] or 0)
+                local want = bondSum(b[1], b[3]) / (b[6] or 1)
+                if want == 0 or got ~= want then bad[#bad + 1] = b[2] .. " " .. b[4] .. " " .. got .. " for " .. want end
+            end
+        end
+    end
+    return bad
+end
+local bad = bonds({ { 1001, 20014, 2005, "finalDamage" }, { 1002, 20015, 2006, "finalImmuneDamage" }, { 1003, 40001, 2005, "finalDamage" },
+    { 2005, 20013, 1005, "atkSpeedpct" }, { 2004, 20012, 2008, "recoveryRate" } })
+check("every level of a Hero Bond counts in a fight", #bad == 0, table.concat(bad, " | "))
 report("hero_effects")

@@ -339,7 +339,7 @@ return function(api)
     end
 
     local bondOf
-    local function bondSkill(baseId)
+    local function bondSkills(baseId)
         if not bondOf then
             bondOf = {}
             for _, row in ipairs(getFetterRows()) do
@@ -348,15 +348,13 @@ return function(api)
         end
         local top = 0
         if bondOf[baseId] then top = select(2, bondTop(cfg("BaseFetter", bondOf[baseId]))) end
-        local row = top > 0 and cfg("BaseFetterSkill", bondOf[baseId] * 100 + top)
-        -- only the highest level works in a fight, but each level counts as strength
-        local power = 0
-        for lv = 1, row and top or 0 do
+        -- each level adds to the ones before it, in a fight and to the strength
+        local out = {}
+        for lv = 1, top do
             local step = cfg("BaseFetterSkill", bondOf[baseId] * 100 + lv)
-            local skill = step and cfg("BaseSkills", step.skillId)
-            power = power + (skill and skill.power or 0)
+            out[#out + 1] = step and cfg("BaseSkills", step.skillId) or nil
         end
-        return row and cfg("BaseSkills", row.skillId) or nil, power
+        return out
     end
 
     -- skills that treasures give to every hero of a camp
@@ -376,15 +374,15 @@ return function(api)
     end
 
     api.skillSources[#api.skillSources + 1] = function(h)
-        local bond, out = bondSkill(h.baseId), {}
+        local out = {}
         for _, skill in ipairs(treasureSkills(cfg("BaseHero", h.baseId).camp)) do out[#out + 1] = skill.id end
-        if bond then out[#out + 1] = bond.id end
+        for _, skill in ipairs(bondSkills(h.baseId)) do out[#out + 1] = skill.id end
         return out
     end
 
     api.statSources[#api.statSources + 1] = function(h, total)
-        local base, bond, power = cfg("BaseHero", h.baseId), bondSkill(h.baseId)
-        if bond then total.powerInit = (total.powerInit or 0) + power end
+        local base = cfg("BaseHero", h.baseId)
+        for _, skill in ipairs(bondSkills(h.baseId)) do total.powerInit = (total.powerInit or 0) + skill.power end
         for id, star in pairs(state().treasure) do
             local row = cfg("BaseSecretTreasureStar", id * 100 + star)
             if row then
