@@ -189,6 +189,7 @@ return function(Server, log)
         for i, how in ipairs(orders.HOLDS) do if how == now then return orders.HOLDS[i + 1] end end
     end
     local parts = setmetatable({}, { __mode = "k" })        -- window -> its plates
+    t.controls = parts
     local function mode(what)
         return function()
             t.mode = t.mode ~= what and what or nil

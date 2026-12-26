@@ -48,7 +48,7 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "daily_box daily_box"
   echo "vehicle_forms vehicle_forms"
   echo "bots bots"
-  echo "pace pace"; echo "orders orders"; echo "tactics tactics"
+  echo "pace pace"; echo "orders orders"; echo "tactics tactics"; echo "series series"
   echo "arena3 arena3"
   echo "arena3_fights arena3 fights"
   echo "champion champion"
@@ -56,7 +56,7 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "open_all_new open_all new"; echo "open_all_old open_all old"
   for m in campaign tower hero_campaign story arena expedition march; do echo "first_stage_$m fights $m 1 1 20 new"; done
 })
-jobs="$jobs"$'\nphone_log phone_log\nphone_pages phone_pages\nphone_results phone_results'
+jobs="$jobs"$'\nphone_log phone_log\nphone_pages phone_pages\nphone_results phone_results\nphone_arena phone_arena'
 if [ "$group" = phone ]; then
   export JOB_TIMEOUT=${JOB_TIMEOUT:-600}
   jobs=$(for k in "new menu" "mid menu" "max menu" "mid heroes" "max heroes" "new jumps" "mid jumps" "max jumps"; do echo "phone_${k/ /_} phone $k"; done)
