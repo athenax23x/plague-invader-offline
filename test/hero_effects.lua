@@ -259,4 +259,27 @@ if place then
     end
     check("a collectible adds its damage and protection", #lack == 0, table.concat(lack, " | "))
 end
+
+---------------------------------------------------------------- PvP bonuses: titles and potentials
+-- a fight has one field for "PvP / PvE damage"; it takes the bonus that fits the opponents
+reset()
+for id = 3001, 3031 do S.profile.skins["s" .. id] = 0 end
+api.refreshBuffs()
+frames(5)
+local total = api.heroTotal(S.heroes[101])
+local function sum(column) return (total[column] or 0) + (total.special[column] or 0) end
+check("titles give a bonus for each kind of fight", sum("pvpDamageAdd") > 0 and sum("pvpDamageAdd") ~= sum("pveDamageAdd"),
+    sum("pvpDamageAdd") .. " / " .. sum("pveDamageAdd"))
+local function sentTo(side)
+    for _, u in ipairs(sent.battleHeros) do if u.side == side and u.objType == 1 then return u.attrInfo.pvDamageAdd or 0, u.attrInfo.pvDamageReduce or 0 end end
+end
+look(ALL)
+local more, less = sentTo(1)
+check("against heroes the PvP bonus counts", more == sum("pvpDamageAdd") and less == sum("pvpDamageReduce"), more .. " " .. less)
+check("for the opponents too", sentTo(2) > 0, sentTo(2))
+sent = nil
+api.startBattle(BattleType.EForever, 10, FORMATION_LOG_TYPE.Attack)
+frames(5)
+more, less = sentTo(1)
+check("against monsters the PvE bonus counts", more == sum("pveDamageAdd") and less == sum("pveDamageReduce"), more .. " " .. less)
 report("hero_effects")

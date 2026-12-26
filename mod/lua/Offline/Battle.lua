@@ -10,19 +10,20 @@ return function(api)
         pDamageAdd = "pDamageAdd", pDamageReduce = "pDamageReduce", sDamageAdd = "sDamageAdd", sDamageReduce = "sDamageReduce",
         recoveryRate = "recoveryRate", recoveryCutRate = "recoveryCutRate", penetra = "penetra", penetrability = "penetrability",
         atkSpeedpct = "atkSpeedpct", ignDefpct = "baseIgnoreDef", atkErpct = "atkErpct", pveDamageAdd = "pvDamageAdd",
-        pveDamageReduce = "pvDamageReduce", parry = "parryProValue", rout = "routProValue", exDamageAdd = "exDamageAdd",
+        pveDamageReduce = "pvDamageReduce", pvpDamageAdd = "pvDamageAdd", pvpDamageReduce = "pvDamageReduce", parry = "parryProValue", rout = "routProValue", exDamageAdd = "exDamageAdd",
         exDamageReduce = "exDamageReduce", exrecoveryRate = "exrecoveryRate" }
-    local function addSpecials(u, total)
+    -- pvp: against heroes; of the PvP and the PvE bonus only the one for this kind of fight counts
+    local function addSpecials(u, total, pvp)
         for column, name in pairs(SPECIAL) do
             local value = (total[column] or 0) + (total.special[column] or 0)
-            if value ~= 0 then u.attrInfo[name] = (u.attrInfo[name] or 0) + value end
+            if value ~= 0 and column:sub(1, 3) ~= (pvp and "pve" or "pvp") then u.attrInfo[name] = (u.attrInfo[name] or 0) + value end
         end
         u.atkSpeed = (u.atkSpeed or 0) + (total.AtkSpeed or 0) + (total.special.AtkSpeed or 0)
     end
 
     -- state(heroId) may give the hero's left life (0-10000) and energy; 0 leaves the hero out
     -- reserve: heroes who wait outside, there may be none
-    local function teamUnits(teamType, zoneType, list, state, reserve)
+    local function teamUnits(teamType, zoneType, list, pvp, state, reserve)
         local S = api.save()
         local f = S.formations[teamType]
         if reserve and not f then return end
@@ -38,7 +39,7 @@ return function(api)
                 skills[#skills + 1] = api.otherPath(h)       -- the player's heroes fight with both, Light and Dark
                 local u = builder():HeroCfgToHeroInfo(h.baseId, 1, tonumber(pos),
                     { hp = math.max(math.floor(r.hp * life / 10000), 1), maxHp = r.hp, atk = r.atk, def = r.def }, false, skills)
-                addSpecials(u, (api.heroTotal(h)))
+                addSpecials(u, api.heroTotal(h), pvp)
                 u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, h.star, r.level or h.lv
                 u.m_soleId, u.angry = h.id, energy
                 u.m_awakeningTimes, u.m_awakeningSkill = r.awakeningTimes, r.awakeningSkill
@@ -78,14 +79,14 @@ return function(api)
     end
 
     -- a team from Bots.lua, one fighter each; share is its part of the strength of the player's own team
-    local function rivalUnits(team, zoneType, list, side)
+    local function rivalUnits(team, zoneType, list, pvp, side)
         for _, m in ipairs(team) do
             local r = m.record
             local skills = { r.skill1, r.skill2, r.skill3, r.skill4 }
             for _, skillId in ipairs(m.skills) do skills[#skills + 1] = skillId end
             local u = builder():HeroCfgToHeroInfo(m.hero.baseId, side or 2, m.pos, { hp = r.hp, maxHp = r.hp, atk = r.atk, def = r.def },
                 false, skills)
-            addSpecials(u, m.total)
+            addSpecials(u, m.total, pvp)
             u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, m.hero.star, r.heroLv or m.hero.lv
             u.m_awakeningTimes, u.m_awakeningSkill = r.awakeningTimes, r.awakeningSkill
             u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
@@ -487,19 +488,19 @@ return function(api)
         lastId = lastId + 1
         local mine, theirs, rounds, notes = 0, 0, {}, {}
         for i, zone in ipairs(zones) do
-            local list, behemoth = {}, nil
+            local list, behemoth, pvp = {}, nil, opts.rivals ~= nil
             if opts.team then
-                rivalUnits(opts.team, zone.type, list, 1)
+                rivalUnits(opts.team, zone.type, list, pvp, 1)
                 leaderUnit(zone.type, list)
             else
-                teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
+                teamUnits(teams[i] or teams[1], zone.type, list, pvp, opts.state)
                 leaderUnit(zone.type, list, teams[i] or teams[1])
                 behemoth = api.behemothFor(fightType, teams[i] or teams[1])
                 behemothUnit(behemoth, 1, zone.type, list)
             end
             if opts.rivals then
                 local team = opts.rivals[i] or opts.rivals[1]
-                rivalUnits(team, zone.type, list)
+                rivalUnits(team, zone.type, list, pvp)
                 rivalExtras(team, fightType, zone.type, list, opts.share or 1)
             else monsters(zone, list, opts.enemyFormation) end
             local skills, addBonuses = api.fightBuffs(opts.buffs or {})
@@ -507,7 +508,7 @@ return function(api)
             modeBonuses(fightType, list)
             local reserve = {}
             if opts.reserve then
-                teamUnits(opts.reserve, zone.type, reserve, nil, true)
+                teamUnits(opts.reserve, zone.type, reserve, pvp, nil, true)
                 for n, u in ipairs(reserve) do u.objId = #list + n end
                 addBonuses(reserve)
                 modeBonuses(fightType, reserve)
@@ -521,7 +522,7 @@ return function(api)
                 end
             end
             if not opts.team then
-                local special, note = lineups(list, reserve, opts.rivals ~= nil)
+                local special, note = lineups(list, reserve, pvp)
                 for _, skillId in ipairs(special) do skills[#skills + 1] = skillId end
                 if note then notes[#notes + 1] = (#zones > 1 and "Ronde " .. i .. "\n" or "") .. note end
             end
