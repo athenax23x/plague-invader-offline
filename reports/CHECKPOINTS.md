@@ -4,6 +4,10 @@ Last reconciled 23 December 2026 (Antigravity High coordinator). [Start here](..
 
 ## Latest (Claude Code Cloud)
 
+`origin/fix/behemoth-effects` `61cbbf2`: the five fixes the owner asked for (weekly missions, gear over 100, heroes over the limit, Behemoth choices and passives), then a one-round audit of everything that counts in a fight, no code changed for it. Both awakening paths and every kind of watch skill come out in fights; four findings: PvP bonuses are not used in PvP fights, Hero Bonds count only their last level, five of 21 bonds do nothing or half, and Fairy Lamp does not reach the Behemoth. Linux simulator: 126 cases, 124 passed, 2 explained; walks 8/8, `save.lua` 57,638/57,638; Android and independent QA NOT RUN. **Waiting:** the owner's word on the four findings; Build 17 is authorised and not made yet. See [BATTLE-AUDIT-61cbbf2.md](BATTLE-AUDIT-61cbbf2.md).
+
+Before it:
+
 Review of `bb8529b`, no code changed: in normal fights Godzilla uses about three of its six choices, and the passive skills of every Behemoth do nothing. **Waiting:** the owner's word on fixing both before Build 17. See [ALL-CHOICES-bb8529b.md](ALL-CHOICES-bb8529b.md).
 
 Audit of the whole code at `bb8529b`, no code changed: three bugs that lose the player's progress or items were proven in the Linux simulator (weekly missions around the New Year, more than 100 gear pieces at once, heroes above 1000). **Waiting:** the owner's choice of what to fix. See [AUDIT-bb8529b.md](AUDIT-bb8529b.md).
