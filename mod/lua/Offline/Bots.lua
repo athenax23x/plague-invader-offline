@@ -55,7 +55,13 @@ return function(api)
     -- so that the team a screen showed is the team that fights, whatever the player changes afterwards.
     local function scout(kind)
         local S, today = api.save(), os.date("%Y%m%d")
-        if not S.scout or api.newDay(S.scout.day, today) then S.scout = { day = today, teams = {} } end
+        if not S.scout or api.newDay(S.scout.day, today) then
+            local kept = {}
+            for key, seen in pairs(S.scout and S.scout.teams or {}) do
+                if tostring(key):find("^series") then kept[key] = seen end          -- an Arena series can last over midnight
+            end
+            S.scout = { day = today, teams = kept }
+        end
         local key = tostring(kind)
         local seen = S.scout.teams[key]
         if not seen then
@@ -74,6 +80,19 @@ return function(api)
             api.markDirty()
         end
         return seen
+    end
+    -- What the opponent of an Arena series knows when it makes its team number n: for the first what every opponent knows,
+    -- for a later one the player's team of the round that is starting now. botTeams and botFormation take the name as a kind.
+    function api.seriesScout(n)
+        local known, teams = scout(FORMATION_LOG_TYPE.Attack), api.save().scout.teams
+        if n == 1 then
+            for key in pairs(teams) do if key:find("^series") then teams[key] = nil end end
+            teams.series1 = api.copy(known)
+        else
+            teams["series" .. n] = nil
+            scout("series" .. n)
+        end
+        api.markDirty()
     end
     -- the player asks for new opponents: they look at these teams again
     function api.rescout(kinds)

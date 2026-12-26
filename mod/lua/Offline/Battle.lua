@@ -487,7 +487,17 @@ return function(api)
         end
         lastId = lastId + 1
         local mine, theirs, rounds, notes = 0, 0, {}, {}
-        for i, zone in ipairs(zones) do
+        local function go(i, list, reserve, skills)
+            mine, theirs = mine + strength(list, 1), theirs + strength(list, 2)
+            rounds[i] = { units = list, stronger = strength(list, 1) >= strength(list, 2) }
+            ok("ProtoID_GoToBattle", { battleHeros = list, battleReinforceHeros = reserve, formationId = zoneIds[i], fightType = fightType,
+                index = i, maxIndex = #zones, bfId = lastId, isBack = 0, battleVerify = 0, battleVerifyLog = 0,
+                formationBuffList = skills })
+        end
+        -- opts.locked: an empty table gets the finished fight, a filled one is fought again exactly as it was
+        local again = opts.locked and opts.locked[1] ~= nil
+        for i, one in ipairs(again and opts.locked or {}) do go(i, api.copy(one.list), api.copy(one.reserve), api.copy(one.skills)) end
+        for i, zone in ipairs(again and {} or zones) do
             local list, behemoth, pvp = {}, nil, opts.rivals ~= nil
             if opts.team then
                 rivalUnits(opts.team, zone.type, list, pvp, 1)
@@ -537,11 +547,8 @@ return function(api)
                 end
                 if opts.enemyHp and u.side == 2 and u.attrInfo.hp then u.attrInfo.hp, u.attrInfo.maxHp = opts.enemyHp, opts.enemyMax end
             end
-            mine, theirs = mine + strength(list, 1), theirs + strength(list, 2)
-            rounds[i] = { units = list, stronger = strength(list, 1) >= strength(list, 2) }
-            ok("ProtoID_GoToBattle", { battleHeros = list, battleReinforceHeros = reserve, formationId = zoneIds[i], fightType = fightType,
-                index = i, maxIndex = #zones, bfId = lastId, isBack = 0, battleVerify = 0, battleVerifyLog = 0,
-                formationBuffList = skills })
+            if opts.locked then opts.locked[i] = { list = api.copy(list), reserve = api.copy(reserve), skills = api.copy(skills) } end
+            go(i, list, reserve, skills)
         end
         local sure = mine >= theirs
         for _, round in ipairs(rounds) do sure = sure and round.stronger end
