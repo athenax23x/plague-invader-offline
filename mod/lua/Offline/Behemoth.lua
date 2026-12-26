@@ -74,14 +74,15 @@ return function(api)
 
     local function full(id) return record(id, values(id).power) end
 
-    -- of skills of the same kind only the highest one works; with every, all that could be chosen in its place come too
+    -- of skills of the same kind only the highest one works; with every, all that could be chosen in its place come too,
+    -- and every passive (they have no kind)
     local function skills(id, every)
         local own, base, list = data().own[id], cfg("BaseHero", id), {}
         local best, order = {}, {}
         local function add(skillId)
             local skill = cfg("BaseSkills", tonumber(skillId))
             if not skill then return end
-            local kind = skill.skillTag
+            local kind = every and skill.skillTag == 0 and skill.id or skill.skillTag
             if not best[kind] then order[#order + 1] = kind end
             if not best[kind] or skill.skillLevel > best[kind].skillLevel then best[kind] = skill end
         end
@@ -296,9 +297,13 @@ return function(api)
         if id == 0 then return nil end
         local v = values(id)
         if v.hp <= 0 then return nil end
-        return { id = id, star = data().own[id].star, stats = { hp = math.floor(v.hp), maxHp = math.floor(v.hp),
-            atk = math.floor(v.atk), def = math.floor(v.def) }, skills = skills(id, true),
-            wait = (cfg("BaseGameConfig", 1004) or {}).param2 or 5000 }
+        -- the passives of star 100 (can be summoned at once) and star 1000 (25 % more damage, 25 % less taken) are only
+        -- a text in the game's tables
+        local star = data().own[id].star
+        local most = star >= 1000 and 2500 or 0
+        return { id = id, star = star, stats = { hp = math.floor(v.hp), maxHp = math.floor(v.hp),
+            atk = math.floor(v.atk), def = math.floor(v.def), pDamageAdd = most, pDamageReduce = most }, skills = skills(id, true),
+            wait = star >= 100 and 0 or (cfg("BaseGameConfig", 1004) or {}).param2 or 5000 }
     end
     local function open()
         return RoleSystemOpenModel.CheckSystemOpenByType(RoleSystemOpenModel.BaseSystemType.CarrierMonster, false, false)

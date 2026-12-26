@@ -506,22 +506,29 @@ local joined, apart = pcall(function()
             end
         end
     end
+    -- The player's Behemoth brings all there is to choose for its entrance and its ultimate, but does not live long enough
+    -- to use them one by one: the chosen one also does what the others do, and what they share once.
+    local function together(self)
+        for _, kind in ipairs({ SkillsEnum.ESkillType.Initiative, SkillsEnum.ESkillType.CountDown }) do
+            local chosen, other = self._skillInfos[kind][1], table.remove(self._skillInfos[kind], 2)
+            if other then
+                self._skillTags[other._skillTag] = chosen
+                chosen._useAddMp = math.max(chosen._useAddMp, other._useAddMp)
+                for i, group in ipairs(other._buffGroup) do
+                    local into, have = chosen._buffGroup[i], {}
+                    for _, buff in ipairs(into) do have[row(buff).id] = true end
+                    for _, buff in ipairs(group) do if not have[row(buff).id] then into[#into + 1] = buff end end
+                end
+            end
+        end
+    end
     function skills:AddSkill(sid, ...)
         local light, dark = self._skillTags[6], self._skillTags[7]
         local result = addSkill(self, sid, ...)
         local a, b = self._skillTags[6], self._skillTags[7]
         if a and b and (a ~= light or b ~= dark) and math.floor(a._sid / 100) == math.floor(b._sid / 100) then once(a, b) end
+        if self._unitType == DefineEnum.EUnitType.Behemoth and not ... then together(self) end
         return result
-    end
-    -- The player's Behemoth brings all three ultimates, but the engine always takes the first one: they take turns.
-    local useSkill = skills.UseSkill
-    function skills:UseSkill(skill, ...)
-        local list = self._skillInfos[SkillsEnum.ESkillType.Initiative]
-        if self._unitType == DefineEnum.EUnitType.Behemoth and #list > 1 and list[1] == skill then
-            table.insert(list, table.remove(list, 1))
-            self._skillTags[skill._skillTag] = list[1]                              -- the one a tap on the button fires
-        end
-        return useSkill(self, skill, ...)
     end
 end)
 if not joined then OfflineLog("both paths setup failed: " .. tostring(apart)) end

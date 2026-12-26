@@ -413,7 +413,7 @@ return function(api)
     -- them. Nor can they run as battle buffs, because of the engine's bonuses of this kind only the highest one is kept,
     -- whatever it adds to.
     -- Super Vampirism and Super Bloodthirst also carry a triggered part that their text does not mention; it stays off.
-    local MORE_STAT = { [2021] = "restraintCorrect", [2022] = "defRestraintCorrect", [2023] = "suckCritBloodValue",
+    local MORE_STAT = { [2009] = "pDamageReduce", [2021] = "restraintCorrect", [2022] = "defRestraintCorrect", [2023] = "suckCritBloodValue",
         [2032] = "toShieldCorrect" }                                          -- not among the picked buffs' stats
     local skillStats = {}                     -- skill id -> the bonuses it adds
     local function statsOf(skillId)
@@ -429,9 +429,9 @@ return function(api)
         end
         return rows
     end
-    local function addSkillStats(list)
-        for _, u in ipairs(list) do
-            for _, skillId in ipairs(u.objType == DefineEnum.EUnitType.Hero and u.skillIds or {}) do
+    local function addSkillStats(list, behemoth)
+        local function add(u, skillIds)
+            for _, skillId in ipairs(skillIds) do
                 for _, row in ipairs(statsOf(skillId)) do
                     local name = MORE_STAT[tonumber(row.tParam2)]
                     if name then u.attrInfo[name] = (u.attrInfo[name] or 0) + row.percent
@@ -439,15 +439,23 @@ return function(api)
                 end
             end
         end
+        for _, u in ipairs(list) do
+            if u.objType == DefineEnum.EUnitType.Hero then
+                add(u, u.skillIds or {})
+                -- King Kong's aura is of this kind: for the Armed heroes of the player
+                if behemoth and u.side == 1 and u.profession == TANK then add(u, behemoth.skills) end
+            end
+        end
     end
 
     -- faction skills for the whole team (skill type 101): the engine runs them for the battle, not for the hero they
-    -- came with, and only for the player's side; each once, however many heroes bring it
+    -- came with, and only for the player's side; each once, however many heroes bring it. The auras of Godzilla and of the
+    -- Flower are of this kind too.
     local function addTeamSkills(skills, list)
         local have = {}
         for _, id in ipairs(skills) do have[id] = true end
         for _, u in ipairs(list) do
-            for _, id in ipairs(u.side == 1 and u.objType == DefineEnum.EUnitType.Hero and u.skillIds or {}) do
+            for _, id in ipairs(u.side == 1 and u.objType ~= DefineEnum.EUnitType.Carrier and u.skillIds or {}) do
                 local skill = not have[id] and cfg("BaseSkills", id)
                 if skill and skill.skillType == 101 then
                     have[id] = true
@@ -479,14 +487,15 @@ return function(api)
         lastId = lastId + 1
         local mine, theirs, rounds, notes = 0, 0, {}, {}
         for i, zone in ipairs(zones) do
-            local list = {}
+            local list, behemoth = {}, nil
             if opts.team then
                 rivalUnits(opts.team, zone.type, list, 1)
                 leaderUnit(zone.type, list)
             else
                 teamUnits(teams[i] or teams[1], zone.type, list, opts.state)
                 leaderUnit(zone.type, list, teams[i] or teams[1])
-                behemothUnit(api.behemothFor(fightType, teams[i] or teams[1]), 1, zone.type, list)
+                behemoth = api.behemothFor(fightType, teams[i] or teams[1])
+                behemothUnit(behemoth, 1, zone.type, list)
             end
             if opts.rivals then
                 local team = opts.rivals[i] or opts.rivals[1]
@@ -517,8 +526,8 @@ return function(api)
                 if note then notes[#notes + 1] = (#zones > 1 and "Ronde " .. i .. "\n" or "") .. note end
             end
             -- after the opponents have been fitted to the player, so that they do not follow the player's effects
-            addSkillStats(list)
-            addSkillStats(reserve)
+            addSkillStats(list, behemoth)
+            addSkillStats(reserve, behemoth)
             addTeamSkills(skills, list)
             addTeamSkills(skills, reserve)
             for _, u in ipairs(list) do

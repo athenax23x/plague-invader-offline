@@ -1,5 +1,6 @@
--- The player fights with everything that could be chosen: the awaken window lights Light and Dark, and a Behemoth uses all
--- three entrances and ultimates. An opponent's Behemoth keeps to one of each. Fought on the client's own battle engine.
+-- The player fights with everything that could be chosen: the awaken window lights Light and Dark, and a Behemoth's
+-- entrance and ultimate do what all three choices do. Its passives count. An opponent's Behemoth keeps to one of each.
+-- Fought on the client's own battle engine.
 dofile("crawl.lua")
 local TEAM = { 30014, 30018, 10017, 40001, 30017 }
 login(function(S)
@@ -51,78 +52,113 @@ for path = 1, 2 do
     check("the switch button stays under the other path " .. path, switch == 3 - path, switch)
 end
 
----------------------------------------------------------------- the fight
-local used = {}
-local SkillsMgr = require "Battle.Logic.SkillsMgr"
-local ready = SkillsMgr.SetReadySkill
-local use = SkillsMgr.UseSkill
+---------------------------------------------------------------- what the Behemoth brings into a fight
 local behemoth = require("Battle.DefineEnum").EUnitType.Behemoth
-SkillsMgr.UseSkill = function(self, skill, ...)
-    if self._unitType == behemoth and used.last ~= skill then
-        used[#used + 1], used.last = self._camp .. ":" .. skill._sid, skill
-    end
-    return use(self, skill, ...)
-end
 local sent
-Event.AddListener("ProtoID_GoToBattle", function(_, result)
-    sent = result
-    for _, u in ipairs(result.battleHeros) do
-        u.titanBehemothTime = u.titanBehemothTime and 0
-        if u.side == 2 and u.attrInfo then u.attrInfo.atk = 1 end            -- the fight has to last
-        if u.attrInfo and u.attrInfo.hp then u.attrInfo.hp, u.attrInfo.maxHp = u.attrInfo.hp * 200, u.attrInfo.maxHp * 200 end
-    end
-end)
+Event.AddListener("ProtoID_GoToBattle", function(_, result) sent = result end)
+S.behemoth = S.behemoth or { own = {}, teams = {} }
+local kinds = {}
+for kind in pairs(S.behemoth.teams) do kinds[kind] = true end
+kinds[tostring(FORMATION_LOG_TYPE.Attack)] = true
 local rivals = api.botTeams(1, 0)
 rivals[1].skin = nil
-S.behemoth = S.behemoth or { own = {}, teams = {} }
-for _, id in ipairs({ 2001, 2002, 2003 }) do
+-- a fight with this Behemoth, or without one; answers its fighter, the opponent's one, the heroes and the rest of what was sent
+local function fight(id, star)
     -- the second of each choice picked
-    S.behemoth.own[id] = { star = 1000, count = 0, skill = { ["6"] = 1, ["8"] = 1 } }
-    for kind in pairs(S.behemoth.teams) do S.behemoth.teams[kind] = id end
-    S.behemoth.teams[tostring(FORMATION_LOG_TYPE.Attack)] = id
+    if star then S.behemoth.own[id] = { star = star, count = 0, skill = { ["6"] = 1, ["8"] = 1 } } end
+    for kind in pairs(kinds) do S.behemoth.teams[kind] = star and id or 0 end
     math.randomseed(1)
     bench.reset()
-    sent, used = nil, {}
+    sent = nil
     api.startBattle(BattleType.ENArena, 10, FORMATION_LOG_TYPE.Attack, { rivals = rivals, share = 1 })
     frames(20)
-    local theirs
+    local own, other, heroes, theirs = nil, nil, {}, {}
     for _, u in ipairs(sent.battleHeros) do
-        if u.objType == behemoth and u.side == 2 then
-            theirs = {}
-            for _, skill in ipairs(u.skillIds) do
-                local row = api.cfg("BaseSkills", skill)
-                theirs[row.skillTag] = (theirs[row.skillTag] or 0) + 1
-            end
+        if u.objType == behemoth and u.side == 1 then own = u elseif u.objType == behemoth then other = u
+        elseif u.attrInfo and u.attrInfo.maxHp then
+            local list = u.side == 1 and heroes or theirs
+            list[#list + 1] = { profession = u.profession, hp = u.attrInfo.maxHp, less = u.attrInfo.pDamageReduce or 0 }
         end
     end
-    PlayerPrefsModel.SetBattleAutoBehemoth(1)
-    bench.run(BattleType.ENArena, 1 / 30, 5400, function(zone, frame)
-        local um = zone._battleMgr and zone._battleMgr:GetUnitMgr()
-        for _, unit in pairs(um and frame % 15 == 0 and um:GetBattleUnits(1) or {}) do
-            if unit:GetUnitType() == behemoth then unit:UpdateCurMp(5000, false) end    -- energy to spare
-        end
-    end)
-    local seen, order = {}, {}
-    for _, key in ipairs(used) do
-        local camp, skill = key:match("(%d+):(%d+)")
-        local row = api.cfg("BaseSkills", tonumber(skill))
-        if camp == "1" and (row.skillType == 2 or row.skillType == 4) then seen[row.id] = (seen[row.id] or 0) + 1 order[#order + 1] = row.id end
-    end
-    local lack = {}
-    for i = 1, ConfigMgr.Get(ConfigData.BaseTitanMonsterSkills):GetCount() do
-        local row = ConfigMgr.Get(ConfigData.BaseTitanMonsterSkills):GetByIndex(i)
-        for _, skill in ipairs(row and row.monsterId == id and row.skillsType == 2 and api.split(row.skills) or {}) do
-            if not seen[skill] then lack[#lack + 1] = skill end
-        end
-    end
-    local text = table.concat(order, " ")
-    check(id .. " uses all six skills", #lack == 0, "lacks " .. table.concat(lack, " ") .. "; used " .. text)
-    local first
-    for _, skill in ipairs(order) do first = first or api.cfg("BaseSkills", skill).skillType == 2 and skill end
-    check(id .. " starts with the ultimate that was chosen", first and math.floor(first / 100) % 10 == 2, first)
-    check(id .. ": the opponent's has one of each", theirs and theirs[2] == 1 and theirs[3] == 1, theirs and theirs[2])
+    return own, other, heroes, theirs
+end
+local function over()
     Battlefield:Instance():DestroyBattleFileZone(Battlefield:Instance():GetBattlefiledID(BattleType.ENArena))
     UIWindManage.CloseWind("WndBattleFighting")
     frames(3)
+end
+local function has(list, id) for _, one in ipairs(list) do if one == id then return true end end return false end
+local AURA = { [2001] = 2001150, [2002] = 2002155, [2003] = 2003150 }
+local TANK = 1
+local _, _, plain, plainRivals = fight(2001)
+over()
+for id, aura in pairs(AURA) do
+    for _, star in ipairs({ 99, 100, 1000 }) do
+        local own, _, heroes, theirs = fight(id, star)
+        local name = id .. " with " .. star .. " stars"
+        check(name .. " brings its aura", has(own.skillIds, aura), table.concat(own.skillIds, " "))
+        check(name .. " waits as long as its text says", (own.titanBehemothTime == 0) == (star >= 100), own.titanBehemothTime)
+        local bonus = star >= 1000 and 2500 or 0
+        check(name .. " deals more and takes less", own.attrInfo.pDamageAdd == bonus and own.attrInfo.pDamageReduce == bonus,
+            tostring(own.attrInfo.pDamageAdd) .. " " .. tostring(own.attrInfo.pDamageReduce))
+        if id == 2002 then                                                  -- counted into the Armed heroes
+            local wrong, armed = {}, 0
+            for i, hero in ipairs(heroes) do
+                local mine = hero.profession == TANK
+                if mine then armed = armed + 1 end
+                if math.abs(hero.hp / plain[i].hp - (mine and 1.2 or 1)) > 0.001 or hero.less - plain[i].less ~= (mine and 2000 or 0) then
+                    wrong[#wrong + 1] = i .. ": " .. hero.hp / plain[i].hp .. " " .. hero.less
+                end
+            end
+            check(name .. ": 20 % life and protection for the Armed heroes only", armed > 0 and #wrong == 0, table.concat(wrong, ", "))
+        else check(name .. ": the engine runs the aura for the team", has(sent.formationBuffList, aura), table.concat(sent.formationBuffList, " ")) end
+        local same = #theirs == #plainRivals
+        for i, hero in ipairs(theirs) do same = same and hero.hp == plainRivals[i].hp and hero.less == plainRivals[i].less end
+        check(name .. ": the opponents stay as they are", same)
+        over()
+    end
+end
+
+---------------------------------------------------------------- and what it does there, in a fight as it is, with a grown team
+for id = 101, 105 do
+    for _ = 1, 200 do
+        local step = api.steppers.hero(id)
+        if not step then break end
+        step.go()
+        frames(1)
+    end
+end
+local choices = { [2001] = {}, [2002] = {}, [2003] = {} }
+for i = 1, ConfigMgr.Get(ConfigData.BaseTitanMonsterSkills):GetCount() do
+    local row = ConfigMgr.Get(ConfigData.BaseTitanMonsterSkills):GetByIndex(i)
+    for _, skill in ipairs(row and row.skillsType == 2 and api.split(row.skills) or {}) do table.insert(choices[row.monsterId], skill) end
+end
+local landed = {}
+local logic = require "Battle.Logic.BattleSkillsLogic"
+local hit = logic.SkillLogic
+logic.SkillLogic = function(self, from, to, buffs, ...)
+    if from and from.GetUnitType and from:GetUnitType() == behemoth and from:GetCamp() == 1 then
+        for _, buff in pairs(buffs or {}) do if buff._sid then landed[buff._sid] = true end end
+    end
+    return hit(self, from, to, buffs, ...)
+end
+for _, id in ipairs({ 2001, 2002, 2003 }) do
+    local _, other = fight(id, 1000)
+    local theirs = {}
+    for _, skill in ipairs(other.skillIds) do
+        local row = api.cfg("BaseSkills", skill)
+        theirs[row.skillTag] = (theirs[row.skillTag] or 0) + 1
+    end
+    check(id .. ": the opponent's has one of each", theirs[2] == 1 and theirs[3] == 1, theirs[2])
+    landed = {}
+    PlayerPrefsModel.SetBattleAutoBehemoth(1)
+    local lack
+    local _, seconds = bench.run(BattleType.ENArena, 1 / 30, 2700, function()
+        lack = {}
+        for _, skill in ipairs(choices[id]) do if not landed[skill] then lack[#lack + 1] = skill end end
+        if #lack == 0 then Event.Broadcast(GameMain.EVENT_BATTLE_OVER, nil, nil, 1) end           -- seen enough
+    end)
+    check(id .. ": all six choices land in " .. math.floor(seconds or 0) .. " s", #choices[id] == 6 and #lack == 0, "lacks " .. table.concat(lack, " "))
+    over()
 end
 report("all_choices")
