@@ -2,7 +2,7 @@
 
 Work in `athenax23x/plague-invader-offline` for personal offline Android play. This brief is self-contained. No previous conversation, local checkout, session memory or installed APK is required to understand the assignment. Reply to the owner in Indonesian. Write repository notes in English.
 
-**Owner priority** — Read the current [combat redesign](MASTER-PROMPT.md) and [paired gameplay checks](QA.md) first. The goal is to replace the idle decision loop in Manual play while preserving the original Auto experience. The two questionnaires reused numbers. Use the named choices in the current redesign to interpret them. The latest discussion is design work. The new mechanics are proposals for validation, with no claim of implementation or Android verification. This branch contains instructions only.
+**Owner priority** — Read the current [combat redesign](MASTER-PROMPT.md) and [paired gameplay checks](QA.md) first. Start with real pre-battle positioning and two skill options, Auto and Manual, on the same board. Direct steering and tactical queues remain optional follow-up work. The two questionnaires reused numbers. Use the named choices in the current redesign to interpret them. The latest discussion is design work. The new mechanics are proposals for validation, with no claim of implementation or Android verification. This branch contains instructions only.
 
 ## Find the right starting point
 
@@ -29,7 +29,7 @@ done
 
 ## Next checkpoint
 
-For the next implementation session, trace actual skill targeting in the merged client. Test backline selection, repeated ranged attacks and directed healing, then the paired encounter. Preserve an independent legacy Auto path. Work in reversible increments. Preserve Full Auto and the original speed option. Keep the original brief's historical first-patch directions as background. Report missing proof rather than substituting new buttons. Keep separate regression fixes isolated.
+For the next implementation session, prove the placement-only and skill-only comparisons in the merged client first. Then test backline selection, repeated ranged attacks and directed healing. Preserve an independent legacy Auto path. Work in reversible increments. Preserve Full Auto and the original speed option. Keep the original brief's historical first-patch directions as background. Report missing proof rather than substituting new buttons. Keep separate regression fixes isolated.
 
 Consult [private input setup](https://github.com/athenax23x/plague-invader-offline/blob/docs/claude-cloud-handoff/reports/INPUTS.md) for a clean simulator. A cloud session may lack private bundles or a phone. Run independent checks where possible and give the precise missing input for each blocked check. Never commit binaries, extracted original content, private archives, signing material, personal saves or raw logs.
 
