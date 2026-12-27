@@ -1,51 +1,32 @@
-# Offline PvP roadmap
+# Tactical Arena · Implementation sequence
 
-This is the design backlog for future sessions. Start with [Hybrid Tactical Combat](MASTER-PROMPT.md) and [its checks](QA.md). The owner has maxed resources and wants tactical choices, memorable opponents and reasons to watch complete fights. Treat the figures and match formats below as playtest proposals. Keep the experience playable offline.
+The current [design](MASTER-PROMPT.md) replaces the previous backlog for this mode. The scope is ordinary offline Arena. Start from the combined source identified in [START-HERE](START-HERE.md). Keep the existing path intact for regression comparisons. Preserve user saves. A feature switch belongs in setup or a development configuration, away from the battle surface.
 
-## Existing foundation at Build 17
+## 1 · Trace the first fight
 
-| System | Starting point |
-| --- | --- |
-| Arena | A 5,000-place bot ladder, opponent preview and rank swaps |
-| Pinnacle and 3v3 | Three lineups per side, best of three, stars or points and weekly seasons |
-| Championship | 96 entrants, eight scoring rounds and a top-eight knockout. Other pairs currently settle by strength. |
-| Polar March | Four daily stages with three opponents per stage |
-| Bots and Battle | Faction scouting, role checks, developed SSS and SSS+ lineups, equipment, mecha, Behemoth and battle reports |
+At Build 18 source `f30bf48`, inspect the following boundaries in the merged client. Record the actual callback or data field for each boundary. Private client code is outside the documentation branch.
 
-Recheck these against the selected candidate. Follow the relevant code in `mod/lua/Offline/`. Preserve the existing modes and old saves. Keep new systems modular and optional.
+- `mod/lua/Offline/Battle.lua` lines 26–47 and 82–93 pass a formation slot to HeroCfgToHeroInfo and mark heroes with isPos zero. Lines 143–150 describe a separate coordinate path for monsters. Verify real hero support before using it. Keep native hero identity and portrait slot separate from deployment coordinates. Trace entrance, regroup and first target selection.
+- Follow `Battle.lua` startBattle and the locked round data in `Arena.lua`. Include validated placements in a backward-compatible round snapshot. Never rebuild the rival's power as the player drags. Preserve team bonuses and one settlement.
+- Trace movement and target acquisition through `Orders.lua` and the real client AI. Inspect who owns movement, when a target is reacquired and which active skills choose a different recipient. Separate the speed switch from enabling the new control logic. Survey camera, navigation bounds and the largest hero footprints.
+- Capture a baseline normal, crowded and last-survivor encounter. Measure in simulation ticks and wall seconds. Use the same seeded rivals and hero equipment in later comparisons.
 
-## First extensions
+## 2 · First playable milestone
 
-### D · AI personality and adaptation
+Build a timed preparation screen and a battle that is enjoyable with no intervention. Use real battlefield coordinates, a stable camera, free attack positions and role decisions. Start with a representative five-unit composition on each side. Change one placement at a time. Verify the new world position survives until the first meaningful action. A polished board that returns everyone to the old formation at combat start fails.
 
-Use observable history and a small set of transparent presets before adding broad adaptation. Examples include burst, sustain, shield, backline pressure, control, faction specialist, opportunist, risk taker, synergy specialist and anti-meta. Distinguish them by targeting, watch choices, timing and CP use. Validate the available skills against game data. A profile that repeatedly loses to healing may try burst, legal healing reduction or control in a later encounter. Preserve the visible lineup after it is locked. Measure action diversity and response delays against the same opponents.
+## 3 · Direct commands
 
-### A · Nemesis
+In Build 18, `Tactics.lua` lines 67–90 and 114–151 require a move mode for ground taps and treat drags from a selected hero as walks. Replace the dispatch in the new path. Check release over an actual unit before projecting to terrain. Keep native UI touch ownership and cancel interrupted gestures. Use `Lens.lua` ground mapping only after verifying camera and touch coordinates.
 
-Give selected rivals persistent identities, signature heroes, preferred factions, head-to-head records, adaptations and title history. A rival that lost twice can change one tactical choice before a rematch, challenge the player or return in a later Championship. Explain the visible change in a short scouting note. Keep a stable identity independent of rank. Verify that saving and reopening preserves rivalry records and that a rival cannot respond to an uncommitted edit.
+In `Orders.lua` lines 95–104 one order replaces another. Lines 272–278 release an attack at entry to UseSkill. Replace that policy for this mode. A position request changes the desired area. A target request persists across legal attacks. Skill execution has a separate lifecycle. Store intent per battle and unit. Resolve it before autonomous selection instead of repeatedly resetting the native state machine. Prove a tank advance, a healer withdrawal and an assassin retarget while the rest of the team continues independently.
 
-### B · Pick and ban
+## 4 · Supported abilities
 
-Prototype alternating picks with two bans per side and exclusive hero picks. Show remaining legal choices before confirming. Offer classic, blind and Fearless variants. In a full Fearless BO5 with five heroes per round and no reuse by a side, each side needs 25 distinct legal heroes. Define whether bans reset, whether prior opposing picks are reusable and whether the available roster supports the selected rules. Prevent dead ends before starting. Apply D3 to inter-round gear changes. Make bot drafting respect identical visibility and restrictions.
+For one diver, shooter and healer, record hero ID, skill ID, trigger, legal targets, selection time, actual landing point, recipients, cost and cooldown. In Build 18 the hook in `Orders.lua` lines 143–150 gates ultimate readiness. A skill may reacquire its own target. Verify the actual skill selector and damage or healing event before showing manual aim. Validate Auto and Manual on the same board. Report unsupported skills explicitly. Expand only after these cases work.
 
-### Battle analysis and presets
+## 5 · Ship evidence before adding features
 
-Use verified damage, healing and damage received as the base. Add a timeline for actual deaths, CC, ultimate casts, shield breaks, revives and watch procs where measurable. Label estimates and avoid attributing unmeasured bonus damage to an item. Offer a repeatable practice rematch with frozen opponent, equipment and seed so one controlled change can be studied without ladder rewards. Save conditional behavior presets such as protect carry, hold cleanse or prioritize a low-HP target. Validate every conditional action against current skill state.
+Trace the actual FairyGUI resources for the existing buttons. `ClientFixes.lua` line 195 illustrates creating an existing package object. Check the correct Arena or combat skin and remove unrelated click handlers. The raw plates in `Pace.lua`, `Series.lua` and `Tactics.lua` are evidence of the prior UI problem.
 
-## Longer-term modes
-
-### C · World League
-
-Reuse the 5,000-place population where practical. A possible division split is Bronze 2,000, Silver 1,500, Gold 900, Platinum 400, Diamond 150, Master 40 and Grandmaster 10. Include promotion, relegation, streaks and season champions. Link actual results to news and Nemesis history. Run full battles for meaningful encounters and validate lighter matchup-aware settlement for background matches against sampled full battles. Limit CPU and save growth. Avoid running thousands of full fights on mobile startup.
-
-### E · King of the Hill
-
-Test 15 heroes, five active and ten reserves. Carry HP and energy forward, retire defeated heroes for the run and offer recovery or a tactical choice every three wins. Try elite rivals every five and champions every ten. Inspect `Expedition.lua` for reusable state handling. Specify champion precedence at multiples of ten and verify that saves resume at the correct opponent without duplicate rewards.
-
-### F · Offline Guild War
-
-Prototype eight guilds of twenty participants, with AI members, recruitment, formation placement, target selection and defense. Test routes through a gate, medical center, arsenal, command center and headquarters. Preserve territory effects and resolve concurrent-looking offline events in a reproducible order. Start with one small map and a single war before building a season.
-
-## Motivation and boundaries
-
-Favor cosmetic trophies, rivalry records, title history and saved winning formations. Example achievements include winning undefeated, winning a Fearless series, winning without SSS+ and defending a league title across seasons. Avoid permanent combat boosts from prestige. Shadow Arena (G) is outside the current priorities. A controlled practice rematch remains useful for measuring equipment and commands.
+Run the [acceptance tests](QA.md). Record integration blockers by function, including any hard-coded native movement or resolver boundary. If a larger replacement is needed, describe which system must change and keep the current Auto path playable. Never pass off a scripted animation as a working fight.
