@@ -124,11 +124,15 @@ check("an opponent's watch works as well", (bare.maxHp or 0) > 0 and near((armed
 ---------------------------------------------------------------- what Super Vampirism and Super Bloodthirst also do
 -- the leech of every wearer on both sides, step by step through a whole fight
 local BuffMgr = require "Battle.Logic.Manager.BuffMgr"
-local addBuff, came = BuffMgr.AddBuff, nil
+local addBuff, came, step, lowSteps = BuffMgr.AddBuff, nil, 0, nil
 BuffMgr.AddBuff = function(self, buff, ...)
     if came and buff then
         local key = self._camp .. ":" .. self._uid .. ":" .. buff:Bid()
         came[key] = (came[key] or 0) + 1
+        if buff:Bid() == 488303 then
+            lowSteps[self._camp] = lowSteps[self._camp] or {}
+            lowSteps[self._camp][step] = true
+        end
     end
     return addBuff(self, buff, ...)
 end
@@ -142,13 +146,14 @@ local function through(skills, share)
     wear(skills)
     math.randomseed(1)
     bench.reset()
-    sent, came = nil, {}
+    sent, came, step, lowSteps = nil, {}, 0, {}
     api.startBattle(BattleType.ENArena, 10, FORMATION_LOG_TYPE.Attack, { rivals = { api.fighters(list) }, share = share })
     frames(20)
     local id = {}
     for _, u in ipairs(sent.battleHeros) do if u.objType == 1 and u.clientPos == PLACE then id[u.side] = u.objId end end
     local out = { { least = 1, most = 0, steps = 0, base = 0 }, { least = 1, most = 0, steps = 0, base = 0 } }
     bench.run(BattleType.ENArena, 1 / 30, 4500, function(zone)
+        step = step + 1
         local um = zone._battleMgr and zone._battleMgr:GetUnitMgr()
         for side = 1, 2 do
             local unit = um and um:GetBattleUnits(side)[id[side]]
@@ -167,6 +172,7 @@ local function through(skills, share)
     frames(3)
     for side = 1, 2 do
         for _, bid in ipairs({ 488302, 488303, 491302 }) do out[side][bid] = came[side .. ":" .. tostring(id[side]) .. ":" .. bid] or 0 end
+        out[side].low = table.len(lowSteps[side] or {})
     end
     came = nil
     return out
@@ -195,8 +201,11 @@ for _, share in ipairs({ 0.9, 1.25 }) do
     for side = 1, 2 do
         local got = on[side]
         check("share " .. share .. ", side " .. side .. ": both effects are on the wearer once", got[488302] == 1 and got[491302] == 1, got[488302] .. got[491302])
+        -- two hits in one step both set it off, because the engine takes the trigger away on its next update; the second only refreshes
+        check("share " .. share .. ", side " .. side .. ": low life sets it off in one step of the fight, never again", got.low == (got[488303] > 0 and 1 or 0), got.low .. " steps, " .. got[488303] .. " times")
+        check("share " .. share .. ", side " .. side .. ": and it never adds up", got.most - got.base < 0.1001, got.most - got.base)
         check("share " .. share .. ", side " .. side .. ": the first crit has twice the leech, only that one", crits[side] == nil or #crits[side] == 1 and near(crits[side][1], 2), crits[side] and #crits[side])
-        check("share " .. share .. ", side " .. side .. ": nothing more above 30% life", got.least < 0.3 or not got.raised, got.least)
+        check("share " .. share .. ", side " .. side .. ": nothing above 30% life", got.least < 0.3 or got[488303] == 0 and not got.raised, got.least)
         if got.raised then raised[side] = raised[side] or got end
     end
     print("note", share, on[1].least, on[1].most, on[1].raised, on[2].least, on[2].most, on[2].raised, crits[1] and #crits[1], crits[2] and #crits[2])

@@ -51,6 +51,7 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Line-up in fights (roles, faction bonus) and how computer teams are built | `Battle.lua`, `Bots.lua` | `api.lineup`, `lineups`, `BUILDS` | `lineup.lua`, `bots.lua` |
 | Faction tile of a fight, also for teams whose bonus is skills | `ClientFixes.lua` | `factionTile` | `fetter_badge.lua` |
 | Watch effects in a fight (the engine never runs skill type 100) | `Battle.lua` | `addWatchStats` | `watch.lua` (needs `bench.lua`, which runs the client's engine) |
+| Triggered part of Super Vampirism (4883) and Super Bloodthirst (4913), both sides | `Battle.lua` | `TRIGGERED`, `addSkillStats` | `watch.lua` |
 | Skip button: a fight the strengths do not give the player plays itself out fast | `Boot.lua`, `Battle.lua` | `rush`, `api.skipUnsure` | `skip.lua` |
 | Speed and Auto or Manual ultimates of an ordinary Arena fight (fixed step, one rate, the game's own buttons) | `Pace.lua` | `api.pace` | `pace.lua`, `phone_arena.lua` |
 | How Arena heroes think: roles, targets, reserved places, walking round others, orders that last | `Brain.lua` | `api.brain.give`, `price`, `rent`, `heading` | `tactical.lua` |

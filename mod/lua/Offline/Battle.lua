@@ -418,7 +418,6 @@ return function(api)
     -- engine runs for a hero from the start of a fight, brings that part alone.
     local TRIGGERED = { [4883] = "488302", [4913] = "491302" }        -- skill -> its triggered buff
     local TRIGGER_ID = 9000000                                      -- + skill
-    function api.triggerSkill(skillId) return TRIGGERED[skillId] and TRIGGER_ID + skillId end
     api.onEnterGame[#api.onEnterGame + 1] = function()              -- a change of language loads the tables again
         for skillId, buff in pairs(TRIGGERED) do
             local row = cfg("BaseSkills", skillId)
