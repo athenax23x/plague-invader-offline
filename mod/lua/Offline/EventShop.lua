@@ -40,7 +40,8 @@ return function(api)
             { 2006010, 2006040, 10 }, { 2004010, 2004040, 10 }, 2012090, 45509, { 251, 255 }, 52307, { 52301, 52304 }, { 37111, 37115 } } },
         { type = 403, name = "Event Toys", goods = {
             { 3111140, 3111190, 10 }, { 3112140, 3112190, 10 }, { 3113140, 3113190, 10 }, { 3114010, 3114060, 10 },
-            { 3115010, 3115060, 10 }, { 3116010, 3116040, 10 }, { 3010060, 3010100, 10 }, { 401006, 401010 }, { 52321, 52323 }, 37131, 37132, 37134, 53037 } },
+            { 3115010, 3115060, 10 }, { 3116010, 3116040, 10 }, { 3010060, 3010100, 10 }, { 401006, 401010 }, { 52321, 52323 }, 37131, 37132, 37134, 53037,
+            { 3111100, 3111130, 10 }, { 3112100, 3112130, 10 }, { 3113100, 3113130, 10 } } },        -- these and 3116030: Mastery.lua
         { type = 404, name = "Divine Gear", goods = {
             { 1116001, 1116006 }, { 1216001, 1216006 }, { 1316001, 1316006 }, { 1416001, 1416006 },
             1516000, 1508000, 1506000, 1504000, 1502000, { 306, 310 }, { 246, 250 }, 61, { 51, 55 },
@@ -106,6 +107,7 @@ return function(api)
 
     -- at every login: a change of language loads the tables again
     function api.openEventShops()
+        if api.signatureToys then api.signatureToys() end
         local systems = DataMgr.Get(ShopData).shopTabOpenMap
         for id, tab in pairs(LED_HERE) do
             add("BaseItemSource", SOURCE + tab, { systemId = 1700, name = "Shop", jump = "All#WndShopMain#" .. tab })

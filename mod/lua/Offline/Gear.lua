@@ -197,7 +197,8 @@ return function(api)
         end
         -- as the game does it: the parts are added up first and the boost of armour goes on the sum, rounded once
         local set, star, sum = cfg("BaseEquipmentSet", g.setId), setStarRow(g, g.setStar or 0), {}
-        if set then addAttr(sum, set.attrId) end
+        local form = cfg("BaseEquipmentSet", g.reforge or 0) or set          -- see reforging
+        if form then addAttr(sum, form.attrId) end
         if star then
             addAttr(sum, star.attr)
             total.powerExtraEnd = star.power
@@ -223,6 +224,7 @@ return function(api)
         local c = row(kind, g)
         r.equipId, r.quality, r.type = g.equipId, g.quality, c and c.type or KINDS[kind].first
         r.starExp, r.setId, r.setStar, r.starRefineTime, r.refreshCount = g.starExp or 0, g.setId or 0, g.setStar or 0, 0, 0
+        r.reforge = g.reforge or 0
         r.refineAddHp, r.refineAddAtk, r.refineAddDef, r.refineAddPower = 0, 0, 0, 0
         r.skillListStr, r.lastSkillListStr = table.concat(g.skills or {}, ","), table.concat(g.newSkills or {}, ",")
         local parts, set = {}, g.ascended and cfg("BaseEquipmentSet", g.setId)
@@ -765,6 +767,90 @@ return function(api)
             end
         end,
     })
+
+    ---------------------------------------------------------------- reforging set armour
+    -- The game has the same piece in five forms, one for each role: its main stat, and a second one that goes with it
+    -- (a little more attack with crit, a little less with damage reduction). Reforging gives a piece the form of another
+    -- role, with the game's own numbers; it stays a piece of its set, and keeps its stars and refining.
+    local FORMS = 5                          -- sets 1-5 and 11-15; the sixth of the better ones repeats the first
+    function api.reforms(setId)
+        local own, out = cfg("BaseEquipmentSet", setId or 0), {}
+        if not own then return out end
+        for i = 1, FORMS do
+            local form = cfg("BaseEquipmentSet", own.equipPool * 100 + (own.setId > 10 and 10 or 0) + i)
+            if form and form.setType == own.setType then out[#out + 1] = form end
+        end
+        return out
+    end
+
+    -- formId 0 brings back its own
+    function api.reforge(id, formId)
+        local g = G().rune[id]
+        if not g or (g.setId or 0) == 0 then return false end
+        local good = formId == 0
+        for _, form in ipairs(api.reforms(g.setId)) do good = good or form.id == formId end
+        if not good then return false end
+        g.reforge = formId ~= 0 and formId ~= g.setId and formId or nil
+        local ch = change("rune")
+        if g.heroId ~= 0 then ch.heroes[g.heroId] = true end
+        ch.ids[1] = g.id
+        commit(ch)
+        return true
+    end
+
+    -- the game reads the stats of a piece from its set for everything it shows
+    local ownAttr, ownPower = RuneEntity.GetSetAttr, RuneEntity.GetClinePower
+    function RuneEntity:GetSetAttr()
+        local form = self.raw.reforge or 0
+        if form == 0 then return ownAttr(self) end
+        return EquipModel.GetEquipSetAttr(form)
+    end
+    -- lists keep the strength of pieces that are alike, and do not know that these differ
+    function RuneEntity:GetClinePower(kind, batch, setStar)
+        return ownPower(self, kind, batch and (self.raw.reforge or 0) == 0, setStar)
+    end
+
+    api.patchWindows({ reforge = function()
+        -- what the piece would show in each form, as its own page lists it
+        local function values(entity, formId)
+            local look, out = RuneEntity.New(), {}
+            for key, value in pairs(entity:Raw()) do look.raw[key] = value end
+            look.raw.reforge = formId
+            local map = look:GetClinePower("Value")
+            for _, kind in pairs(ATTR_TYPE_LIST) do
+                local value = map:Find(kind) or 0
+                if value > 0 then
+                    local shown = AttrModel.ConverToNum(kind, value)
+                    out[#out + 1] = AttrModel.GetAttrName(kind) .. " +" .. (type(shown) == "number" and StringUtils.ConvertNum(shown) or shown)
+                end
+            end
+            return table.concat(out, "  ")
+        end
+        local Grow = require(uiTable.WndEquipGrowUp.script)
+        local menu = Grow.InitMenu
+        function Grow:InitMenu()
+            menu(self)
+            -- a third entry beside refining and stars. It opens a list instead of a page, so it is never the chosen one.
+            local list = self.List_Menu
+            table.insert(list.MenuInfo, { iTag = "reforge", name = "Reforge", menuIcon = MENU_ICON_TYPE.Attr, sort = 3, checkClick = function()
+                local piece = self.equipEntity
+                local forms, options, now = api.reforms(piece:SetId()), {}, 1
+                if #forms == 0 then GlobalFunc.ShowTipWin("Cuma armor set yang bisa di-reforge") return false end
+                for i, form in ipairs(forms) do
+                    options[i] = { name = "Tipe " .. HeroModel.GetHeroProfessionName(form.profession), text = values(piece, form.id),
+                        icon = HeroModel.GetHeroProfessionImage(form.profession) }
+                    if form.id == (piece:Raw().reforge or 0) or (piece:Raw().reforge or 0) == 0 and form.profession == math.max(cfg("BaseEquipmentSet", piece:SetId()).profession, 1) then now = i end
+                end
+                api.choose(options, now, "Efek set, bintang, dan refine tetap", function(place)
+                    if not api.reforge(piece:Id(), forms[place].id) then return false end
+                    if self.curItem ~= 0 then self.curItem:RefreshInfo() end
+                    return true
+                end)
+                return false
+            end })
+            list.List_MenuList.numItems = #list.MenuInfo
+        end
+    end })
 
     ---------------------------------------------------------------- skills from gear in a fight
     -- watches: the better one when both carry the same kind; sets: every step the hero has enough pieces for

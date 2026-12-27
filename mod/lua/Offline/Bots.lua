@@ -254,6 +254,20 @@ return function(api)
         return gear
     end
 
+    -- What else the player may do with a hero: a specialization, or none, and the armour in the form of another role for
+    -- one hero in three. With dice of its own, so the teams stay those they were.
+    local function trained(hero, gear)
+        local roll = dice(hero.id)
+        roll()                                       -- the first throw of a dice follows its seed
+        hero.spec = roll(3) - 1
+        if roll(3) > 1 then return end
+        for _, g in ipairs(gear.rune) do
+            local forms = api.reforms(g.setId)
+            local form = forms[roll(#forms)]
+            g.reforge = form and form.id ~= g.setId and form.id or nil
+        end
+    end
+
     -- last ascension and the highest level of it
     local function developed(r)
         local star = r.star
@@ -339,7 +353,9 @@ return function(api)
                     g.id, g.heroId, g.count = id * 10 + at, id, 1
                 end
             end
-            out[pos] = { hero = { id = id, baseId = r.id, star = star, lv = lv, lock = 0 }, pos = pos, gear = gear,
+            local hero = { id = id, baseId = r.id, star = star, lv = lv, lock = 0 }
+            trained(hero, gear)
+            out[pos] = { hero = hero, pos = pos, gear = gear,
                 awake = AWAKE, path = roll(2), max = true, shown = math.max(lv, shown) }
         end
         return out

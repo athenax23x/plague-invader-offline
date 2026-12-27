@@ -29,6 +29,7 @@ return function(Server, log)
     ---------------------------------------------------------------- who is who
     -- the game's five professions; an Armed hero beside a sturdier one fights as a bruiser, a long reach makes a shooter
     local ROLE = { [1] = "tank", [2] = "marksman", [3] = "assassin", [4] = "support", [5] = "mage" }
+    local SECOND = { tank = "fighter", assassin = "fighter", support = "mage" }       -- the second specialization of a role
     local BACK = { marksman = true, mage = true, support = true }
     brain.BACK = BACK
     local function reachOf(unit)
@@ -43,7 +44,10 @@ return function(Server, log)
         if unit:SymbioticTag() then role = "twin"
         elseif rangeOf(unit) > 5 and role == "assassin" then role = "marksman"
         elseif rangeOf(unit) < 2.5 and BACK[role] then role = "fighter" end
-        return { role = role, r = unit:GetParam("radius"), camp = unit:GetCamp(), home = { unit._basePos.x, unit._basePos.z },
+        local entity = unit._monsterInfo._heroAttrEntity
+        local spec = entity and entity.raw and entity.raw.spec               -- Mastery.lua
+        if spec == 2 then role = SECOND[role] or role end
+        return { role = role, guard = spec == 1, r = unit:GetParam("radius"), camp = unit:GetCamp(), home = { unit._basePos.x, unit._basePos.z },
             due = 0, moved = -9, melee = rangeOf(unit) < 2.5 }
     end
     local function able(unit) return not unit:IsDead() and unit:IsAction(Act.IsBeFind) and unit:IsAction(Act.IsBeSelect) and not unit:CheckBattleIn() end
@@ -62,7 +66,7 @@ return function(Server, log)
         for _, unit in ipairs(all) do
             local mind = brain.mind[unit]
             if mind.role == "tank" then
-                local sturdy = unit:GetParam("maxHp") * (1 + unit:GetParam("def") / 1e6)
+                local sturdy = unit:GetParam("maxHp") * (1 + unit:GetParam("def") / 1e6) * (mind.guard and 100 or 1)
                 local now = best[mind.camp]
                 if now then
                     local worse = now.sturdy < sturdy and now.unit or unit

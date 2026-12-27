@@ -18,6 +18,8 @@ return function(api)
             local value = (total[column] or 0) + (total.special[column] or 0)
             if value ~= 0 and column:sub(1, 3) ~= (pvp and "pve" or "pvp") then u.attrInfo[name] = (u.attrInfo[name] or 0) + value end
         end
+        for name, value in pairs(total.special.fight or {}) do u.attrInfo[name] = (u.attrInfo[name] or 0) + value end
+        u.spec = total.special.spec                                  -- Mastery.lua; Brain.lua: how it moves
         u.atkSpeed = (u.atkSpeed or 0) + (total.AtkSpeed or 0) + (total.special.AtkSpeed or 0)
     end
 

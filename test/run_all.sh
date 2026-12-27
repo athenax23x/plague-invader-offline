@@ -31,7 +31,7 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "build9_fixes build9_fixes"
   echo "build10_fixes build10_fixes"
   echo "lineup lineup"
-  echo "guild_tech guild_tech"; echo "hero_combo hero_combo"; echo "costume costume"; echo "watch watch"; echo "awaken_paths awaken_paths"; echo "one_path one_path"; echo "sight sight"; echo "hero_effects hero_effects"; echo "all_choices all_choices"
+  echo "guild_tech guild_tech"; echo "hero_combo hero_combo"; echo "costume costume"; echo "mastery mastery"; echo "watch watch"; echo "awaken_paths awaken_paths"; echo "one_path one_path"; echo "sight sight"; echo "hero_effects hero_effects"; echo "all_choices all_choices"
   echo "rivals rivals"; echo "skip skip"; echo "tough tough"
   echo "potential_cap potential_cap"
   echo "hero_bond hero_bond"
