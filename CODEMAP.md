@@ -83,6 +83,7 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Extra city shop tabs (401 to 410) | `EventShop.lua`, not in the baseline | `TABS`, `api.openEventShops` | `event_shop.lua`, `shop_tabs.lua` |
 | Guild Tech without a guild (system 72), opened from the city Guild building; materials in shop tab 410 | `GuildTech.lua`, `Buildings.lua`, `EventShop.lua`, `Steps.lua` | `ProtoID_GuildTechUp`, `ProtoID_GuildSkillUp`, `api.isTechTeamSkill`, `api.building` | `guild_tech.lua`, `milestones.lua` |
 | Hero Combo ("Bond" button on a hero's page of the gallery, city Collection building): 36 pairs, both sides of a fight | `HeroCombo.lua` | `ProtoID_HeroCombo`, `AttrModel.GetAttrByBaseId`, save field `heroCombo` | `hero_combo.lua` |
+| Christmas and Lunar New Year costumes of the city, map and battle page, by date or chosen in the settings | `Costume.lua` | `api.costume`, `ActivityData.CheckDayHaveActivity`, save field `costume` | `costume.lua` |
 | City buildings that open another page than the game's own | `Buildings.lua` | `api.building` | `guild_tech.lua`, `turnable.lua` |
 | First Top-Up offers | `FirstOffers.lua`, not in the baseline | `ProtoID_RoleFirstRecharge`, `api.orders.BaseFirstRecharge` | `premium_phase2.lua` |
 | Monthly Funds, Growth Fund | `Funds.lua`, not in the baseline | `ProtoID_SignFundInfo`, `ProtoID_RoleFundList` | `premium_phase2.lua` |

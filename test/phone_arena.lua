@@ -82,12 +82,17 @@ end
 part("the gear opens the game's settings", function() PhoneFire(c.sizes, "onClick") end, 20)
 local options = UIWindManage.GetWind("WndSettingUI")
 check("with a row for each", options.sight ~= nil and options.sight.behemoth ~= nil and options.sight.mecha ~= nil, "")
-check("its own rows are still first", options.itemQuality == options.ComCheckList:GetChildAt(0) and options.ComCheckList.numItems == 5, options.ComCheckList.numItems)
+check("its own rows are still first", options.itemQuality == options.ComCheckList:GetChildAt(0) and options.ComCheckList.numItems == 6, options.ComCheckList.numItems)
 check("the sizes of now are ticked", chosen("behemoth") == "75%" and chosen("mecha") == "85%", chosen("behemoth") .. " " .. chosen("mecha"))
 do
-    -- five rows and the line under them, above the buttons
-    local list, last = options.ComCheckList, options.ComCheckList:GetChildAt(4)
-    check("the rows fit above the buttons", list.y + 5 * last.height <= options.ComBtnList.y, list.y + 5 * last.height .. " " .. options.ComBtnList.y)
+    -- the list grows with its rows and pushes the buttons down; the window is drawn for four rows with 60 between them
+    local list, seen, high = options.ComCheckList, 0, -60
+    for i = 0, list.numItems - 1 do
+        local row = list:GetChildAt(i)
+        if row.visible then seen, high = seen + 1, high + row.height + 60 end
+    end
+    check("from the Arena it shows these two rows alone", seen == 2 and options.sight.behemoth.visible and options.sight.mecha.visible and list.foldInvisibleItems, seen)
+    check("the rows fit into the window", high <= 704, high)
 end
 part("the original size is chosen", function() PhoneFire(options.sight.behemoth:GetChild("check3"), "onClick") end)
 check("for the Behemoth alone", sight.settings().behemoth == 100 and sight.settings().mecha == 85 and chosen("behemoth") == "100%" and chosen("mecha") == "85%", chosen("behemoth"))
@@ -95,7 +100,7 @@ part("and one for the Mecha, twice", function() for _ = 1, 2 do PhoneFire(option
 check("one size at a time", chosen("mecha") == "75%" and S.sight.mecha == 75, chosen("mecha"))
 part("the window is closed and opened again", function() options:OnCloseClick() frames(20) PhoneFire(c.sizes, "onClick") end, 20)
 options = UIWindManage.GetWind("WndSettingUI")
-check("the choice is kept and no row came twice", chosen("behemoth") == "100%" and chosen("mecha") == "75%" and options.ComCheckList.numItems == 5, options.ComCheckList.numItems)
+check("the choice is kept and no row came twice", chosen("behemoth") == "100%" and chosen("mecha") == "75%" and options.ComCheckList.numItems == 6, options.ComCheckList.numItems)
 part("reset is pressed", function() PhoneFire(options.sight.reset, "onClick") end)
 check("the sizes a new player has", chosen("behemoth") == "75%" and chosen("mecha") == "85%", chosen("behemoth") .. " " .. chosen("mecha"))
 S.sight = { behemoth = 40, mecha = "x" }

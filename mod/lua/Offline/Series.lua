@@ -63,7 +63,7 @@ return function(Server, log)
             c.sizes:SetSize(page.btnRule.width, page.btnRule.height)
             c.sizes:SetXY(page.btnRule.x, page.btnRule.y + page.btnRule.height + 24)
             c.sizes:GetController("Ctrl_Type"):SetSelectedIndex(3)
-            c.sizes.onClick:Set(function() UIWindManage.ShowWind("WndSettingUI") end, c)
+            c.sizes.onClick:Set(function() UIWindManage.ShowWind("WndSettingUI", { arena = true }) end, c)
             page:AddChild(c.sizes)
             controls[page] = c
         end

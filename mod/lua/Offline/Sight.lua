@@ -271,7 +271,8 @@ return function(Server, log)
     end
 
     ---------------------------------------------------------------- the game's settings window
-    -- two more rows of its own list, like the one for the quality, and one more of its buttons
+    -- Two more rows of its own list, like the one for the quality, and one more of its buttons. The window has room for four
+    -- rows and the game fills three: the gear of the Arena opens it with these two alone, everything else without them.
     local bind, show = setting.BindEvent, setting.OnShown
     local function rows(window)
         window.sight = {}
@@ -301,7 +302,12 @@ return function(Server, log)
         end, window)
     end
     function sight.show(window)
+        local list, arena = window.ComCheckList, type(window.data) == "table" and window.data.arena == true
+        list.foldInvisibleItems, window.ComBtnList.foldInvisibleItems = true, true
+        for i = 0, list.numItems - 1 do list:GetChildAt(i).visible = not arena end
+        window.sight.reset.visible = arena
         for kind in pairs(DEFAULT) do
+            window.sight[kind].visible = arena
             for i, size in ipairs(SIZES) do
                 window.sight[kind]:GetChild("check" .. i):GetController("Ctrl_Select"):SetSelectedIndex(sight.settings()[kind] == size and 1 or 0)
             end
