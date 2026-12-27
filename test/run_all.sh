@@ -39,7 +39,7 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "milestones milestones"; echo "watch_pick watch_pick"; echo "hero_steps hero_steps"; echo "role_gear role_gear"; echo "lineup_filter lineup_filter"; echo "role_filter role_filter"; echo "limits limits"
   echo "camp_six camp_six"
   echo "mecha_steps mecha_steps"
-  echo "upgrades_power upgrades_power"
+  echo "upgrades_power upgrades_power"; echo "power_audit power_audit"; echo "power_actions power_actions"
   for k in mid early far new; do echo "stage_skip_$k stage_skip $k"; done
   echo "hero_trash hero_trash"
   echo "afk_fragments afk_fragments"

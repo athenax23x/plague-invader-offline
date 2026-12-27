@@ -352,7 +352,9 @@ return function(api)
         ok("ProtoID_NotifyRoleCarrierList", { roleCarrierObj = r })
     end
     function api.vehicleTick()
-        if not complete then api.pushVehicle() end
+        if complete then return end
+        api.pushVehicle()
+        if complete then api.markDirty() end        -- the power on the top bar counts the vehicle
     end
 
     local patched
