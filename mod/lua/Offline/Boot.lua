@@ -314,6 +314,15 @@ function GameMain:CreateAndEnterBattle(bfid, battleType, index, callBack)
     end
     return enterBattle(self, bfid, battleType, index, done)
 end
+-- The end of a fight says its kind but not its number, which the game knows here: Arena.lua needs it to tell a late end
+-- of the round before from the end of this one.
+local finish = HandlerBattle.SendBattleEndResult
+HandlerBattle.SendBattleEndResult = function(isWin, battleType, bfId, ...)
+    Server.ending = bfId
+    local good, err = pcall(finish, isWin, battleType, bfId, ...)
+    Server.ending = nil
+    if not good then error(err, 0) end
+end
 -- the 3v3 window waited for a recorded fight from the server; here it asks for a real one
 local found, versus = pcall(function() return require(uiTable.WndArena33LoadingEnd.script) end)
 if found and type(versus) == "table" then

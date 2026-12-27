@@ -48,7 +48,7 @@ jobs=$({ for t in login_ui guide phone_bugs campaign story expedition expedition
   echo "daily_box daily_box"
   echo "vehicle_forms vehicle_forms"
   echo "bots bots"
-  echo "pace pace"; echo "tactical tactical"; echo "fetter_badge fetter_badge"; echo "series series"
+  echo "pace pace"; echo "tactical tactical"; echo "fetter_badge fetter_badge"; echo "series series"; echo "series_late series_late"
   echo "arena3 arena3"
   echo "arena3_fights arena3 fights"
   echo "champion champion"

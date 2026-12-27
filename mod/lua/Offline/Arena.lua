@@ -180,6 +180,18 @@ return function(api)
     end
 
     local pending
+    -- An end that names another fight is late or came twice: that fight is settled or was started again. -1 is a window
+    -- that does not know its fight yet.
+    local function outdated(p)
+        local id = tonumber(p.bfId)
+        return id and id ~= -1 and not (pending and pending.tries[id])
+    end
+    -- a fight begins without the result of the one before, also when that is still on its way to the game
+    local function begin(opts)
+        api.later(function() DataMgr.Get(ArenaData):ClearAttackResult() end)
+        api.startBattle(BattleType.ENArena, PLAYER_ZONE, FORMATION_LOG_TYPE.Attack, opts)
+        pending.tries[api.fightId(BattleType.ENArena) or 0] = true
+    end
 
     ------------------------------------------------------------ best of three or five
     -- Every round is a fight of its own, so the team and its gear can change between two rounds but never during one. One
@@ -202,13 +214,15 @@ return function(api)
     end
 
     local function fightSeries(run)
-        pending = { rank = run.rank, id = run.id, series = true }
+        -- a round that was cut off is the same fight under another number
+        local tries = pending and pending.series and run.fight and pending.tries or {}
+        pending = { rank = run.rank, id = run.id, series = true, tries = tries }
         if not (run.fight and run.fight[1]) then
             run.fight = {}
             api.seriesScout(run.team + 1)          -- all the opponent may know when it changes its team after this round
         end
         H.ProtoID_GetArenaInfo()
-        api.startBattle(BattleType.ENArena, PLAYER_ZONE, FORMATION_LOG_TYPE.Attack, { share = run.share, locked = run.fight,
+        begin({ share = run.share, locked = run.fight,
             rivals = { api.botTeams(run.id, run.gap, run.team, kinds(run.team))[run.team] } })
         api.markDirty()
     end
@@ -234,7 +248,6 @@ return function(api)
                 send("ProtoID_ArenaAttack", 0, { msg = "seri belum selesai" })
                 return
             end
-            DataMgr.Get(ArenaData):ClearAttackResult()
             return fightSeries(run)
         end
         local robot = rank and rank >= 1 and rank < LAST and rank ~= data().rank and robotRecord(robotAt(rank), rank)
@@ -246,8 +259,7 @@ return function(api)
             send("ProtoID_ArenaAttack", 0, { msg = "tiket arena habis" })
             return
         end
-        pending = { rank = rank, id = -robot.roleId }
-        DataMgr.Get(ArenaData):ClearAttackResult()
+        pending = { rank = rank, id = -robot.roleId, tries = {} }
         if api.series.length() > 1 then
             data().series = { length = api.series.length(), rank = rank, id = pending.id, gap = gapAt(rank),
                 share = shareAt(rank, pending.id), wins = 0, losses = 0, round = 1, team = 1, shown = 1 }
@@ -256,8 +268,7 @@ return function(api)
         end
         -- the arena info is the answer: the game trips over a successful ProtoID_ArenaAttack
         H.ProtoID_GetArenaInfo()
-        api.startBattle(BattleType.ENArena, PLAYER_ZONE, FORMATION_LOG_TYPE.Attack,
-            { rivals = api.botTeams(pending.id, gapAt(rank)), share = shareAt(rank, pending.id) })
+        begin({ rivals = api.botTeams(pending.id, gapAt(rank)), share = shareAt(rank, pending.id) })
     end
 
     -- moves the ladder and pays, once for each fight or series
@@ -313,18 +324,19 @@ return function(api)
         return true
     end
 
-    api.battles[BattleType.ENArena] = function(_, isWin)
+    api.battles[BattleType.ENArena] = function(p, isWin)
         -- the game waits for this answer; without it no later fight could be finished
         ok("ProtoID_BattleEnd", {})
-        if not pending then return end
+        p.outdated = outdated(p)
+        if not pending or p.outdated then return end
         settle(isWin)
         -- fights between players were replays: the same signal opens the result window here
         api.later(function() WindEvent.Broadcast(HandlerBattle.WND_EVENT_BATTLEPLAYBACK_OVER) end)
     end
 
     -- the skip button asks for the result while the fight still runs
-    function H.ProtoID_ArenaAttackResult()
-        if pending then
+    function H.ProtoID_ArenaAttackResult(p)
+        if pending and not outdated(p) then
             settle(api.skipResult(BattleType.ENArena))
         else
             send("ProtoID_ArenaAttackResult", 0, { msg = "" })

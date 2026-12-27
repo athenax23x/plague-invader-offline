@@ -166,6 +166,7 @@ check("only once", series.giveUp() == false and moved(before, "points") == 1, ""
 before = purse()
 for _ = 1, 5 do
     if not series.state() and moved(before, "used") > 0 then break end
+    Battlefield:Instance():DestroyBattleFileZone(fightId(BattleType.ENArena))          -- as closing the result window does
     attack(1)
     data:ClearAttackResult()
     HandlerArena.SendArenaAttackResult(fightId(BattleType.ENArena)) frames(10)

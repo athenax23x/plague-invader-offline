@@ -1109,6 +1109,7 @@ local battles = {}
 function H.ProtoID_BattleEnd(p)
     -- the player walked out of the fight: nothing is won or lost and the game expects no result
     if tonumber(p.pause) == 1 then return end
+    p.bfId = p.bfId or Server.ending          -- see Boot.lua
     local handler = battles[tonumber(p.fightType) or -1]
     if handler then
         handler(p, p.isWin == true or tonumber(p.isWin) == 1)

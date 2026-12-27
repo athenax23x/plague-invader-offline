@@ -15,6 +15,8 @@ expect("opponents are offered", #data:GetTargetList() >= 4, #data:GetTargetList(
 expect("not ranked yet", data:GetSelfData():Rank() == 5000, data:GetSelfData():Rank())
 step("other opponents", function() HandlerArena.SendRefreshArenaAttack() end)
 local function attack(i)
+    -- closing the result window takes the fight before off the field; until then the game does not start another
+    Battlefield:Instance():DestroyBattleFileZone(fightId(BattleType.ENArena))
     local t = data:GetTargetList()[i]
     HandlerArena.SendArenaAttack(t:RoleId(), t:Rank(), data:GetSelfData():Rank())
     frames(40)
