@@ -1,6 +1,6 @@
 # Handoff to T3 Code
 
-Written on 27 December 2026 after Build 20. This is the first file to read. It gathers the context, every rule in force, the workflow and the next steps, so that a new Claude Code session can go on without the earlier chat. If an open pull request says something newer, trust the pull request.
+Written on 27 December 2026 after Build 20 and its APK. This is the first file to read. It gathers the context, every rule in force, the workflow and the next steps, so that a new Claude Code session can go on without the earlier chat. If an open pull request says something newer, trust the pull request.
 
 T3 Code is a shell around the coding agent installed on the owner's own computer. The agent there is Claude Code. It reads [CLAUDE.md](../../CLAUDE.md) and [AGENTS.md](../../AGENTS.md) of the checkout, and both lead here.
 
@@ -19,7 +19,7 @@ A private mod for one person's offline play of an Android game. Plague Invader 1
 | Branch with the newest source | `claude/project-thread-phh5oa` |
 | Pull request | [PR 24](https://github.com/athenax23x/plague-invader-offline/pull/24) into `fix/behemoth-collectible`, open, **not approved for merging** |
 | On the owner's phone | Build 19 (`2f1d42b`): Tactical Arena, tested on Android, the owner is satisfied with its gameplay |
-| Finished in source since then | 19.1 to 19.3 and 20. Never on a phone. **The owner said not to build an APK yet** |
+| Waiting for the owner's phone test | 19.1 to 19.3 and 20 in one unsigned APK from `3585e27`, given to the owner on 27 December. Never on a phone so far. Hash and contents: [BUILD-20](../pvp-expansion/BUILD-20.md#apk) |
 | `main` | Build 6. Outdated, never a base for new work |
 
 | Build | Head | What | Report |
@@ -36,7 +36,7 @@ Other open pull requests: 23 (`fix/behemoth-collectible` into `main`, has confli
 
 Ask the owner which of these comes first. Nothing here is approved yet.
 
-1. **A build for the phone** with 19.1 to 20 together. Only on the owner's explicit word. Then the owner's phone test: the notes "needs a look on the phone" in the four reports are the list.
+1. **The owner's phone test** of the APK with 19.1 to 20. The notes "needs a look on the phone" in the four reports are the list. Fix what the owner reports first.
 2. **Build 21, Pick and Ban and Fearless Draft.** Then 22 World League, 23 King of the Hill, 24 Offline Guild War. Never start one before the owner says so, and never two at once.
 3. Lower priority: Tactical Arena in the old 3v3, Pinnacle or Polar March.
 
@@ -48,7 +48,7 @@ Known and left open: `bots` and `tough` fail on some start seeds and did before 
 
 The first four are the owner's words of 27 December 2026. Newer words win over older ones.
 
-1. "Jangan lanjut Build APK, kita lanjutkan developing nya dulu." No APK until the owner asks for one.
+1. No APK until the owner asks for one. "Jangan lanjut Build APK, kita lanjutkan developing nya dulu" was lifted once, for the combined APK of 19.1 to 20.
 2. "If you discover any new, hidden, unreleased, partially implemented or potentially recoverable content, report all findings to me and STOP before implementation. I will personally decide which discoveries should be activated." From the audit the owner chose D1, D2, D3, D4 and D8, which are Build 19.2.
 3. Permanent requirements:
    - Preserve Build 19's Tactical Arena gameplay.
@@ -165,7 +165,7 @@ python3 -I tools/dev/screen.py "$W/install_time_pack.apk" ChatPlayerInfo
 
 Never run two suites with the same `PI_WORK` at once: they share `$PI_WORK/par/`. Do not edit `mod/` while a suite runs on it; copy `mod` and `test` elsewhere and run there.
 
-**A phone build, only on the owner's word:** `tools/build_apk.sh WORK_DIR IDLE_PACK.apk OUT_DIR`. The README lists what it needs. The files come out unsigned. The owner signs all splits with one key and installs them over the old app. **Uninstalling deletes the save.** Record commit, input hashes and output hashes.
+**A phone build, only on the owner's word:** `tools/build_apk.sh WORK_DIR IDLE_PACK.apk OUT_DIR`. The README lists what it needs; the virtual environment has to be active. The files come out unsigned. The owner signs all splits with one key and installs them over the old app. **Uninstalling deletes the save.** Record commit, input hashes and output hashes.
 
 ## 7 · How the code hangs together
 
@@ -205,4 +205,4 @@ Learned the hard way:
 
 ## 9 · First message for the new session
 
-> Baca `docs/handoff/T3-CODE.md` sampai habis, terus `docs/pvp-expansion/ROADMAP.md`, `NATIVE-UI.md`, dan `BUILD-20.md`. Cek branch `claude/project-thread-phh5oa` sama PR 24. Jangan merge, jangan bikin APK, jangan mulai Build 21 sebelum gue bilang. Laporin dulu ke gue: posisi project sekarang, input private apa yang belum ada di komputer ini, dan satu langkah berikutnya yang lu saranin.
+> Baca `docs/handoff/T3-CODE.md` sampai habis, terus `docs/pvp-expansion/ROADMAP.md`, `NATIVE-UI.md`, dan `BUILD-20.md`. Cek branch `claude/project-thread-phh5oa` sama PR 24. APK gabungan 19.1 sampai 20 udah jadi, gue tes dulu di HP. Jangan merge, jangan bikin APK baru, jangan mulai Build 21 sebelum gue bilang. Laporin dulu ke gue: posisi project sekarang, input private apa yang belum ada di komputer ini, dan satu langkah berikutnya yang lu saranin.

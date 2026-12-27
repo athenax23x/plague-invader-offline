@@ -1,9 +1,9 @@
-# Report · Build 20 (source candidate)
+# Report · Build 20
 
 - **Base:** `bba5160` (Build 19.3, not yet in an APK). `main` was not used.
 - **Instructions:** `docs/pvp-expansion` at `6d71626`, all four files.
 - **Input:** the same merged client as Build 19, in a private work folder. Nothing from it is in Git.
-- **Scope:** adaptive AI and dynamic rivals of the ordinary Arena, as the roadmap lists them. Nothing of 21 or later. No APK, signing or merge: the owner asked for development only.
+- **Scope:** adaptive AI and dynamic rivals of the ordinary Arena, as the roadmap lists them. Nothing of 21 or later. No signing or merge. The APK came later, at the owner's request: see [APK](#apk).
 
 | Part | Code | Test |
 | --- | --- | --- |
@@ -50,18 +50,33 @@ No new window, picture or permanent button.
 
 | Check | Result |
 | --- | --- |
-| `rival_life.lua` and `commander.lua`, new | 45 of 45 and 15 of 15. `commander` also over 24 start seeds |
-| Whole simulator suite | 141 of 143 cases PASS. `tactical` and `tough` FAIL, see below; `tactical` passes now, 57 of 57 on four seeds |
-| Cases of the Arena again after the last change | PASS, 12 of 12 |
-| Walks over the strict interface | PASS, 8 of 8 |
+| `rival_life.lua` and `commander.lua`, new | 46 of 46 and 15 of 15. `commander` also over 24 start seeds |
+| Whole simulator suite at `234a515` | 142 of 143 cases PASS. `bots` FAIL, by its dice, see below |
+| Walks over the strict interface at `234a515` | PASS, 8 of 8 |
+| Seven Arena cases again at `3585e27`, the commit of the APK | PASS, 7 of 7. `phone_arena` now walks through the news, a card, a profile and the last fights as well |
+| A Build 19 save in the middle of a BO3 | PASS: it loads, keeps rank, heroes and score, and the cut-off round goes on |
 
-- **The last change** came after the suite: a rival on a bad day could drop below the step of the opponent list it stands for, so the hardest of six was no longer hard enough (`tough`). Form and training now stay inside that step. The Arena cases were run again, the rest was not.
+- **Found in the round before the APK:** the card opened from a rival's last fights showed strength 0. It shows the strength of the ladder now (`3585e27`).
+- **Form and training** stay inside the step of the opponent list a rival stands for. Before that, a rival on a bad day made the hardest of six too weak (`tough`).
 - **`tactical`** gives the opponent's heroes orders itself, and the new commander gave them others. The test switches the commander off.
 - **`tough` and `bots` depend on their dice**, as before. Over the same 40 seeds `bots` fails in 22 on Build 19.3 and in 22 now. `tough` fails in 12 and in 16, with the same two checks: the fight does not end when one side is down (12 and 16), the opponent's Behemoth does not come (11 and 9). No clear effect of this build.
 - **`sight`** needs one fight in which a hero leaves the picture. With the new teams that is seed 9 and not 18; 6 of 57 seeds have one.
 - **Balance of the orders:** 32 whole fights at 1.15 of the player's strength, the same with and without the opponent's orders. The player's team had 0.04 more of its life left than the other with orders and 0.07 without, with a standard error of 0.08. The orders do not weaken the opponent; whether they make it stronger is not proven.
 - **Going back:** a save of this build was read, used and written again by the sources of 19.2 and 19.3, and read here again. They ignore `S.rivals`, which survives them.
 - **Android: NOT RUN.** None of 19.1, 19.2, 19.3 and 20 has been on a phone.
+
+## APK
+
+Asked for by the owner on 27 December 2026, with Builds 19.1 to 20 together.
+
+| | |
+| --- | --- |
+| Source | `3585e27`, built from a clean `git archive` |
+| `com.anotherworld.android.apk` | 28,508,324 bytes, unsigned, SHA-256 `3db893cdc6bc651fd276194fd83f384d575c0d154dee42ff365d8ec84baf43df` |
+| `config.arm64_v8a.apk`, manifest of the asset pack | Byte for byte those of Build 19, so only the file above has to be replaced |
+| Against the Build 19 APK | 9 mod files new, 18 mod files and their index changed. `classes.dex` differs in its bytes, but its disassembly is the same. Nothing else |
+| Mod inside against the source | 66 of 66 files the same |
+| Alignment, archive test | PASS |
 
 ## Known limits
 
