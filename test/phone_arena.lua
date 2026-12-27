@@ -41,25 +41,33 @@ local c = series.controls[page]
 check("the page has the buttons of the series", c ~= nil, "")
 if not c then report("phone_arena") os.exit(1) end
 local function press(plate) if plate.root.visible then PhoneFire(plate.root, "onClick") end end
-check("one fight at first", c.length.text.text == "Seri: BO1" and not c.go.root.visible and not c.quit.root.visible, c.length.text.text)
+check("one fight at first", c.length.root.title == "Seri: BO1" and not c.go.root.visible and not c.quit.root.visible, c.length.root.title)
 part("the length is pressed", function() press(c.length) end)
-check("best of three", c.length.text.text == "Seri: BO3" and series.length() == 3, c.length.text.text)
+check("best of three", c.length.root.title == "Seri: BO3" and series.length() == 3, c.length.root.title)
 -- nothing of the page may lie under the buttons, and no button on another
 local function box(o) return { o.x, o.y, o.x + o.width, o.y + o.height, o.name } end
-local boxes = { box(c.length.root), box(c.go.root), box(c.quit.root) }
+local function small(o)                 -- the game's button is drawn smaller, around its middle
+    local w, h = o.width * o.scaleX, o.height * o.scaleY
+    return { o.x + (o.width - w) / 2, o.y + (o.height - h) / 2, o.x + (o.width + w) / 2, o.y + (o.height + h) / 2, o.title }
+end
+local boxes = { small(c.length.root), small(c.go.root), small(c.quit.root), small(c.mode.root) }
 for _, name in ipairs({ "txtCD", "btnRule", "listMenu", "btnReward", "btnRank", "btnShop", "comRankList", "btnTimesRemain", "btnRfresh" }) do boxes[#boxes + 1] = box(page[name]) end
-for i = 1, 3 do
+for i = 1, 4 do
+    check("button " .. i .. " is on the page", boxes[i][1] >= 0 and boxes[i][3] <= 1080, boxes[i][1] .. " " .. boxes[i][3])
     for k = i + 1, #boxes do
         local a, b = boxes[i], boxes[k]
-        check("button " .. i .. " is clear of " .. (k > 3 and tostring(b[5]) or "button " .. k), a[3] <= b[1] or b[3] <= a[1] or a[4] <= b[2] or b[4] <= a[2],
+        check("button " .. i .. " is clear of " .. (k > 4 and tostring(b[5]) or "button " .. k), a[3] <= b[1] or b[3] <= a[1] or a[4] <= b[2] or b[4] <= a[2],
             (b[5] or "") .. " " .. table.concat({ a[1], a[2], a[3], a[4], b[1], b[2], b[3], b[4] }, " "))
     end
-    local t = ({ c.length, c.go, c.quit })[i].text
-    check("the text of button " .. i .. " fits", t.width <= boxes[i][3] - boxes[i][1], t.width)
 end
 
+check("the Arena is tactical at first", api.pace.settings().on and c.mode.root.title == "Mode: taktis", c.mode.root.title)
+part("the other mode is pressed", function() press(c.mode) end)
+check("the Arena of the game itself", not api.pace.settings().on and c.mode.root.title == "Mode: asli", c.mode.root.title)
+part("and back", function() press(c.mode) end)
+check("tactical again", api.pace.settings().on, "")
+
 local data = DataMgr.Get(ArenaData)
-local fighting
 part("a series starts", function()
     local t = data:GetTargetList()[1]
     HandlerArena.SendArenaAttack(t:RoleId(), t:Rank(), data:GetSelfData():Rank())
@@ -67,42 +75,88 @@ end, 40)
 check("round one is running", series.state() and series.state().fight ~= nil, "")
 
 ---------------------------------------------------------------- the controls of the fight
-local pace, tactics = api.pace, api.tactics
+local pace, field, prepare, hands, brain = api.pace, api.field, api.prepare, api.hands, api.brain
 local fight = UIWindManage.GetWind("WndBattleFighting")
-local tempo = pace.controls[fight]
-check("the fight has the button of the tempo", tempo ~= nil and tempo.tempo.root.visible, "")
-local function every(plate, found)          -- every button the mod drew, deepest first
-    found = found or {}
-    if type(plate) == "table" and not CS[plate] then
-        if plate.root and plate.set then found[#found + 1] = plate return found end
-        for _, one in pairs(plate) do every(one, found) end
-    end
-    return found
-end
-if tempo then
-    part("the panel of the tempo opens", function() press(tempo.tempo) end)
-    check("it is open", tempo.panel.visible, "")
-    for i, plate in ipairs(every(tempo)) do
-        if plate ~= tempo.tempo then
-            part("tempo button " .. i .. ": " .. plate.text.text, function() press(plate) press(plate) end, 3)
-            check("its text fits: " .. plate.text.text, plate.text.width <= plate.w, plate.text.width .. "/" .. plate.w)
-        end
-    end
-end
+local run = pace.run
+check("the fight runs on the mod's clock", run ~= nil and run.window == fight, "")
+local function says() return fight.btnSpeed:GetController("Ctrl_Type").selectedIndex .. " " .. fight.btnSpeed:GetChild("text").text end
+check("the game's speed button says 0,75x", says() == "8 0,75x", says())
+part("it is pressed", function() PhoneFire(fight.btnSpeed, "onClick") end, 3)
+check("then it shows the game's own 1x", pace.settings().rate == 1 and fight.btnSpeed:GetController("Ctrl_Type").selectedIndex == 9, says())
+part("Auto is pressed", function() PhoneFire(fight.btnAuto, "onClick") end, 3)
+check("ultimates by hand, on the game's button", not pace.settings().auto and fight.btnAuto:GetController("Ctrl_Type").selectedIndex == 6, fight.btnAuto:GetController("Ctrl_Type").selectedIndex)
+part("and again", function() PhoneFire(fight.btnAuto, "onClick") end, 3)
+check("by themselves again", pace.settings().auto and fight.btnAuto:GetController("Ctrl_Type").selectedIndex == 13, "")
 
-local panel = tactics.controls[fight]
-check("the fight has the button of the team", panel ~= nil and panel.team.root.visible, "")
-if panel then
-    part("the panel of the team opens", function() press(tempo.pause) press(panel.team) end, 3)
-    check("it is open and the other one shut", panel.info.root.visible and not tempo.panel.visible, "")
-    -- no heroes stand on the field here, so the row of the chosen hero is left to tactics.lua
-    for i, plate in ipairs(every({ panel.all })) do
-        if plate.root.visible then
-            part("panel button " .. i .. ": " .. plate.text.text:gsub("\n", " "), function() press(plate) end, 3)
-            check("its text fits: " .. plate.text.text:gsub("\n", " "), plate.text.width <= plate.w and plate.text.height <= plate.h, plate.text.width .. "x" .. plate.text.height)
-        end
+-- No heroes stand on the field in this simulator, so two stand in: what is drawn and pressed has to exist on the phone.
+if run then
+    local function hero(uid, camp, x, z)
+        local u = { _basePos = { x = x, y = 0, z = z }, _monsterInfo = { _profession = 1 }, _preferenceTAG = {} }
+        local values = { hp = 10, maxHp = 10, def = 1, radius = 0.6 }
+        local skills = { GetNormalRadius = function() return 0.6 end, GetReadySkill = function() end }
+        for name, value in pairs({ GetUid = uid, GetCamp = camp, GetUnitType = 1, GetCfgID = uid, GetBPFlag = 1, SymbioticTag = false, IsDead = false,
+            IsAction = true, CheckBattleIn = false }) do u[name] = function() return value end end
+        function u:CurFsmType() return 3 end
+        for _, name in ipairs({ "TryGetSymbioticUnit", "GetForceUnit", "GetCurTarget", "SetAgetPos", "UpdateBasePos", "SetFormationPos", "UpdateRender" }) do u[name] = function() end end
+        function u:GetSkillMgr() return skills end
+        function u:GetParam(k) return values[k] end
+        function u:GetCurPos() return self._basePos end
+        function u:SetPos(p) self._basePos = { x = p.x, y = p.y, z = p.z } end
+        return u
     end
-    part("it is shut", function() press(panel.shut) end)
+    local mine, theirs = hero(1, 1, 31.7, 20), hero(2, 2, 39.8, 20)
+    local zone = run.zone
+    local kept = { zone._attackerTeam, zone._curTargetTeam, zone._bfZoneState, zone._cameraMgr }
+    local function team(unit, x) return { _tbUnits = { unit }, _teamLeader = hero(9, unit:GetCamp(), x, 20), UpdateRender = function() end } end
+    rawset(zone, "_attackerTeam", team(mine, 28)) rawset(zone, "_curTargetTeam", team(theirs, 43.5))
+    rawset(zone, "_bfZoneState", require("Battle.DefineEnum").EZoneState.EMoveToNode)
+    rawset(UnityEngine.Screen, "width", 1080) rawset(UnityEngine.Screen, "height", 1920) rawset(Stage.inst, "height", 1920)
+    local input = UnityEngine.Input
+    for _, name in ipairs({ "GetMouseButtonDown", "GetMouseButtonUp", "GetMouseButton" }) do rawset(input, name, function() return false end) end
+    rawset(input, "mousePosition", Vector3.New(0, 0, 0))
+    local camera = {}
+    function camera:ScreenPointToRay(p)
+        local right, up = (p.x - 540) * 0.00917, (p.y - 960) * 0.00917
+        return { origin = { x = 35.07 - 19.28 + 0.766 * up, y = 22.98 + 0.643 * up, z = 20 - right }, direction = { x = 0.643, y = -0.766, z = 0 } }
+    end
+    rawset(zone, "_cameraMgr", { _mainCamera = camera, OnUpdate = function() end })
+    local update = zone.OnBattleUpdate
+    rawset(zone, "OnBattleUpdate", function() end)
+    part("the preparation opens", function() run.hold() end, 5)
+    check("both teams wait", prepare.on and prepare.side[1][mine] ~= nil and prepare.side[2][theirs] ~= nil, "")
+    local ready
+    for i = 0, fight.numChildren - 1 do
+        local one = fight:GetChildAt(i)
+        if CS[one].source == "公共ICON/BtnCommon" and one.title == "Siap" then ready = one end
+    end
+    check("the game's button says Siap", ready ~= nil, "")
+    prepare.chosen = mine
+    local function frame() for _, fn in ipairs(pace.onFrame) do fn(run, 0.03) end end
+    part("a chosen hero shows its plans", frame, 0)
+    local drawn = {}
+    for i = 0, fight:GetChildAt(0).numChildren - 1 do
+        local one = fight:GetChildAt(0):GetChildAt(i)
+        if one.visible then drawn[one.name ~= "" and one.name or "circle"] = (drawn[one.name ~= "" and one.name or "circle"] or 0) + 1 end
+    end
+    check("30 places, its own, its reach and an arrow", (drawn.pz_xuanzhong_01 or 0) >= 31 and drawn.img_battle_arrow_01 and drawn.circle == 1,
+        tostring(drawn.pz_xuanzhong_01) .. " " .. tostring(drawn.img_battle_arrow_01) .. " " .. tostring(drawn.circle))
+    if ready then part("Siap is pressed", function() PhoneFire(ready, "onClick") end, 2) end
+    local gone = true
+    for i = 0, fight.numChildren - 1 do gone = gone and fight:GetChildAt(i) ~= ready end
+    check("the fight may start", gone and not prepare.on and run.hold == nil and field.hand == hands.hand, "")
+    brain.scout({ mine, theirs })
+    part("a hero of the fight is chosen", function() hands.chosen = mine brain.mind[mine].order = { kind = "move", x = 33, z = 18 } frame() end, 0)
+    local let
+    for i = 0, fight.numChildren - 1 do
+        local one = fight:GetChildAt(i)
+        if CS[one].source == "战斗界面/BtnIcon" and one.x == 374 then let = one end
+    end
+    check("the button that lets it go is there", let and let.visible, "")
+    if let then part("it is pressed", function() PhoneFire(let, "onClick") end, 0) end
+    check("the hero is on its own again", brain.mind[mine].order == nil, "")
+    hands.chosen, field.hand = nil, nil
+    rawset(zone, "OnBattleUpdate", update)
+    for i, name in ipairs({ "_attackerTeam", "_curTargetTeam", "_bfZoneState", "_cameraMgr" }) do rawset(zone, name, kept[i]) end
 end
 
 ---------------------------------------------------------------- the result of a round
@@ -113,8 +167,8 @@ check("with the score", window and window.titleTxt.text == "BO3  1-0", window an
 part("it closes", function() window:OnCloseClick() end, 40)
 check("the fight is gone", not UIWindManage.IsShowWind("WndBattleSettlement") and not UIWindManage.IsShowWind("WndBattleFighting"), "")
 if not UIWindManage.IsShowWind("ArenaMain") then UIWindManage.ShowWind("ArenaMain", { type = ARENA_TAB.Arena }) frames(20) end
-check("the next round is offered with the score", c.go.root.visible and c.go.text.text == "Lanjut ronde 2" and c.length.text.text == "BO3  1-0",
-    c.go.text.text .. " " .. c.length.text.text)
+check("the next round is offered with the score", c.go.root.visible and c.go.root.title == "Lanjut ronde 2" and c.length.root.title == "BO3  1-0",
+    c.go.root.title .. " " .. c.length.root.title)
 S.arena.used, S.items[MONEY_TYPE.Arena_Battle] = 20, nil
 part("it is pressed without a ticket left", function() press(c.go) end, 60)
 check("the formation opens", UIWindManage.IsShowWind("WndBattleFormation"), "")
@@ -138,7 +192,7 @@ window = UIWindManage.GetWind("WndBattleSettlement")
 check("the last round has the three cards", window and window.type == 2 and window.titleTxt.text == "BO3  2-1", window and window.type)
 part("a card is turned", function() window:TurnCard(0) end)
 part("and it closes", function() window:OnCloseClick() end, 40)
-check("the series is over", series.state() == nil and not c.go.root.visible and c.length.text.text == "Seri: BO3", c.length.text.text)
+check("the series is over", series.state() == nil and not c.go.root.visible and c.length.root.title == "Seri: BO3", c.length.root.title)
 
 S.arena.used = 0
 part("another series, one round", function()
@@ -150,7 +204,7 @@ part("another series, one round", function()
     UIWindManage.GetWind("WndBattleSettlement"):OnCloseClick()
 end, 40)
 part("giving up is pressed", function() press(c.quit) end)
-check("it asks first", series.state() ~= nil and c.quit.text.text == "Yakin?", c.quit.text.text)
+check("it asks first", series.state() ~= nil and c.quit.root.title == "Yakin?", c.quit.root.title)
 part("and again", function() press(c.quit) end)
 check("then the series is over", series.state() == nil and not c.quit.root.visible, "")
 report("phone_arena")
