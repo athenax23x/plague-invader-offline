@@ -1,73 +1,130 @@
-# Report · Hybrid Tactical Combat in the ordinary Arena
+# Report · Tactical Arena
 
-- **Base:** `be4868297b5d95445b45ff8a3749c6c6e1731481` (Build 17, `fix/behemoth-collectible`), the latest combined source named by `docs/claude-cloud-handoff`. `main` was not used.
-- **Input:** the merged client in a private work folder, as for Build 17. Nothing from it is in Git.
-- **Scope:** ordinary Arena only. Pinnacle, 3v3, Championship, Polar March and all PvE modes run as before.
-- No hero, faction, role, watch, awakening, mecha, Behemoth or opponent strength was changed to make fights longer.
+This replaces the report of the earlier Hybrid Tactical Combat work (Build 18), whose panel, command points, camera and orders are gone.
 
-## What works now
+- **Base:** `f30bf481febcbd66d0364474e38ae289e7f0018b` (Build 18, `fix/behemoth-collectible`). `main` was not used.
+- **Input:** the merged client in a private work folder, the same one as for Build 18. Nothing from it is in Git.
+- **Instructions:** `docs/hybrid-combat` at `999c0ba`, all five files.
+- **Scope:** ordinary Arena only. Pinnacle, 3v3, Championship, Polar March and all PvE modes run as before. No hero, faction, opponent or skill value was changed.
+- **Way back:** "Mode: asli" on the Arena page gives the game's own fight. Every part is its own commit. Saves of Build 18 open and stay readable by it.
 
-| Phase | Before | After | Files |
+## What the audit found in the engine
+
+| Question | Finding | Consequence |
+| --- | --- | --- |
+| Why do heroes pile up? | One behaviour for everybody: the nearest enemy, straight at it, until in range. Nothing reserves a place | A role chooses the enemy, places are reserved, the walk goes round others (`Brain.lua`) |
+| Can movement and targets be replaced without breaking skills? | Yes. The walk, the search and the target are separate steps of the hero's state machine. Range, casting, damage and control effects are others and stay the game's | No skill was rewritten |
+| Can the player place heroes? | The fight can be held before its first step, and a start position is only a number | 5 by 3 places a side, 30 s, "Siap" (`Prepare.lua`) |
+| Can an ultimate be aimed at the ground? | **No.** Skills of this engine take a unit as target; an area is always centred on one | An ultimate is dragged onto a rival. Aiming at the floor is not offered and not imitated |
+| Can an order beat a taunt? | It could, but that would remove a skill's effect | The taunt goes first, the order waits, the game says so |
+| Is a fight repeatable? | At a fixed step yes, at every speed and frame rate (kept from Build 18) | |
+
+**Missing faction badge.** The tile shows its icon only when the faction bonus lists attributes. The bonus of Reconstructors is made of skills 3041 to 3045 and lists none, so four or five of them showed an empty tile. The bonus itself worked. It is an omission of the original client, the same in Builds 17 and 18. `ClientFixes.lua` `factionTile` · `test/fetter_badge.lua` · 12 of 12.
+
+## What the player gets
+
+| Part | Build 18 | Now | Files |
 | --- | --- | --- | --- |
-| 1. Speed | 1x and 2x. Another speed or frame rate gave another fight | 0.25x, 0.5x, 0.75x (default), 1x, 1.5x, 2x, a full pause and 0.1x slow motion. The Arena always moves by the same step, so the same start gives the same fight at every speed. "Tempo Arena" off brings the game's own clock back | `Pace.lua` |
-| 2. One hero | Heroes only fought by themselves | Attack this one, walk there, guard this ally, keep the ultimate back (until released, until the target's shield is gone, until an ally is below 40%, or together). Free. Speed, range, collision, bounds, cast locks and control effects stay those of the game. Every order ends by itself | `Orders.lua` |
-| 2. Touch panel | None | Tap a hero or its portrait: health, energy, target, who aims at it, who hits it, who heals and guards it, control effects. Tap a rival to attack, drag from the hero to walk. Choosing slows down, pauses or does nothing, as set | `Tactics.lua` |
-| 3. Team commands | None | Focus (1 CP), Protect (1 CP), Strike (2 CP), 4 s each. 3 CP at the start, 5 at most, one more every 20 s of the fight | `Command.lua` |
-| 3. Opponent | Automatic only | The same functions, prices and checks. Three characters (aggressive, protective, patient) and off, easy, normal or hard, which only change reaction time and mistakes. It reads what the screen shows, never an order that is still being planned | `Command.lua` |
-| 3. Camera | Fixed | Pan, pinch zoom, follow, reset. A close-up at ultimates and automatic slow motion each have a switch and start off | `Lens.lua` |
-| 4. Series | One fight for a ticket | A switch on the Arena page: BO1 (default, unchanged), BO3 or BO5. Team and gear can be changed between two rounds, never during one | `Arena.lua`, `Series.lua`, `Battle.lua`, `Bots.lua` |
+| Before the fight | Nothing | 30 s, "Siap" ends it. Drag, swap, or tap and tap. A line shows whom the hero goes for first. The places are kept for the next fight and with a round of a series | `Prepare.lua` |
+| Unattended fight | Everyone at the nearest enemy | Tanks guard the back row, assassins go round to it, shooters and healers keep their distance, mages look for groups. Both sides alike | `Brain.lua` |
+| Orders | Command points, "Fokus", "Serbu", a grid of buttons | Tap a hero, then tap a rival or a place, or drag. Free, one hero at a time, lasts until done or let go. A retreat ends a pursuit | `Hands.lua` `Field.lua` |
+| Skills | Automatic or by hand | Both kept. By hand, drag the portrait onto a rival | `Hands.lua` |
+| Speed | Six speeds, pause, slow motion | One native button: 0.5x, 0.75x (default), 1x, 1.5x, 2x | `Pace.lua` |
+| Look | Own panel, log button on the field | Native buttons, tiles and arrows only. No panel, no log button | `Field.lua` `Series.lua` |
 
-How a series keeps both sides honest:
+## Skill records
 
-- One ticket at the start. The ladder, points, reward card, log and task move once, after the last round. Giving up counts as one lost series.
-- The fighters of a round are stored as plain numbers when it starts. If the app closes, that same round is fought again, even if the team was edited in between. No item is copied or moved.
-- The opponent that lost a round changes its team, using only what it saw in that round. Its card keeps showing the team the player has already met.
-- `Arena3.lua` still prepares its three rounds at once and is untouched.
+From the client's tables and one recorded fight each. Range in steps, time in seconds of the fight.
 
-## Evidence (Linux simulator)
+| Hero | Skill | Range | Start / cooldown | What it did |
+| --- | --- | --- | --- | --- |
+| Diver 40002 | 40002000, 40002132 normal | 1 | 1.3 | One enemy |
+| | 40002042 "Sky Assault" | 20 | once, at the start | Lands on an enemy chosen by the skill itself (rule 104), at 2.2 s, 1.8 steps moved |
+| | 40002022 "Universal Throw" | 5.4 | 2 / 7 | |
+| | 40002012 "Spear Shatter", ultimate | 1 | 1000 energy | |
+| Shooter 10018 | 10018000 normal | 9 | 1.3 | One enemy |
+| | 10018022 "Strategic Mark" | 9 | 7 / 8 | |
+| | 10018012 "Mechanical Storm", ultimate | 9 | 1000 energy | |
+| | 10018032, 10018042 | | passive | Drones and supplies |
+| Healer 30018 | 30018000, 30018032 "Life Laser" | 3.9 | 1.4 | Hits one enemy and heals allies, vehicle and drones included |
+| | 30018022 "Rejuvenation Breeze" | 3.9 | 5 / 10 | Rule 1013, reached five enemies |
+| | 30018012 "Revival Mark", ultimate | 20 | 1000 energy | Own side |
+
+## Trials
+
+Eight seeds each, four team shapes, simulated at 30 steps a second and 1x. Times are seconds of the fight; at the default 0.75x they last a third longer on the clock. **These are fixtures, not the owner's fights:** the opponent has 0.3 of the player's power, damage to the player's side is cut to 0.35 and the player's own is raised by 6 (first two rows) or 8 (the rest), so that both sides live long enough to compare.
+
+| Trial | Without | With | Reading |
+| --- | --- | --- | --- |
+| Unattended | | Length 42.7 to 64.9 and one of 130.7 (many revivals), median 50.6. Overlap 0.04 to 0.18 of the heroes' time, Build 18 0.08 to 0.60. First shot 0.40, first melee blow 1.1 to 1.7 | Heroes pile up far less. The first blow is earlier than the 2 to 4 s the design hoped for |
+| Places: sturdy in front, against the reverse | Reverse: median 42.1, first melee blow 1.8, 0 of 8 won | Good: median 52.5, first melee blow 1.3, 0 of 8 won | Places change who meets whom and when. **Not shown** to win a fight |
+| Whole team on one rival at 4 s | 77% of its life in 6 s, 1 of 8 won | 105%, 2 of 8 won, it falls earlier in 5 of 8 | The order works. 61 blows went elsewhere: 58 under a taunt, 3 while the game had locked 30016 |
+| A shooter or healer sent back when a melee rival reaches it | 28% of its life lost in 6 s, 1 of 8 won | 16%, 3 of 8 won. Less lost in 6 of 8, falls later in 4 and earlier in 3 | It goes and stays away. A small gain at most |
+
+Numbers are medians. Eight fights a row show a direction, not a win rate.
+
+**Without the fixture fights are short.** With damage as the game has it, the same eight teams last 15 to 33 s against 0.3 of their power, and 4 to 17 s (median 11) against the opponents the Arena really gives. They lose all of them. In `tough` the length is the same on the base, 2 to 15 s, and here, 2 to 19 s. These teams wear no gear, so the owner's fights will differ, but a fight of 5 s leaves little room for orders. The strength of the opponents was not changed, because that is the owner's decision.
+
+**Skills and effects.** In eight fights with the mode on and eight with it off, every cast of a hero, vehicle or helper started the game's own animation and effect sequence (`PerformanceMgr:PlayFull`), and damage numbers and hit effects were handed to the screen as before. In 14 fights, 7 of them with orders, the new thought never ended a skill before its animation was over.
+
+## Bugs found and fixed on the way
+
+- **A fight could stand still until the time ran out.** 30016 locks on its enemy while it is hidden, and the new thought skipped locked heroes. When that enemy moved on, the hero stood in its walk where nobody could see it. Found by `awaken_paths` (5 of 5 runs), which passes on the base. Now a locked hero keeps its enemy and follows it. `test/tactical.lua` covers it: 4 of 16 seeds failed before, none after. In 33 more fights with every hero that has two awakening paths, all ended and the longest time without any damage was 2.3 s (base, 14 of those fights: 6.5 s).
+- The middle back place stood behind the vehicle and the outer columns on the rubble. Found by drawing the Arena's own map (1000). The places moved.
+
+## Power, heroes, equipment and items
+
+The owner asked for a full round on these before the build. Two new tests go through the game's tables and stay in the suite.
+
+| What | Result |
+| --- | --- |
+| 69 heroes in 897 states of level and star | Health, attack, defence and power equal what the game works out for its detail page. Every step up makes stronger |
+| 64 plain and 264 set armour pieces with every set star, 8 watches, 778 toy stars, 480 on the hero the toy is made for | The same, and taking it off gives back exactly the old power |
+| 12 seeds of 150 random actions: level, star, potential, gear on and off, refining, toys, resonance, faction, team, vehicle | All heroes, the vehicle and the top bar right after each of 1,800 actions |
+| Closed and opened again | All 69 heroes as strong as before |
+| Into a fight | The five heroes enter with at least the stats on their page |
+| 963 usable items | Each gives something, and it arrives in the bag, the equipment, the cores, the collectibles or the Behemoths |
+
+**Found and fixed:** after opening the game the power on the top bar was about 11% too low until something changed. It left out what the vehicle gets from the team. Only the number was wrong, not the strength in fights. Builds 17 and 18 have it too. `Server.lua` `toldPower` · `test/power_actions.lua`, which failed on 4 of 4 seeds before and passes 12 of 12.
+
+## Checks (Linux simulator)
 
 | Check | Result |
 | --- | --- |
-| Original clock, 10 seeds in 6 frame-rate and speed conditions | The 50 runs that were not 30 FPS at 1x all took another course, 3 with another winner |
-| Fixed step, the same 60 runs | 60 of 60 identical for each seed |
-| `pace`, `orders`, `tactics`, `series`, `phone_arena` (new) | PASS |
-| Full suite on this branch | 131 cases (126 old, 5 new): 129 passed at once, `bots` and `hero_effects` failed, see below |
-| Walks over the strict interface | 8 of 8 |
-| `save.lua` | PASS, 57,638 checks |
-| Automatic play, win rate with the opponent's commander off / normal / hard | 5, 5 and 4 of 20 at strength 0.12; 1 of 20 each at 0.18; 1 of 10 each at 0.3; none of 10 at the real strength |
-
-`phone_arena` runs the Arena page, the panels and the result windows on the strict interface, where anything the phone does not have is an error. It found two mistakes in the series buttons before they were committed.
-
-### Failures, by name
-
-- **`tough`** and **`bots`** are not reliable, and were not before this work. Repeated side by side: `tough` failed 2 of 3 on the base and 1 of 3 here; `bots` failed 5 of 6 on the base and 4 of 6 here, always on a random spread of 1 to 2%. Neither test nor its limits were changed.
-- **`hero_effects`** failed once: it reads the first 8 seconds of a fight, and at 0.75x that is only 6 seconds of battle. The test now asks for 1x. No assertion was changed. PASS, 21 of 21.
-
-### By environment
+| Full suite, 133 cases | 130 passed at once. `expedition` failed because the fix of the power on the top bar forgot a new best strength; `power_actions` because the test left out a step of the page. Both corrected and re-run with the other power tests: PASS. `bots` failed, see Limits |
+| `tough` | Unreliable, on the base too: 6 of 16 runs failed there, 7 of 16 here, by fights over before a Behemoth can come. PASS in the last full suite |
+| `tactical` | 57 of 57. Over 291 seeds before its last checks were added, 288 were clean; the 3 others were waits in the test that were too short, longer now. 16 of 16 seeds clean since |
+| `phone_arena`, strict interface | 100 of 100 |
+| Walks that press every button, strict interface, on the final code | 8 of 8, 0 failed |
+| `LogButton.java` | Compiles for Android 5 and up. Its behaviour needs the phone |
 
 | Environment | Status |
 | --- | --- |
-| Simulator | PASS, except the two unreliable cases above |
+| Simulator | PASS, except `bots` |
+| Integrated client with picture | BLOCKED: no Unity runtime here. The preview pictures were drawn from the game's own map, models and recorded fights, not by the game |
 | Independent QA | NOT RUN |
 | Android phone | NOT RUN |
 
+**Build 19** was made from `2f1d42b` after the owner's go-ahead. The mod inside equals the source, 57 files. Against Build 18 only the mod, `classes3.dex` (the LOG button) and the order of the same 8,695 classes in `classes.dex` differ; the arm64 file and the pack manifest are the same. Unsigned. SHA-256 `f79107cd42418d0a76a36e76390ba465d421f3a1ca675114af1c2b46205eb2ba`.
+
 ## Limits
 
-- The simulator walks heroes in a straight line and has no real animation, fingers or camera picture. Steering round others, touch accuracy, pinch and the signs over heroes need the phone. If the panel meets something the phone lacks, it switches itself off after four errors and writes `arena panel failed` to the log; the fight goes on.
-- An ultimate's own animation runs on the game's clock and may not match a fractional speed or a pause exactly.
-- Watches here only raise stats, so the panel has no "watch active" sign to show.
-- Opponents are still measured against the player's team of that round, as everywhere in the mod. Between two rounds the choice of heroes, factions and skills matters more than raw power.
-- A round fought again after the app was closed has the same fighters but may take another course.
-- At the owner's real opponent strength, automatic play loses almost always, as before.
+- The simulator has no real animation, fingers or camera picture. Whether a tap hits the right hero, whether tiles and arrows are clear on a small screen, and whether feet slide in the walk needs the phone.
+- Aiming an ultimate at the floor is not possible, see above.
+- If the new thought meets something it cannot handle, it switches itself off for that fight, writes `arena brain failed` to the log, and the game's own behaviour goes on. This happened in none of the trials.
+- `bots` is not reliable and was not before: the strength of computer opponents lies 1 to 3 percent outside its limits now and then (3 of 5 runs on the base). It says nothing about the player's own power. Not changed.
 
-## Phone test, about five minutes
+## Phone test in Indonesian, about five minutes
 
-1. Arena, one fight. Watch at 0.75x, press the speed button, then "Jeda" and "Lanjut".
-2. Tap your healer: is its attacker named? Tap a rival, then drag from your tank to walk it.
-3. Press "CP", then "Fokus" and a rival. Pinch, pan, then "Reset kamera".
-4. Press Skip, then start any campaign fight: speed and camera must be normal.
-5. On the Arena page set "Seri: BO3". After round one change a watch, press "Lanjut ronde 2", close the app in the middle, open it and press "Kembali ke ronde 2". One ticket and one reward in total.
+1. Buka Arena biasa, lawan siapa aja. Sebelum fight ada 30 detik persiapan. Geser tank ke depan dan healer ke belakang, terus pencet "Siap".
+2. Fight pertama: jangan sentuh apa-apa. Hero numpuk gak? Kelihatan siapa mukul siapa?
+3. Fight kedua: pencet satu hero, terus pencet musuh. Dia pindah target dan mukul yang itu? Terus geser dia ke belakang. Dia beneran mundur dan gak balik sendiri?
+4. Matiin auto skill. Pas energi penuh, geser foto hero ke musuh. Ultimate-nya kena musuh itu?
+5. Pakai empat Reconstructor. Ikon faksinya muncul? Tombol LOG hilang selama fight dan balik lagi setelahnya?
+6. Tutup game, buka lagi, liat power di bar atas. Naikin level satu hero: naiknya wajar, gak loncat jauh?
+7. Main satu stage campaign. Harus sama persis kayak biasa.
+8. Kalau ada yang aneh: di halaman Arena pencet "Mode: taktis" sampai jadi "Mode: asli", terus kirim log.
 
-## Rollback
+## Handoff
 
-"Tempo Arena: mati" turns the whole fight layer off, BO1 turns the series off. In the source, each part is its own commit. Saves stay readable by Build 17: only `pace` and fields of `arena` were added.
+**Tactical Arena** · Claude Code · `f30bf48` → the head of this branch · merged client of Build 18 · everyone at the nearest enemy, a button grid, an empty Reconstructor tile → preparation, roles, orders on the floor, a filled tile · evidence above · ruled out: buffs of the faction missing, orders lost by the product, the mod prolonging the time 20014 is hidden · next: the owner signs Build 19 and does the phone test; no merge before that.
