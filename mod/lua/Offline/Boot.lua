@@ -211,7 +211,7 @@ for name in string.gmatch([[ChatMain WndChatOption WndChatFace
     WndMonthFundShop WndBuyDailyGift WndCommunity WndSVIPQRCode WndInvite WndUseInviteCode
     WndGiftCode WndFriendMain WndFriendManage WndRankActivity
     WndPeopleRankActivity WndMergeActivityRank
-    WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do
+    WndGuildBattleMain WndGuildDnf]], "%S+") do
     ONLINE_ONLY[name] = true
 end
 OfflineRedirect = { WndVipMain = "WndVipPrivileges" }   -- the top-up page: V gifts instead

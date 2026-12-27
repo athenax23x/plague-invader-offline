@@ -5,7 +5,7 @@ local shown = live()
 local api = package.loaded["Offline/Server"].Api
 local function expect(what, good, value) print((good and "ok   " or "FAIL ") .. what .. " (" .. tostring(value) .. ")") end
 local data, S = DataMgr.Get(ShopData), api.save()
-local TABS, isTab = { 409, 408, 401, 402, 403, 404, 405, 406, 407 }, {}
+local TABS, isTab = { 409, 408, 401, 402, 403, 404, 405, 406, 407, 410 }, {}
 for _, tab in ipairs(TABS) do isTab[tab] = true end
 
 ---------------------------------------------------------------- the window

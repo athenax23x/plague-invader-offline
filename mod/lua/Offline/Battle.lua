@@ -458,7 +458,7 @@ return function(api)
         for _, u in ipairs(list) do
             for _, id in ipairs(u.side == 1 and u.objType ~= DefineEnum.EUnitType.Carrier and u.skillIds or {}) do
                 local skill = not have[id] and cfg("BaseSkills", id)
-                if skill and skill.skillType == 101 then
+                if skill and (skill.skillType == 101 or api.isTechTeamSkill(id)) then
                     have[id] = true
                     skills[#skills + 1] = id
                 end

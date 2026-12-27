@@ -52,6 +52,8 @@ return function(api)
             37161, 37171, 735, 736, 737, 37136, 54031, 54032, { 54021, 54023 }, 54035, 54036, 53038, 52166, 52167, 52168,
             { 52169, 52172 }, 40001, 40105, 40113, 53011, 53012, { 53006, 53010 }, 53020, 53021, 53022, 57025, 37107, 37106 } },
         { type = 407, name = "Avatars", goods = looks },
+        -- a whole class takes 111,760 badges, 180 books and 90 books I, so they come in bundles
+        { type = 410, name = "Guild Tech", bundle = 10, bundles = { [82] = 10000 }, goods = { 82, { 241, 245 }, { 281, 285 } } },
     }
 
     local shops, order = {}, {}
@@ -86,7 +88,8 @@ return function(api)
             local item = cfg("BaseItem", id)
             if item and item.name ~= "" then      -- some were never finished and have no name
                 local n = #rows + 1
-                rows[n] = add("BaseShop", tab.type * 1000 + n, { shopType = tab.type, sort = n, itemID = id, itemNum = 1,
+                rows[n] = add("BaseShop", tab.type * 1000 + n, { shopType = tab.type, sort = n, itemID = id,
+                    itemNum = tab.bundles and tab.bundles[id] or tab.bundle or 1,
                     cointype = DIAMOND, coinNum = PRICE[item.qualityLv] or 1000, weight = 1, restricType = 1, restricCount = STOCK })
             end
         end

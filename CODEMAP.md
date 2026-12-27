@@ -79,7 +79,8 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Store or wrong tab | [Shop.lua:104](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Shop.lua#L104) | `ProtoID_PushShopInfo` | `shop.lua`, `shop_tabs.lua` |
 | Super Perks | `Perks.lua`, not in the baseline | `ProtoID_ActivityPrivilegeList`, `api.hasPerk`, `api.perkRewards` | `premium.lua` |
 | Subscribe Perks, Monthly Cards, V levels | `Premium.lua`, not in the baseline | `ProtoID_GetOrderId`, `orders` | `premium.lua`, `profile.lua` |
-| Extra city shop tabs (401 to 408) | `EventShop.lua`, not in the baseline | `TABS`, `api.openEventShops` | `event_shop.lua`, `shop_tabs.lua` |
+| Extra city shop tabs (401 to 410) | `EventShop.lua`, not in the baseline | `TABS`, `api.openEventShops` | `event_shop.lua`, `shop_tabs.lua` |
+| Guild Tech without a guild (system 72), opened from the city Guild building; materials in shop tab 410 | `GuildTech.lua`, `Buildings.lua`, `EventShop.lua`, `Steps.lua` | `ProtoID_GuildTechUp`, `ProtoID_GuildSkillUp`, `api.isTechTeamSkill`, `api.building` | `guild_tech.lua`, `milestones.lua` |
 | First Top-Up offers | `FirstOffers.lua`, not in the baseline | `ProtoID_RoleFirstRecharge`, `api.orders.BaseFirstRecharge` | `premium_phase2.lua` |
 | Monthly Funds, Growth Fund | `Funds.lua`, not in the baseline | `ProtoID_SignFundInfo`, `ProtoID_RoleFundList` | `premium_phase2.lua` |
 | Packs, Super Weekly Card, Piggy Bank, Campaign Packs | `Packs.lua`, not in the baseline | `ProtoID_DrechargePackage`, `ProtoID_ActivityRolePiggyBankPack`, `ProtoID_ConditionPackageItemBuy` | `premium_phase2.lua`, `daily_box.lua` |
