@@ -58,6 +58,13 @@ return function(Server, log)
                 GlobalFunc.ShowTipWin(pace.settings().on and "Arena taktis: susun posisi dan arahkan hero" or "Arena asli: seperti game aslinya")
                 draw(page)
             end)
+            -- the game's settings, where the sizes of Sight.lua are: its own gear under its own rule button
+            c.sizes = UIPackage.CreateObject("公共ICON", "BtnIcon")
+            c.sizes:SetSize(page.btnRule.width, page.btnRule.height)
+            c.sizes:SetXY(page.btnRule.x, page.btnRule.y + page.btnRule.height + 24)
+            c.sizes:GetController("Ctrl_Type"):SetSelectedIndex(3)
+            c.sizes.onClick:Set(function() UIWindManage.ShowWind("WndSettingUI") end, c)
+            page:AddChild(c.sizes)
             controls[page] = c
         end
         local run = series.state()
@@ -70,6 +77,7 @@ return function(Server, log)
         end
         local on = pace.settings().on
         c.mode.set(on and "Mode: taktis" or "Mode: asli", on)
+        c.sizes.visible = on
     end
     local refresh = ComArena.Refresh
     function ComArena:Refresh(...)

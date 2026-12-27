@@ -14,8 +14,8 @@ return function(Server, log)
 
     -- run: the Arena fight on the screen. run.hold: tells before a step whether the fight still waits (Prepare.lua).
     -- onStep: called before every step, inside the time of the fight. onClear: Skip, or the end of the fight, which sets
-    -- run.gone. onFrame: once a frame.
-    local pace = { RATES = RATES, STEP = STEP, run = nil, onStep = {}, onClear = {}, onFrame = {}, onStart = {} }
+    -- run.gone. onFrame: once a frame, before its steps. onLate: once a frame, when nothing moves any more before it is drawn.
+    local pace = { RATES = RATES, STEP = STEP, run = nil, onStep = {}, onClear = {}, onFrame = {}, onLate = {}, onStart = {} }
     api.pace = pace
 
     local function field() return Battlefield:Instance() end
@@ -151,6 +151,7 @@ return function(Server, log)
         if not field():IsSystemPause() and self._attackerTeam and self._cameraMgr then
             self._cameraMgr:OnUpdate(Time.deltaTime)
         end
+        each(pace.onLate, run)
     end
 
     ---------------------------------------------------------------- the fight window

@@ -57,6 +57,7 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | The 30 seconds before an Arena fight: places on the floor, swap, "Siap" | `Prepare.lua` | `api.prepare`, `run.hold` | `tactical.lua`, `phone_arena.lua` |
 | Tiles, arrows and touches on the Arena floor | `Field.lua` | `api.field.map`, `field.hand` | `tactical.lua`, `phone_arena.lua` |
 | Choosing a hero in the Arena and sending, aiming or releasing it | `Hands.lua` | `api.hands.hand` | `tactical.lua` |
+| Behemoth and Mecha in a tactical Arena fight: size, see-through in front of heroes, frame of a covered hero, camera; the rows in the game's settings and the gear on the Arena page that opens them | `Sight.lua`, `Series.lua` (gear) | `api.sight`, `field.over`, `pace.onLate`, `S.sight` | `sight.lua`, `phone_arena.lua` |
 | Best of three or five in the ordinary Arena: rounds, one ticket and reward, a cut-off round fought again | `Arena.lua`, `Series.lua` (screen), `Battle.lua` (`opts.locked`), `Bots.lua` (`api.seriesScout`) | `api.series` | `series.lua`, `phone_arena.lua` |
 | Arena screens that show an opponent before the fight | `Arena.lua`, `ClientFixes.lua` | `api.robotCard`, `rivals` patch | `rivals.lua` |
 | Polar March | [March.lua:64](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/March.lua#L64) | `ProtoID_ChampionRoleInfo` | `march.lua` |

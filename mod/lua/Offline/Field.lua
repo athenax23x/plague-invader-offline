@@ -10,7 +10,8 @@ return function(Server, log)
     local LIFT = 80             -- a drag points above the finger, or the thumb hides the place
 
     -- hand: who gets the touches, { down, drag, drop, tap, lost }; each with a spot { x, y, gx, gz, unit, card }
-    local field = { hand = nil, map = nil }
+    -- over: what else is looked at and drawn each frame while there is a map (Sight.lua)
+    local field = { hand = nil, map = nil, over = nil }
     Server.Api.field = field
     local window, layer, touch
 
@@ -51,6 +52,8 @@ return function(Server, log)
         end
         map.unit = math.abs(width) / math.sqrt(ax * ax + az * az)          -- a step of the floor across the picture
         map.flat = math.abs(height) / math.sqrt(bx * bx + bz * bz) / map.unit      -- how much shorter one up the picture is
+        map.tall = math.sqrt(math.max(0, 1 - map.flat * map.flat)) * map.unit      -- a step straight up from the floor
+        map.left, map.right, map.top, map.bottom = o.x, a.x, b.y, o.y
         return map
     end
 
@@ -58,7 +61,7 @@ return function(Server, log)
     function field.under(x, y, units)
         local map, found, best = field.map, nil, nil
         if not map then return end
-        local tall = TALL * math.sqrt(math.max(0, 1 - map.flat * map.flat)) * map.unit
+        local tall = TALL * map.tall
         for _, unit in ipairs(units) do
             local fx, fy = map.at(unit._basePos.x, unit._basePos.z)
             local dy = math.max(0, y - fy, fy - tall - y)
@@ -179,6 +182,7 @@ return function(Server, log)
         local hand = field.hand
         if hand and hand[what] then return hand[what](...) end
     end
+    function field.touching() return touch ~= nil end
     function field.forget()
         if touch then touch = nil call("lost") end
     end
@@ -231,6 +235,7 @@ return function(Server, log)
                 touches()
                 call("draw", seconds)
             end
+            if field.map and field.over then field.over(run, seconds) end
             clean()
         end)
     end

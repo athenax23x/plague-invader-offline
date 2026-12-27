@@ -50,13 +50,13 @@ local function small(o)                 -- the game's button is drawn smaller, a
     local w, h = o.width * o.scaleX, o.height * o.scaleY
     return { o.x + (o.width - w) / 2, o.y + (o.height - h) / 2, o.x + (o.width + w) / 2, o.y + (o.height + h) / 2, o.title }
 end
-local boxes = { small(c.length.root), small(c.go.root), small(c.quit.root), small(c.mode.root) }
+local boxes = { small(c.length.root), small(c.go.root), small(c.quit.root), small(c.mode.root), box(c.sizes) }
 for _, name in ipairs({ "txtCD", "btnRule", "listMenu", "btnReward", "btnRank", "btnShop", "comRankList", "btnTimesRemain", "btnRfresh" }) do boxes[#boxes + 1] = box(page[name]) end
-for i = 1, 4 do
+for i = 1, 5 do
     check("button " .. i .. " is on the page", boxes[i][1] >= 0 and boxes[i][3] <= 1080, boxes[i][1] .. " " .. boxes[i][3])
     for k = i + 1, #boxes do
         local a, b = boxes[i], boxes[k]
-        check("button " .. i .. " is clear of " .. (k > 4 and tostring(b[5]) or "button " .. k), a[3] <= b[1] or b[3] <= a[1] or a[4] <= b[2] or b[4] <= a[2],
+        check("button " .. i .. " is clear of " .. (k > 5 and tostring(b[5]) or "button " .. k), a[3] <= b[1] or b[3] <= a[1] or a[4] <= b[2] or b[4] <= a[2],
             (b[5] or "") .. " " .. table.concat({ a[1], a[2], a[3], a[4], b[1], b[2], b[3], b[4] }, " "))
     end
 end
@@ -64,8 +64,43 @@ end
 check("the Arena is tactical at first", api.pace.settings().on and c.mode.root.title == "Mode: taktis", c.mode.root.title)
 part("the other mode is pressed", function() press(c.mode) end)
 check("the Arena of the game itself", not api.pace.settings().on and c.mode.root.title == "Mode: asli", c.mode.root.title)
+check("which has no sizes to choose", not c.sizes.visible, "")
 part("and back", function() press(c.mode) end)
-check("tactical again", api.pace.settings().on, "")
+check("tactical again", api.pace.settings().on and c.sizes.visible, "")
+
+---------------------------------------------------------------- the sizes of the large models, in the game's settings
+local sight = api.sight
+check("a new player's sizes", sight.settings().behemoth == 75 and sight.settings().mecha == 85, "")
+local function chosen(kind)
+    local list = {}
+    for i = 1, 3 do
+        local one = UIWindManage.GetWind("WndSettingUI").sight[kind]:GetChild("check" .. i)
+        if one:GetController("Ctrl_Select").selectedIndex == 1 then list[#list + 1] = one.title end
+    end
+    return table.concat(list, " ")
+end
+part("the gear opens the game's settings", function() PhoneFire(c.sizes, "onClick") end, 20)
+local options = UIWindManage.GetWind("WndSettingUI")
+check("with a row for each", options.sight ~= nil and options.sight.behemoth ~= nil and options.sight.mecha ~= nil, "")
+check("its own rows are still first", options.itemQuality == options.ComCheckList:GetChildAt(0) and options.ComCheckList.numItems == 5, options.ComCheckList.numItems)
+check("the sizes of now are ticked", chosen("behemoth") == "75%" and chosen("mecha") == "85%", chosen("behemoth") .. " " .. chosen("mecha"))
+do
+    -- five rows and the line under them, above the buttons
+    local list, last = options.ComCheckList, options.ComCheckList:GetChildAt(4)
+    check("the rows fit above the buttons", list.y + 5 * last.height <= options.ComBtnList.y, list.y + 5 * last.height .. " " .. options.ComBtnList.y)
+end
+part("the original size is chosen", function() PhoneFire(options.sight.behemoth:GetChild("check3"), "onClick") end)
+check("for the Behemoth alone", sight.settings().behemoth == 100 and sight.settings().mecha == 85 and chosen("behemoth") == "100%" and chosen("mecha") == "85%", chosen("behemoth"))
+part("and one for the Mecha, twice", function() for _ = 1, 2 do PhoneFire(options.sight.mecha:GetChild("check1"), "onClick") end end)
+check("one size at a time", chosen("mecha") == "75%" and S.sight.mecha == 75, chosen("mecha"))
+part("the window is closed and opened again", function() options:OnCloseClick() frames(20) PhoneFire(c.sizes, "onClick") end, 20)
+options = UIWindManage.GetWind("WndSettingUI")
+check("the choice is kept and no row came twice", chosen("behemoth") == "100%" and chosen("mecha") == "75%" and options.ComCheckList.numItems == 5, options.ComCheckList.numItems)
+part("reset is pressed", function() PhoneFire(options.sight.reset, "onClick") end)
+check("the sizes a new player has", chosen("behemoth") == "75%" and chosen("mecha") == "85%", chosen("behemoth") .. " " .. chosen("mecha"))
+S.sight = { behemoth = 40, mecha = "x" }
+check("a save with nonsense starts with them too", sight.settings().behemoth == 75 and sight.settings().mecha == 85, "")
+part("the settings are closed", function() options:OnCloseClick() end, 20)
 
 local data = DataMgr.Get(ArenaData)
 part("a series starts", function()
@@ -107,7 +142,8 @@ if run then
     local mine, theirs = hero(1, 1, 31.7, 20), hero(2, 2, 39.8, 20)
     local zone = run.zone
     local kept = { zone._attackerTeam, zone._curTargetTeam, zone._bfZoneState, zone._cameraMgr }
-    local function team(unit, x) return { _tbUnits = { unit }, _teamLeader = hero(9, unit:GetCamp(), x, 20), UpdateRender = function() end } end
+    local function team(unit, x) return { _tbUnits = { unit }, _teamLeader = hero(9, unit:GetCamp(), x, 20), UpdateRender = function() end,
+        GetBehemoth = function() end } end
     rawset(zone, "_attackerTeam", team(mine, 28)) rawset(zone, "_curTargetTeam", team(theirs, 43.5))
     rawset(zone, "_bfZoneState", require("Battle.DefineEnum").EZoneState.EMoveToNode)
     rawset(UnityEngine.Screen, "width", 1080) rawset(UnityEngine.Screen, "height", 1920) rawset(Stage.inst, "height", 1920)

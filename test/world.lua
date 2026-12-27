@@ -263,6 +263,11 @@ function trGet:SetParent(up, stay)
     if at then self.position = at end
 end
 function trGet:Find(path) return find(self, path) end
+function trGet:IsChildOf(up)
+    local at = self
+    while at do if at == up then return true end at = rawget(at, "up") end
+    return false
+end
 function trGet:GetChild(i) return self.kids[i + 1] end
 function trGet:GetComponent(kind) return self.go:GetComponent(kind) end
 function trGet:AddComponent(kind) return self.go:AddComponent(kind) end
