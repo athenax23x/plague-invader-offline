@@ -21,14 +21,19 @@ import android.widget.Toast;
 
 import java.io.File;
 
-/** A small LOG button over the game: tap shows the log, long press hides the button. */
+/** A small LOG button over the game: tap shows the log, long press hides the button. Away while an Arena fight is on. */
 final class LogButton implements Application.ActivityLifecycleCallbacks, View.OnClickListener,
         View.OnLongClickListener {
     private static final int COPY_LIMIT = 150000;
     private final File modLog;
+    /** There while Pace.lua runs an Arena fight. */
+    private final File arena;
+    private boolean hidden;
 
     private LogButton(File modLog) {
         this.modLog = modLog;
+        arena = new File(modLog.getParentFile(), "offline_arena");
+        arena.delete(); // left behind when the game was closed in the middle of a fight
     }
 
     static void attach(Application app, File modLog) {
@@ -39,7 +44,7 @@ final class LogButton implements Application.ActivityLifecycleCallbacks, View.On
         try {
             ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
             if (decor.findViewWithTag("offline-log") != null) return;
-            Button button = new Button(activity);
+            final Button button = new Button(activity);
             button.setTag("offline-log");
             button.setText("LOG");
             button.setTextSize(10);
@@ -50,12 +55,20 @@ final class LogButton implements Application.ActivityLifecycleCallbacks, View.On
             FrameLayout.LayoutParams at = new FrameLayout.LayoutParams((int) (56 * dp), (int) (38 * dp),
                     Gravity.LEFT | Gravity.CENTER_VERTICAL);
             decor.addView(button, at);
+            hidden = false;
+            button.post(new Runnable() {
+                @Override public void run() {
+                    button.setVisibility(hidden || arena.exists() ? View.GONE : View.VISIBLE);
+                    button.postDelayed(this, 500);
+                }
+            });
         } catch (Throwable e) {
             Log.e("PlagueOffline", "no log button", e);
         }
     }
 
     @Override public boolean onLongClick(View view) {
+        hidden = true;
         view.setVisibility(View.GONE);
         return true;
     }

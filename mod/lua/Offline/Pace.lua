@@ -154,10 +154,13 @@ return function(Server, log)
     end
 
     ---------------------------------------------------------------- the fight window
+    -- LogButton.java stays away as long as this file is there
+    local ARENA = UnityEngine.Application.persistentDataPath .. "/offline_arena"
     local function leave()
         local run = pace.run
         if not run then return end
         run.gone = true
+        os.remove(ARENA)
         each(pace.onClear, run)
         safe("settle", settle, run)
         pace.run, stepping = nil, false
@@ -168,6 +171,8 @@ return function(Server, log)
         local zone = field():GetBFZone(field():GetBattlefiledID(BattleType.ENArena))
         if not zone or getmetatable(zone) ~= BFZone then return end      -- a recorded fight has a zone of its own kind
         pace.run = { zone = zone, window = window, left = 0, from = {}, drawn = {}, rush = false }
+        local mark = io.open(ARENA, "w")
+        if mark then mark:close() end
         each(pace.onStart, pace.run)
     end
 

@@ -160,6 +160,8 @@ local begun = 0
 local onFight = prepare.onFight
 prepare.onFight = function(...) begun = begun + 1 return onFight(...) end
 start()
+local function marked() local f = io.open(UnityEngine.Application.persistentDataPath .. "/offline_arena") if f then f:close() end return f ~= nil end
+check("the LOG button is told to stay away", marked(), "")
 check("the fight waits for the player", prepare.on and not zone._battleMgr and #units(1) == 5 and #units(2) == 5, zone._bfZoneState)
 local before, clock, cast = picture(), zone._curBattleTime, #casts
 local left = prepare.left
@@ -414,6 +416,7 @@ play(20, function() if target:IsDead() then return true end target:SetParam("hp"
 play(5, function() return not brain.mind[shooter].order end)
 check("when the target falls the hero thinks for itself", target:IsDead() and brain.mind[shooter] and brain.mind[shooter].order == nil, target:IsDead())
 finish()
+check("the LOG button is back after the fight", not marked(), "")
 check("the end takes everything with it", not pace.run and not hands.chosen and not prepare.on, "")
 
 ---------------------------------------------------------------- the next fight
