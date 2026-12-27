@@ -344,7 +344,7 @@ return function(api)
         local best = r.best > 0 and math.min(r.best, place) or place
         local streak = r.streak > 1 and r.streak .. " kali menang beruntun" or r.streak < -1 and -r.streak .. " kali kalah beruntun" or "Belum ada"
         local first, second = rivals.summary(id)
-        local score = r.foe > 0 and name(r.foe) .. ", skor " .. r.fw .. "-" .. r.fl or "Belum punya musuh bebuyutan"
+        local score = r.foe > 0 and name(r.foe) .. ", skor " .. r.fw .. "-" .. r.fl or "Belum ada"
         local own = r.mw + r.ml > 0 and "Lawan kamu: menang " .. r.mw .. ", kalah " .. r.ml or "Belum pernah lawan kamu"
         return {
             { "Profil", first .. "\nFaksi andalan: " .. table.concat(camps, ", ") },
@@ -397,9 +397,10 @@ return function(api)
             local foe = f[2]
             me = me or api.roleRecord()
             local npc = cfg("BaseArenaNpc", foe) or {}
+            local power = foe == 0 and me.power or api.ladder.power(foe)
             out[i] = { id = i, lv = foe == 0 and me.level or npc.lv or 1, icon = foe == 0 and me.icon or npc.icon or 0, name = foe == 0 and me.name or name(foe),
                 vipLv = 0, headFrame = 0, designation = 0, isWin = f[3] == 1, time = f[1] * HOUR * 1000, score = f[4], scoreChange = f[4], serId = 1,
-                isAttack = 1, bfId = 0, roleId = foe == 0 and api.ROLE_ID or -foe, targetId = foe == 0 and api.ROLE_ID or -foe, power = 0, arenaPower = 0 }
+                isAttack = 1, bfId = 0, roleId = foe == 0 and api.ROLE_ID or -foe, targetId = foe == 0 and api.ROLE_ID or -foe, power = power, arenaPower = power }
         end
         return out
     end

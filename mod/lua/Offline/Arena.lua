@@ -215,6 +215,8 @@ return function(api)
     ------------------------------------------------------------ for Rivals.lua and Commander.lua
     api.ladder = { who = robotAt }
     function api.ladder.rank() return data().rank end
+    -- as the list and the board show it
+    function api.ladder.power(id) return (robotRecord(id, api.ladder.find(id)) or {}).power or 0 end
     function api.ladder.busy() return pending ~= nil or data().series ~= nil end
     function api.ladder.find(id)
         for key, robot in pairs(data().moved) do if robot == id then return tonumber(key:sub(2)) end end

@@ -223,6 +223,8 @@ check("the last fights are in the game's report", report_ and #report_.skyArenaR
 report_:OnItemClick(report_.skyArenaRecordEntityList[1]) frames(3)
 info = UIWindManage.IsShowWind("ChatPlayerInfo") and UIWindManage.GetWind("ChatPlayerInfo")
 check("which leads to the card of the other one", info and info.rival == -report_.skyArenaRecordEntityList[1]:TargetId(), info and info.rival)
+local first = report_.skyArenaRecordEntityList[1]
+check("with the strength the board shows", first:Power() > 0 and info.btnPower.title == StringUtils.ConvertNum(ladder.power(info.rival)), tostring(info.btnPower.title))
 info:OnFightClick() frames(3)
 check("and to that one's fights", UIWindManage.IsShowWind("WndBattleLog") and not UIWindManage.IsShowWind("ChatPlayerInfo"), "")
 UIWindManage.HideWind("WndBattleLog") frames(3)

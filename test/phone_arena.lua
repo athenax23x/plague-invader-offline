@@ -44,6 +44,47 @@ local function press(plate) if plate.root.visible then PhoneFire(plate.root, "on
 check("one fight at first", c.length.root.title == "Seri: BO1" and not c.go.root.visible and not c.quit.root.visible, c.length.root.title)
 part("the length is pressed", function() press(c.length) end)
 check("best of three", c.length.root.title == "Seri: BO3" and series.length() == 3, c.length.root.title)
+-- the news, a rival's card, its profile and its last fights, up to the card and the fights of the one it fought
+local function top(name) return UIWindManage.IsShowWind(name) and UIWindManage.GetWind(name) or nil end
+check("the news stand where the next round does", c.news.root.visible and c.news.root.title:find("^Kabar") ~= nil and c.news.root.x == c.go.root.x, c.news.root.title)
+part("the news are pressed", function() press(c.news) end)
+local paper = top("NoticeMain")
+check("they are on the screen", paper ~= nil and paper.treeNotice.numChildren == 8, paper and paper.treeNotice.numChildren)
+for i = 1, 4 do
+    part("page " .. i .. " of the news", function()
+        local tab = paper.treeNotice:GetChildAt(i * 2 - 2)
+        tab.selected = true
+        paper:OnTreeItemClick({ data = tab })
+    end)
+    check("page " .. i .. " has text", paper.selectIndex == i and paper.treeNotice:GetChildAt(i * 2 - 1).visible
+        and #paper.treeNotice:GetChildAt(i * 2 - 1).txtDes:GetChild("txtDes").text > 5, paper.selectIndex)
+end
+part("the news are closed", function() paper:OnBtnClose() end)
+check("and gone", top("NoticeMain") == nil and c.news.root.title == "Kabar", c.news.root.title)
+part("a rival's card opens", function()
+    UIWindManage.ShowWind("ChatPlayerInfo", { data = DataMgr.Get(ArenaData):GetTargetList()[1], type = OTHER_ROLE_INFO_TYPE.Arena, formationType = FORMATION_LOG_TYPE.Defense })
+end)
+local card = top("ChatPlayerInfo")
+check("with style and record", card and card.txtServer.text:find("^Gaya: ") and card.txtGuild.text:find("^Menang ") and card.BtnChat.title == "Profil", card and card.txtServer.text)
+part("the profile is pressed", function() PhoneFire(card.BtnChat, "onClick") end)
+check("the profile is there", top("NoticeMain") ~= nil and top("NoticeMain").treeNotice.numChildren == 8, "")
+part("and closed", function() top("NoticeMain"):OnBtnClose() UIWindManage.HideWind("ChatPlayerInfo") end)
+part("a well known rival's card opens", function()
+    local who = api.ladder.who(20)
+    local entity = ArenaRankEntity.New()
+    entity:Parse({ id = -who, roleId = -who, serId = 1, rank = 20, power = 5, score = 5, name = api.robotName(who), lv = 100, vipLv = 0,
+        icon = api.cfg("BaseArenaNpc", who).icon, headFrame = 0, curHead = 0, image = 0, designation = 0, guildName = "", guildId = 0 })
+    UIWindManage.ShowWind("ChatPlayerInfo", { data = entity, type = OTHER_ROLE_INFO_TYPE.Arena, formationType = FORMATION_LOG_TYPE.Defense })
+end)
+part("the last fights are pressed", function() PhoneFire(top("ChatPlayerInfo").BtnFight, "onClick") end)
+local log_ = top("WndBattleLog")
+check("they are there and the card is gone", log_ ~= nil and top("ChatPlayerInfo") == nil and #log_.skyArenaRecordEntityList > 0, "")
+part("one of them is pressed", function() log_:OnItemClick(log_.skyArenaRecordEntityList[1]) end)
+card = top("ChatPlayerInfo")
+check("the card of the other one has a strength", card and #card.btnPower.title > 1, card and card.btnPower.title)
+part("and its last fights", function() PhoneFire(card.BtnFight, "onClick") end)
+part("closed", function() UIWindManage.HideWind("WndBattleLog") end)
+
 -- nothing of the page may lie under the buttons, and no button on another
 local function box(o) return { o.x, o.y, o.x + o.width, o.y + o.height, o.name } end
 local function small(o)                 -- the game's button is drawn smaller, around its middle
