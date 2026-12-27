@@ -121,6 +121,92 @@ end
 local bare, armed = against({}), against({ LIFE })
 check("an opponent's watch works as well", (bare.maxHp or 0) > 0 and near((armed.maxHp or 0) / bare.maxHp, 1.28),
     (armed.maxHp or 0) / math.max(bare.maxHp or 1, 1))
+---------------------------------------------------------------- what Super Vampirism and Super Bloodthirst also do
+-- the leech of every wearer on both sides, step by step through a whole fight
+local BuffMgr = require "Battle.Logic.Manager.BuffMgr"
+local addBuff, came = BuffMgr.AddBuff, nil
+BuffMgr.AddBuff = function(self, buff, ...)
+    if came and buff then
+        local key = self._camp .. ":" .. self._uid .. ":" .. buff:Bid()
+        came[key] = (came[key] or 0) + 1
+    end
+    return addBuff(self, buff, ...)
+end
+local function through(skills, share)
+    local list = {}
+    for pos, baseId in ipairs(TEAM) do
+        local id = 8800000 + pos
+        list[pos] = { hero = { id = id, baseId = baseId, star = 9, lv = 150, lock = 0 }, pos = pos, gear = { rune = {}, toy = {},
+            equip = { { id = id * 10, equipId = 501, quality = 8, place = 5, heroId = id, star = 0, count = 1, skills = pos == PLACE and skills or {} } } } }
+    end
+    wear(skills)
+    math.randomseed(1)
+    bench.reset()
+    sent, came = nil, {}
+    api.startBattle(BattleType.ENArena, 10, FORMATION_LOG_TYPE.Attack, { rivals = { api.fighters(list) }, share = share })
+    frames(20)
+    local id = {}
+    for _, u in ipairs(sent.battleHeros) do if u.objType == 1 and u.clientPos == PLACE then id[u.side] = u.objId end end
+    local out = { { least = 1, most = 0, steps = 0, base = 0 }, { least = 1, most = 0, steps = 0, base = 0 } }
+    bench.run(BattleType.ENArena, 1 / 30, 4500, function(zone)
+        local um = zone._battleMgr and zone._battleMgr:GetUnitMgr()
+        for side = 1, 2 do
+            local unit = um and um:GetBattleUnits(side)[id[side]]
+            if unit and not unit:IsDead() then
+                local got, leech = out[side], tonumber(unit:GetParam("suckBloodValue")) or 0
+                got.least = math.min(got.least, unit:GetParam("hp") / unit:GetParam("maxHp"))
+                if got.steps == 0 then got.base = leech end
+                got.steps = got.steps + 1
+                got.most = math.max(got.most, leech)
+                if leech > got.base + 0.005 then got.raised = (got.raised or 0) + 1 end
+            end
+        end
+    end)
+    Battlefield:Instance():DestroyBattleFileZone(Battlefield:Instance():GetBattlefiledID(BattleType.ENArena))
+    UIWindManage.CloseWind("WndBattleFighting")
+    frames(3)
+    for side = 1, 2 do
+        for _, bid in ipairs({ 488302, 488303, 491302 }) do out[side][bid] = came[side .. ":" .. tostring(id[side]) .. ":" .. bid] or 0 end
+    end
+    came = nil
+    return out
+end
+-- the leech of a crit before and after Super Bloodthirst had its one chance
+local Crit, crits = require "Battle.BuffSystem.BuffEntity_540", {}
+local realize = Crit.OnRealizeEvent
+function Crit:OnRealizeEvent(unit, damage, ...)
+    local before = damage:GetParam("suckCritBloodValue")
+    realize(self, unit, damage, ...)
+    if came and self:Bid() == 491302 then
+        local camp = self._unitTo:GetCamp()
+        crits[camp] = crits[camp] or {}
+        table.insert(crits[camp], damage:GetParam("suckCritBloodValue") / before)
+    end
+end
+local plainFight = through({}, 1)
+for side = 1, 2 do
+    check("side " .. side .. " without the watch has none of it", plainFight[side][488302] + plainFight[side][488303] + plainFight[side][491302] == 0)
+end
+-- each side once in a fight it is losing slowly enough to be seen below 30% of its life
+local raised = {}
+for _, share in ipairs({ 0.9, 1.25 }) do
+    crits = {}
+    local on = through({ LEECH, CRITLEECH, CRIT }, share)
+    for side = 1, 2 do
+        local got = on[side]
+        check("share " .. share .. ", side " .. side .. ": both effects are on the wearer once", got[488302] == 1 and got[491302] == 1, got[488302] .. got[491302])
+        check("share " .. share .. ", side " .. side .. ": the first crit has twice the leech, only that one", crits[side] == nil or #crits[side] == 1 and near(crits[side][1], 2), crits[side] and #crits[side])
+        check("share " .. share .. ", side " .. side .. ": nothing more above 30% life", got.least < 0.3 or not got.raised, got.least)
+        if got.raised then raised[side] = raised[side] or got end
+    end
+    print("note", share, on[1].least, on[1].most, on[1].raised, on[2].least, on[2].most, on[2].raised, crits[1] and #crits[1], crits[2] and #crits[2])
+end
+for side = 1, 2 do
+    local got = raised[side]
+    check("side " .. side .. " leeches 10% more once its life runs low", got and near(got.most - got.base, 0.1), got and got.most - got.base)
+    check("side " .. side .. ": for five seconds of the fight", got and got.raised > 100 and got.raised <= 320, got and got.raised)
+end
+
 ---------------------------------------------------------------- the skip button
 -- how strong the opponents sent to the fight are beside the player, and who the skip button gives it to
 local function compare(skills, share)

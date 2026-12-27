@@ -413,7 +413,19 @@ return function(api)
     -- collectibles) were counted into the hero by the original server: the engine has no such skill type and never runs
     -- them. Nor can they run as battle buffs, because of the engine's bonuses of this kind only the highest one is kept,
     -- whatever it adds to.
-    -- Super Vampirism and Super Bloodthirst also carry a triggered part that their text does not mention; it stays off.
+    -- Super Vampirism and Super Bloodthirst also carry a triggered part that their text does not mention: 10% more leech for
+    -- five seconds the first time life runs low, and twice the leech on the first crit. A skill of its own, of the type the
+    -- engine runs for a hero from the start of a fight, brings that part alone.
+    local TRIGGERED = { [4883] = "488302", [4913] = "491302" }        -- skill -> its triggered buff
+    local TRIGGER_ID = 9000000                                      -- + skill
+    function api.triggerSkill(skillId) return TRIGGERED[skillId] and TRIGGER_ID + skillId end
+    api.onEnterGame[#api.onEnterGame + 1] = function()              -- a change of language loads the tables again
+        for skillId, buff in pairs(TRIGGERED) do
+            local row = cfg("BaseSkills", skillId)
+            api.addRow("BaseSkills", TRIGGER_ID + skillId, { name = row.name, skillDes = row.skillDes, skillIcon = row.skillIcon,
+                skillTarget = row.skillTarget, skillType = 3, buffs = buff })
+        end
+    end
     local MORE_STAT = { [2009] = "pDamageReduce", [2021] = "restraintCorrect", [2022] = "defRestraintCorrect", [2023] = "suckCritBloodValue",
         [2015] = "baseIgnoreDef", [2024] = "shieldCorrect", [2032] = "toShieldCorrect" }                                          -- not among the picked buffs' stats
     local skillStats = {}                     -- skill id -> the bonuses it adds
@@ -443,6 +455,14 @@ return function(api)
         for _, u in ipairs(list) do
             if u.objType == DefineEnum.EUnitType.Hero then
                 add(u, u.skillIds or {})
+                local skills = {}                -- a new list: the fighters keep theirs for the next round
+                for _, id in ipairs(u.skillIds or {}) do skills[#skills + 1] = id end
+                for id in pairs(TRIGGERED) do
+                    for _, own in ipairs(u.skillIds or {}) do
+                        if own == id then skills[#skills + 1] = TRIGGER_ID + id break end
+                    end
+                end
+                u.skillIds = skills
                 -- King Kong's aura is of this kind: for the Armed heroes of the player
                 if behemoth and u.side == 1 and u.profession == TANK then add(u, behemoth.skills) end
             end
