@@ -56,6 +56,11 @@ return function(api)
         { type = 410, name = "Guild Tech", bundle = 10, bundles = { [82] = 10000 }, goods = { 82, { 241, 245 }, { 281, 285 } } },
     }
 
+    -- Bought here only, so "how to get" leads to the tab.
+    local SOURCE = 9000                   -- + tab: row of BaseItemSource
+    local LED_HERE = { [82] = 410, [241] = 410, [242] = 410, [243] = 410, [244] = 410, [245] = 410,
+        [281] = 410, [282] = 410, [283] = 410, [284] = 410, [285] = 410 }
+
     local shops, order = {}, {}
     api.eventShops = shops
 
@@ -102,6 +107,11 @@ return function(api)
     -- at every login: a change of language loads the tables again
     function api.openEventShops()
         local systems = DataMgr.Get(ShopData).shopTabOpenMap
+        for id, tab in pairs(LED_HERE) do
+            add("BaseItemSource", SOURCE + tab, { systemId = 1700, name = "Shop", jump = "All#WndShopMain#" .. tab })
+            rawset(cfg("BaseItem", id), "source", tostring(SOURCE + tab))        -- a row refuses to be written the usual way
+            ItemResourceModel.resourceMap[id] = nil
+        end
         for place, tab in ipairs(TABS) do
             fill(tab, place)
             systems[tab.type] = RoleSystemOpenModel.BaseSystemType.NormalShop

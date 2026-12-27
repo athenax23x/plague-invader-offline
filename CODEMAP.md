@@ -81,6 +81,7 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Subscribe Perks, Monthly Cards, V levels | `Premium.lua`, not in the baseline | `ProtoID_GetOrderId`, `orders` | `premium.lua`, `profile.lua` |
 | Extra city shop tabs (401 to 410) | `EventShop.lua`, not in the baseline | `TABS`, `api.openEventShops` | `event_shop.lua`, `shop_tabs.lua` |
 | Guild Tech without a guild (system 72), opened from the city Guild building; materials in shop tab 410 | `GuildTech.lua`, `Buildings.lua`, `EventShop.lua`, `Steps.lua` | `ProtoID_GuildTechUp`, `ProtoID_GuildSkillUp`, `api.isTechTeamSkill`, `api.building` | `guild_tech.lua`, `milestones.lua` |
+| City buildings that open another page than the game's own | `Buildings.lua` | `api.building` | `guild_tech.lua`, `turnable.lua` |
 | First Top-Up offers | `FirstOffers.lua`, not in the baseline | `ProtoID_RoleFirstRecharge`, `api.orders.BaseFirstRecharge` | `premium_phase2.lua` |
 | Monthly Funds, Growth Fund | `Funds.lua`, not in the baseline | `ProtoID_SignFundInfo`, `ProtoID_RoleFundList` | `premium_phase2.lua` |
 | Packs, Super Weekly Card, Piggy Bank, Campaign Packs | `Packs.lua`, not in the baseline | `ProtoID_DrechargePackage`, `ProtoID_ActivityRolePiggyBankPack`, `ProtoID_ConditionPackageItemBuy` | `premium_phase2.lua`, `daily_box.lua` |
@@ -91,7 +92,7 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Mail | [Welfare.lua:100](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Welfare.lua#L100) | `ProtoID_GetMailList` | `mail.lua` |
 | Sign-in | [Welfare.lua:34](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Welfare.lua#L34) | `ProtoID_GetSignInRewardInfo` | `mail.lua` |
 | Wish Recruit | [WishRecruit.lua:82](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/WishRecruit.lua#L82) | `ProtoID_WishSummonInfo` | `wish_recruit.lua` |
-| Wheel | [Turnable.lua:101](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Turnable.lua#L101) | `ProtoID_TurntableInfo` | `turnable.lua` |
+| Wheel (Spin and Senior Spin, opened from the city Airship building) | [Turnable.lua:101](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Turnable.lua#L101) | `ProtoID_TurntableInfo` | `turnable.lua` |
 | Invading Titan | [Giant.lua:88](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Giant.lua#L88) | `ProtoID_RoleKyojinInfo` | `giant.lua` |
 | Super Shot | [GodGun.lua:75](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/GodGun.lua#L75) | `ProtoID_RoleSuperShot` | `godgun.lua` |
 | Digital Storm | [DigitalStorm.lua:78](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/DigitalStorm.lua#L78) | `ProtoID_PlayerDigitalStormLevelData` | `digital_storm.lua` |

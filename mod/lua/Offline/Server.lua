@@ -132,8 +132,9 @@ local function conditionsMet(list)
     return true
 end
 
--- Subscribe Perks waits for a condition only the shop servers could meet: it opens together with Super Perks
-local OPENS_WITH = { [13500] = 7600 }
+-- Subscribe Perks waits for a condition only the shop servers could meet: it opens together with Super Perks. Spin and
+-- Senior Spin wait for a chapter that was never made: they open with the Talent Center.
+local OPENS_WITH = { [13500] = 7600, [8600] = 1500, [8700] = 1500 }
 
 -- the AFK chest and Fast Rewards pay by the last stage won, so there has to be one
 local NEEDS_A_WIN = { [3300] = true, [7000] = true }
@@ -1178,7 +1179,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Premium", "Offline/Activities", "Offline/FirstOffers", "Offline/Funds", "Offline/Packs", "Offline/Passes", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Bots", "Offline/Arena", "Offline/Arena3", "Offline/Championship", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/Behemoth", "Offline/WorldBoss", "Offline/MiniGame", "Offline/Events", "Offline/Weekly", "Offline/Buildings", "Offline/GuildTech", "Offline/Steps" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Premium", "Offline/Activities", "Offline/FirstOffers", "Offline/Funds", "Offline/Packs", "Offline/Passes", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Bots", "Offline/Arena", "Offline/Arena3", "Offline/Championship", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Buildings", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/Behemoth", "Offline/WorldBoss", "Offline/MiniGame", "Offline/Events", "Offline/Weekly", "Offline/GuildTech", "Offline/Steps" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end

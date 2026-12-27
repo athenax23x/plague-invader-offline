@@ -1,7 +1,7 @@
 -- Guild Tech without a guild: a level for each hero class, three skills each, and the general level all classes share.
 return function(api)
     local H, ok, send, cfg = api.H, api.ok, api.send, api.cfg
-    local SYSTEM, WINDOW, SHOP_TAB, SHOP_SOURCE = 7200, "WndGuildTechMain", 410, 9001
+    local SYSTEM, WINDOW = 7200, "WndGuildTechMain"
     local CLASSES = { PROFESSION.Armed, PROFESSION.Shoot, PROFESSION.Raid, PROFESSION.Support, PROFESSION.Fire }
     local SKILLS, TOP_SKILL = 3, 8
 
@@ -160,11 +160,5 @@ return function(api)
     api.onEnterGame[#api.onEnterGame + 1] = function()
         -- "Enhanced Firepower" adds to stats like the same skill of the other classes, which are of type 100
         for lv = 1, TOP_SKILL do rawset(cfg("BaseSkills", skillRow(PROFESSION.Fire, 1, lv).skillId), "skillType", 100) end
-        -- its materials came from guild fights; now they are in the city shop, and "how to get" leads there
-        api.addRow("BaseItemSource", SHOP_SOURCE, { systemId = 1700, name = "Shop", jump = "All#WndShopMain#" .. SHOP_TAB })
-        for _, goods in ipairs(api.eventShops[SHOP_TAB] or {}) do
-            rawset(cfg("BaseItem", goods.itemID), "source", tostring(SHOP_SOURCE))
-            ItemResourceModel.resourceMap[goods.itemID] = nil
-        end
     end
 end
