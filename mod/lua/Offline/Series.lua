@@ -1,4 +1,5 @@
 -- The series of the ordinary Arena on the screen: how many rounds a challenge has, the score, the next round, giving up,
+-- the news of the ladder (RivalPages.lua),
 -- whether fights are tactical (Pace.lua) or the game's own,
 -- and what the result window says after a round that was not the last. The rules are in Arena.lua.
 return function(Server, log)
@@ -46,6 +47,11 @@ return function(Server, log)
                 draw(page)
             end)
             c.go = button(page, 296, y, go)
+            -- in its place while no series is going
+            c.news = button(page, 296, y, function()
+                api.rivals.gazetteOpen()
+                draw(page)
+            end)
             c.quit = button(page, 552, y, function()
                 if c.sure then
                     c.sure = false
@@ -70,7 +76,9 @@ return function(Server, log)
         local run = series.state()
         c.sure = run and c.sure
         c.length.set(run and "BO" .. run.length .. "  " .. series.score(run) or "Seri: BO" .. series.length(), false)
-        c.go.root.visible, c.quit.root.visible = run ~= nil, run ~= nil
+        c.go.root.visible, c.quit.root.visible, c.news.root.visible = run ~= nil, run ~= nil, run == nil
+        local unread = api.rivals.unread()
+        c.news.set(unread > 0 and "Kabar (" .. math.min(unread, 40) .. ")" or "Kabar", unread > 0)
         if run then
             c.go.set(run.fight and "Kembali ke ronde " .. run.round or "Lanjut ronde " .. run.round, true)
             c.quit.set(c.sure and "Yakin?" or "Menyerah", c.sure)

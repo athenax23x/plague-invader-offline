@@ -154,6 +154,7 @@ end
 
 ---------------------------------------------------------------- preparing
 math.randomseed(tonumber(arg and arg[1]) or 7)
+package.loaded["Offline/Server"].Api.commander.on = false          -- the opponent keeps to the orders given here; its own are in commander.lua
 pace.set("rate", 2)
 SAFE = true
 local begun = 0

@@ -86,6 +86,9 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Christmas and Lunar New Year costumes of the city, map and battle page, by date or chosen in the settings | `Costume.lua` | `api.costume`, `ActivityData.CheckDayHaveActivity`, save field `costume` | `costume.lua` |
 | Specializations of a hero (role sign on its page) and the 13 signature toys the game lacks | `Mastery.lua`, `Brain.lua`, `EventShop.lua` | `api.SPECS`, `api.chooseSpec`, `api.signatureToys`, save fields `spec` of a hero, `signature` | `mastery.lua` |
 | Reforging of set armour ("Reforge" beside refining) | `Gear.lua`; its list is `api.choose` in `Mastery.lua` | `api.reforge`, `api.reforms`, save field `reforge` of a piece | `mastery.lua` |
+| The people of the ordinary Arena's ladder: who they are, what they do while the player is away, what they remember of the player | `Rivals.lua`; places in `Arena.lua` (`api.ladder`), teams in `Bots.lua` (`own`) | `rivals.nature`, `rivals.catchUp`, `rivals.met`, `rivals.plan`, save field `rivals` | `rival_life.lua` |
+| An Arena opponent that changes its plan and gives orders during a fight | `Commander.lua` | `api.commander`, `ideas`, `review` | `commander.lua` |
+| Rival profile, last fights, Arena news ("Kabar"), "Rematch" in the list | `RivalPages.lua`, `Series.lua` (`c.news`) | `rivals.show`, `rivals.profile`, `rivals.gazette` | `rival_life.lua` |
 | City buildings that open another page than the game's own | `Buildings.lua` | `api.building` | `guild_tech.lua`, `turnable.lua` |
 | First Top-Up offers | `FirstOffers.lua`, not in the baseline | `ProtoID_RoleFirstRecharge`, `api.orders.BaseFirstRecharge` | `premium_phase2.lua` |
 | Monthly Funds, Growth Fund | `Funds.lua`, not in the baseline | `ProtoID_SignFundInfo`, `ProtoID_RoleFundList` | `premium_phase2.lua` |

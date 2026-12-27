@@ -22,7 +22,11 @@ return function(api)
     -- who holds a place: robots keep their own number unless the player pushed them down
     local function robotAt(rank) return data().moved["r" .. rank] or rank end
 
-    function api.robotName(id) return FIRST[id % #FIRST + 1] .. " " .. SECOND[id % #SECOND + 1] end
+    -- after 323 names they come again, with a number
+    function api.robotName(id)
+        local again = math.floor((id - 1) / (#FIRST * #SECOND))
+        return FIRST[id % #FIRST + 1] .. " " .. SECOND[id % #SECOND + 1] .. (again > 0 and " " .. again + 1 or "")
+    end
 
     local OWN = { FORMATION_LOG_TYPE.Attack }
 
@@ -41,7 +45,9 @@ return function(api)
         if run and run.rank == rank and run.id == id then
             return run.edge or (run.share - 1) * 150 / 7          -- one that began before Build 19.1 has a share
         end
-        return api.botEdge(gapAt(rank), rank <= 10 and 11 - rank or id)
+        if rank <= 10 then return api.botEdge(gapAt(rank), 11 - rank) end
+        local gap = gapAt(rank)          -- form and training stay within the step of the list: the hardest is still the hardest
+        return math.max(math.min(api.botEdge(gap, id) + api.rivals.edge(id), (7 - gap) / 7), (5 - gap) / 7, 1 / 7)
     end
 
     local function robotRecord(id, rank, power)
@@ -89,6 +95,14 @@ return function(api)
             end
         end
         table.sort(list)
+        -- somebody near who wants a rematch comes in place of the nearest one
+        local again = api.rivals.rematch(a.rank)
+        if again and not seen[again] and #list > 0 then
+            local near = 1
+            for i, rank in ipairs(list) do if math.abs(rank - again) < math.abs(list[near] - again) then near = i end end
+            list[near] = again
+            table.sort(list)
+        end
         a.targets = list
         api.markDirty()
     end
@@ -103,6 +117,7 @@ return function(api)
     end
 
     function H.ProtoID_GetArenaAttack()
+        api.rivals.catchUp()
         if not data().targets then pickTargets() end
         H.ProtoID_GetArenaInfo()
         sendTargets()
@@ -197,6 +212,39 @@ return function(api)
         pending.tries[api.fightId(BattleType.ENArena) or 0] = true
     end
 
+    ------------------------------------------------------------ for Rivals.lua and Commander.lua
+    api.ladder = { who = robotAt }
+    function api.ladder.rank() return data().rank end
+    function api.ladder.busy() return pending ~= nil or data().series ~= nil end
+    function api.ladder.find(id)
+        for key, robot in pairs(data().moved) do if robot == id then return tonumber(key:sub(2)) end end
+        return id
+    end
+    function api.ladder.swap(a, b)
+        local moved, x, y = data().moved, robotAt(a), robotAt(b)
+        moved["r" .. a], moved["r" .. b] = y ~= a and y or nil, x ~= b and x or nil
+    end
+    -- who is being fought; the plans that failed it in this series
+    function api.ladder.opponent()
+        local run = pending and pending.series and data().series
+        return pending and pending.id, run and run.shy
+    end
+    -- the faction most heroes of the player's team have
+    local function mainFaction()
+        local S, count, main = api.save(), {}, nil
+        local f = S.formations[OWN[1]]
+        if not f or not tostring(f.heroListStr):find("%d") then f = S.formations[100] end
+        for id in tostring(f and f.heroListStr or ""):gmatch("(%d+),%d+") do
+            local h = S.heroes[tonumber(id)]
+            local camp = h and cfg("BaseHero", h.baseId).camp
+            if camp then
+                count[camp] = (count[camp] or 0) + 1
+                if not main or count[camp] > count[main] then main = camp end
+            end
+        end
+        return main
+    end
+
     ------------------------------------------------------------ best of three or five
     -- Every round is a fight of its own, so the team and its gear can change between two rounds but never during one. One
     -- ticket pays for the whole series and only its last round moves the ladder and pays rewards. In the save, a.series:
@@ -228,7 +276,7 @@ return function(api)
         pending = { rank = run.rank, id = run.id, series = true, tries = tries, power = run.power }
         H.ProtoID_GetArenaInfo()
         begin({ share = share, locked = run.fight,
-            rivals = { api.botTeams(run.id, run.gap, run.team, kinds(run.team))[run.team] } })
+            rivals = { api.botTeams(run.id, run.gap, run.team, kinds(run.team), true)[run.team] } })
         api.markDirty()
     end
 
@@ -275,7 +323,7 @@ return function(api)
         end
         -- the arena info is the answer: the game trips over a successful ProtoID_ArenaAttack
         H.ProtoID_GetArenaInfo()
-        begin({ rivals = api.botTeams(pending.id, gapAt(rank)), share = share })
+        begin({ rivals = api.botTeams(pending.id, gapAt(rank), 1, nil, true), share = share })
     end
 
     -- moves the ladder and pays, once for each fight or series
@@ -304,6 +352,7 @@ return function(api)
             targetId = target.roleId, power = target.power, arenaPower = target.power })
         a.nextRecord = a.nextRecord + 1
         while #a.records > 30 do table.remove(a.records) end
+        api.rivals.met(fight.id, isWin, mainFaction(), fight.seen)
         api.markDirty()
         api.event("arena")
         H.ProtoID_GetArenaInfo()
@@ -315,6 +364,11 @@ return function(api)
     local function settle(isWin)
         local fight, run = pending, pending.series and data().series
         pending = nil
+        fight.seen = api.commander and api.commander.seen()          -- nothing when the fight was skipped or not tactical
+        if run and isWin and fight.seen then
+            run.shy = run.shy or {}
+            run.shy[fight.seen.plan] = (run.shy[fight.seen.plan] or 0) + 1
+        end
         api.fightReport(BattleType.ENArena, robotRecord(fight.id, fight.rank, fight.power), isWin)
         local on = run and nextRound(run, isWin)
         local result = on and { isWin = isWin, rewardList = {}, upRank = 0, upRankRewardList = {} } or finish(fight, isWin)
@@ -416,6 +470,7 @@ return function(api)
 
     -- yesterday's place is paid by mail on the first login of a new day
     api.onEnterGame[#api.onEnterGame + 1] = function()
+        api.rivals.catchUp()
         local a = data()
         if api.newDay(a.paidDay, a.day) then
             if a.paidDay and a.rank < LAST then

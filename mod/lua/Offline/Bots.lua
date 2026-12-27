@@ -20,6 +20,8 @@ return function(api)
         end
     end
 
+    api.dice = dice
+
     -- place 1-10 of a ladder: the strongest; from there down to its last place five steps weaker
     function api.botGap(place, places)
         if place <= 10 then return 0 end
@@ -143,9 +145,9 @@ return function(api)
             if a.score ~= b.score then return a.score > b.score end
             return a.tie < b.tie
         end)
-        local out = {}
-        for i, one in ipairs(list) do out[i] = one.camp end
-        return out
+        local out, score = {}, {}
+        for i, one in ipairs(list) do out[i], score[one.camp] = one.camp, one.score end
+        return out, score
     end
 
     -- How many heroes of the best, second and third answering faction; the number of the bot picks one of the ways.
@@ -288,11 +290,20 @@ return function(api)
     end
 
     -- Who the opponent brings: heroes with their gear, in the save's own form. used keeps heroes from coming twice,
-    -- kind is the team of the player this one answers.
-    local function lineup(botId, team, used, kind)
+    -- kind is the team of the player this one answers. own: somebody of the Arena's ladder (Rivals.lua), whose other heroes
+    -- are of its own factions, but for one the player beats, and always its favourites.
+    local function lineup(botId, team, used, kind, own)
         local number = (botId + team - 1) % #BUILDS + 1
         local roll = dice((botId % 100000) * 10 + team)
-        local ranked = answers(scout(kind), dice(botId * 31 + team))
+        local ranked, score = answers(scout(kind), dice(botId * 31 + team))
+        if own then
+            local home, rest, theirs = {}, {}, {}
+            for _, camp in ipairs(api.rivals.homes(botId)) do theirs[camp] = score[camp] >= 0 end
+            if score[ranked[1]] > 0 then theirs[ranked[1]] = true end          -- what beats the player leads, whoever it is
+            for _, camp in ipairs(ranked) do table.insert(theirs[camp] and home or rest, camp) end
+            ranked = {}
+            for _, list in ipairs({ home, rest }) do for _, camp in ipairs(list) do ranked[#ranked + 1] = camp end end
+        end
         local picked, plus = {}, 0
         -- one of a faction and, if wanted, of a role; an SSS+ before an SSS while the team may take one
         local function take(faction, wanted)
@@ -305,6 +316,11 @@ return function(api)
             end
             if #fit == 0 then return false end
             local r = fit[roll(#fit)]
+            if own then
+                for _, other in ipairs(fit) do
+                    if api.rivals.favour(botId, other.id) > api.rivals.favour(botId, r.id) then r = other end
+                end
+            end
             used[r.id] = true
             if r.quality1 >= PLUS then plus = plus + 1 end
             picked[#picked + 1] = r
@@ -408,10 +424,10 @@ return function(api)
 
     -- One team each; team i answers the player's team of kinds[i], or the main one. Battle.lua fits them to their
     -- strength. skin and titan: the mecha and the Behemoth the team brings.
-    function api.botTeams(botId, gap, count, kinds)
+    function api.botTeams(botId, gap, count, kinds, own)
         local used, teams = {}, {}
         for team = 1, count or 1 do
-            local list = api.fighters(lineup(botId, team, used, kinds and kinds[team] or 100))
+            local list = api.fighters(lineup(botId, team, used, kinds and kinds[team] or 100, own))
             list.skin = MECHA[(botId + team) % #MECHA + 1]
             list.titan = BEHEMOTHS[(botId + team) % #BEHEMOTHS + 1]
             teams[team] = list
@@ -445,7 +461,7 @@ return function(api)
     -- team, roleId: its number in modes that do not use the arena's.
     function api.botFormation(botId, gap, formationType, team, power, roleId, kinds, fightType)
         team = team or 1
-        local list, sum = api.botTeams(botId, gap, team, kinds)[team], 0
+        local list, sum = api.botTeams(botId, gap, team, kinds, fightType == BattleType.ENArena)[team], 0
         local whole, ofHeroes = api.wholePower(kinds and kinds[team] or formationType)
         local share = whole > 0 and power / whole or 1
         for _, m in ipairs(list) do sum = sum + (tonumber(m.record.power) or 0) end
