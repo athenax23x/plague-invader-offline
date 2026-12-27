@@ -580,10 +580,11 @@ end
 
 -- the main team's strength; several features open at a certain best strength
 local toldPower          -- what the top bar has: a record made for another page works the power out as well, but tells nobody
+local function powerKey() return S.power .. " " .. S.heroPower .. " " .. S.maxPower end
 local function updatePower()
     local heroes, total = teamPower(100)
     S.power, S.heroPower, S.maxPower = total, heroes, math.max(S.maxPower or 0, total)
-    if toldPower == total .. " " .. heroes then return end
+    if toldPower == powerKey() then return end
     return { power = S.power, heroPower = S.heroPower, maxPower = S.maxPower }
 end
 
@@ -785,7 +786,7 @@ function H.ProtoID_PushHangUpInfo() ok("ProtoID_PushHangUpInfo", { roleHang = ha
 
 function H.ProtoID_EnterGame()
     ok("ProtoID_EnterGame", { role = roleRecord() })
-    toldPower = S.power .. " " .. S.heroPower
+    toldPower = powerKey()
     entered = true
     -- never requested: without it the main menu stays in its empty tutorial scene
     H.ProtoID_GetGuideInfo()
@@ -1305,7 +1306,7 @@ function Server.Pump()
                 if not good then olog("power: " .. tostring(change)) end
                 if good and change then
                     ok("ProtoID_PushRoleAttr", change)
-                    toldPower = change.power .. " " .. change.heroPower
+                    toldPower = powerKey()
                     if Server.Api.pushVehicle then Server.Api.pushVehicle() end
                 end
             end

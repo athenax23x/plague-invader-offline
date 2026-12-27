@@ -35,7 +35,12 @@ end
 local ACTIONS = {
     { "level", function(h) call("ProtoID_HeroLvUp", "heroId", h, "level", math.min(S.heroes[h].lv + math.random(1, 20), 240)) end },
     { "star", function(h) HeroModel.oldHeroEntity = hd:GetHeroEntityById(h) HandlerHero.SendHeroStarUp(h, "0#0", "0#10000252") end },
-    { "potential", function(h) call("ProtoID_PotentialUpStar", "potentialId", h * 100 + math.random(1, 6)) end },
+    { "potential", function(h)
+        local sort = math.random(1, 6)
+        local pd = DataMgr.Get(PotentialSystemData)
+        if not pcall(pd.SetPotentialLvUpInfo, pd, h, sort) then return end        -- this hero has none; the page remembers the old stats
+        call("ProtoID_PotentialUpStar", "potentialId", h * 100 + sort)
+    end },
     { "all armour on", function(h) HandlerRune.SendRuneDressOneKey(h) end },
     { "all armour off", function(h) HandlerRune.SendRuneTakeOffOneKey(h) end },
     { "refine", function() local g = piece("rune", true) if g then HandlerRune.SendRuneRefine(g) end end },
