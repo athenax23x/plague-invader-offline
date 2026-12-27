@@ -117,6 +117,8 @@ local function press(what)
 end
 
 local function running(kind)
+    local prepare = package.loaded["Offline/Server"].Api.prepare
+    if prepare and prepare.on then prepare.finish() end          -- the Arena waits for the player's places
     local id = field:GetBattlefiledID(kind)
     local zone = field:GetBFZone(id)
     return zone and zone._bfZoneState == 5 and shown.WndBattleFighting and id

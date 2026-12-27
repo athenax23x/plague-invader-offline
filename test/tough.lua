@@ -161,6 +161,7 @@ check("the opponent's Behemoth is in the fight", behemoth and (behemoth.attrInfo
 local zone = Battlefield:Instance():GetBFZone(Battlefield:Instance():GetBattlefiledID(BattleType.ENArena))
 local came
 play(30, function()
+    if api.prepare.on then api.prepare.finish() end
     local team = zone and zone._curTargetTeam
     came = came or team and team:GetBehemoth() ~= nil
     return came or result ~= nil

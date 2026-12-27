@@ -22,7 +22,11 @@ return function(Server, log)
         for _, unit in ipairs(units()) do if unit:GetCamp() ~= MINE then list[#list + 1] = unit end end
         return list
     end
-    local function tell(good, why) if not good then GlobalFunc.ShowTipWin(why) end return good end
+    local function send(unit, order)
+        local good, why = brain.give(unit, order)
+        if not good then return GlobalFunc.ShowTipWin(why) end
+        if unit:GetForceUnit() then GlobalFunc.ShowTipWin("Hero kena taunt, perintah jalan setelah lepas") end
+    end
 
     ---------------------------------------------------------------- choosing
     -- the outline the game gives to a marked enemy, in gold for the hero that is listened to
@@ -66,8 +70,8 @@ return function(Server, log)
         if s.ready then return end          -- the game's own button casts
         if unit and unit:GetCamp() == MINE then
             if brain.mind[unit] then hands.choose(unit) end
-        elseif hands.chosen and unit then tell(brain.give(hands.chosen, { kind = "attack", target = unit }))
-        elseif hands.chosen and not s.card then tell(brain.give(hands.chosen, { kind = "move", x = s.gx, z = s.gz })) end
+        elseif hands.chosen and unit then send(hands.chosen, { kind = "attack", target = unit })
+        elseif hands.chosen and not s.card then send(hands.chosen, { kind = "move", x = s.gx, z = s.gz }) end
     end
     local function point(s, from)
         local unit = from.unit
@@ -83,8 +87,8 @@ return function(Server, log)
         local aim = point(s, from)
         hands.aim = nil
         if not aim or aim.off then return end
-        if aim.foe then tell(brain.give(aim.unit, { kind = "attack", target = aim.foe, cast = aim.cast }))
-        elseif not aim.cast then tell(brain.give(aim.unit, { kind = "move", x = aim.x, z = aim.z })) end
+        if aim.foe then send(aim.unit, { kind = "attack", target = aim.foe, cast = aim.cast })
+        elseif not aim.cast then send(aim.unit, { kind = "move", x = aim.x, z = aim.z }) end
     end
     function hand.lost() hands.aim = nil end
 
@@ -120,9 +124,11 @@ return function(Server, log)
         if order and order.kind == "move" then
             field.tile(order.x, order.z, 1.5, 1.3, field.BLUE, 0.9)
             if not order.there then return field.arrow(at.x, at.z, order.x, order.z, field.GOLD, 1, 0.4) end
-        elseif order then target = order.target end
+        elseif order then
+            if not order.target:IsDead() then mark(order.target, field.RED, 1) end
+            target = unit:GetForceUnit() or brain.canBeHit(order.target) and order.target or target      -- a taunt goes first
+        end
         if target and not target:IsDead() then
-            if order and order.kind == "attack" then mark(target, field.RED, 1) end
             arrow(unit, target, field.GOLD, order and order.kind == "attack" and 1 or 0.7)
         end
     end

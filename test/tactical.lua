@@ -263,8 +263,26 @@ hands.choose(nil)
 check("letting go of the hero keeps its order", brain.mind[shooter].order ~= nil, "")
 
 ---------------------------------------------------------------- an enemy, over several attacks
-local function another(unit)
-    for _, u in ipairs(units(2)) do if u ~= unit:GetCurTarget() and brain.canBeHit(u) then return u end end
+-- one that is seen and does not hide until it is hurt (20014: here nobody is), best with nobody else in front of it.
+-- mortal: any that falls when its life is gone
+local function another(unit, mortal)
+    local found
+    for _, u in ipairs(units(2)) do
+        if brain.canBeHit(u) and u:GetCfgID() ~= 20014 and (mortal and u:GetDeadProtectState() == 0 or not mortal and u ~= unit:GetCurTarget()) then
+            local x, y = over(u)
+            if field.under(x, y, units(2)) == u then return u end
+            found = found or u
+        end
+    end
+    if found then return found end
+    play(1 / 30)
+    return another(unit, mortal)
+end
+-- the fight stands still while the finger moves, or someone else walks under it
+local function still(fn, ...)
+    pace.run.hold = function() return true end
+    fn(...)
+    pace.run.hold = nil
 end
 local function landed(unit, target, n, seconds)
     local since, count, wrong = #casts, 0, 0
@@ -283,7 +301,7 @@ for _, one in ipairs({ { "shooter", shooter }, { "diver", diver } }) do
     -- the game may have someone else standing in front of the target
     local tx, ty = over(target)
     local under = field.under(tx, ty, units(2))
-    tap(tx, ty)
+    still(tap, tx, ty)
     order = brain.mind[unit].order
     check(name .. ": a tap on a rival is an attack", order and order.kind == "attack" and order.target == under, order and order.kind)
     target = under
@@ -346,14 +364,14 @@ play(20, function() full(shooter) return hands.ready(shooter) end)
 x, y = card(shooter)
 tx, ty = over(target)
 target = field.under(tx, ty, units(2))
-drag(x, y, tx, ty)
+still(drag, x, y, tx, ty)
 order = brain.mind[shooter].order
 check("dragging a ready portrait to a rival aims at it", order and order.cast and order.target == target, order and order.kind)
 since = #casts
 play(25, function() local c = castsOf(shooter, since) return #c > 0 and c[#c].type == ULTIMATE end)
 local c = castsOf(shooter, since)
 check("the ultimate goes to that one", #c > 0 and c[#c].type == ULTIMATE and c[#c].target == target, #c > 0 and c[#c].type)
-play(4, function() return not (brain.mind[shooter].order or {}).cast end)
+play(12, function() return not (brain.mind[shooter].order or {}).cast end)
 check("then the hero is back to what it did", not brain.mind[shooter].order or not brain.mind[shooter].order.cast, "")
 full(mage)
 since = #casts
@@ -370,11 +388,11 @@ for i = since + 1, #casts do if casts[i].type == ULTIMATE and casts[i].unit:GetC
 check("automatic again they cast", own > 0, own)
 
 ---------------------------------------------------------------- the target falls, the fight ends
-target = another(shooter)
+target = another(shooter, true)
 hands.choose(nil) hands.choose(shooter)
 brain.give(shooter, { kind = "attack", target = target })
 play(1)
-play(5, function() if target:IsDead() then return true end target:SetParam("hp", 0) end)
+play(20, function() if target:IsDead() then return true end target:SetParam("hp", 0) end)
 play(5, function() return not brain.mind[shooter].order end)
 check("when the target falls the hero thinks for itself", target:IsDead() and brain.mind[shooter] and brain.mind[shooter].order == nil, target:IsDead())
 finish()

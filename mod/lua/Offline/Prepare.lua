@@ -7,7 +7,7 @@ return function(Server, log)
     local pace, brain, field = api.pace, api.brain, api.field
     local MINE, HERO, READY = DefineEnum.ECamp.EAttacker, DefineEnum.EUnitType.Hero, DefineEnum.EZoneState.EMoveToNode
     local SECONDS = 30
-    local ROWS, COLS, WIDE, DEEP = 3, 5, 1.7, 1.4        -- the places of a side and how far they are from each other
+    local ROWS, COLS, WIDE, DEEP = 3, 5, 1.55, 1.4        -- the places of a side and how far they are from each other
     local FRONT = 3.25                                   -- from the middle of the arena to the front row
 
     -- side: camp -> { unit -> place, 1 to 15: the back row first }. chosen: the hero whose plans are shown
@@ -19,8 +19,9 @@ return function(Server, log)
     local function sideOf(unit) return prepare.side[unit:GetCamp()] end
     function prepare.spot(camp, place)
         local row, col = math.floor((place - 1) / COLS) + 1, (place - 1) % COLS + 1
-        local away = FRONT + (ROWS - row) * DEEP
-        return middle.x + (camp == MINE and -away or away), middle.z + (col - (COLS + 1) / 2) * WIDE
+        local deep = col == 3 and 1.2 or DEEP            -- a team's vehicle stands behind its middle column
+        local away = FRONT + (ROWS - row) * deep
+        return middle.x + (camp == MINE and -away or away), middle.z + (col - (COLS + 1) / 2) * WIDE, deep
     end
     function prepare.who(camp, place)
         for unit, at in pairs(prepare.side[camp]) do if at == place then return unit end end
@@ -240,9 +241,9 @@ return function(Server, log)
     function hand.draw()
         for camp in pairs(prepare.side) do
             for place = 1, ROWS * COLS do
-                local x, z = prepare.spot(camp, place)
+                local x, z, deep = prepare.spot(camp, place)
                 local over = carried and camp == MINE and carried.place == place
-                field.tile(x, z, WIDE * 0.94, DEEP * 0.9, over and field.GOLD or camp == MINE and field.BLUE or field.RED, over and 1 or 0.35)
+                field.tile(x, z, WIDE * 0.94, deep * 0.9, over and field.GOLD or camp == MINE and field.BLUE or field.RED, over and 1 or 0.6)
             end
         end
         local unit = prepare.chosen

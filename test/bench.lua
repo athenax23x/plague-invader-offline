@@ -211,6 +211,8 @@ function Bench.run(battleType, dt, limit, onFrame)
         advance(dt)
         zone:OnUpdate()
         zone:OnLateUpdate()
+        local prepare = package.loaded["Offline/Server"].Api.prepare
+        if prepare and prepare.on then prepare.finish() end      -- the time to place heroes is tested in tactical.lua
         elapsed = elapsed + dt
         if onFrame then onFrame(zone, frame, elapsed) end
         if zone._bfZoneState == EZone.EOver then break end
