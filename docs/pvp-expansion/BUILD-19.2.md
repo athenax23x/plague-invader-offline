@@ -47,7 +47,7 @@ The settings window is drawn for four rows with 60 between them. 19.1 added its 
 | Check | Result |
 | --- | --- |
 | Whole simulator suite | 139 of 140 cases PASS, `bots` FAIL |
-| Walks over the strict interface PASS, 8 of 8 |
+| Walks over the strict interface | PASS, 8 of 8 |
 | Android | **NOT RUN.** Neither 19.1 nor 19.2 has been on a phone |
 
 - **`bots` failed before as well.** It draws opponents from the clock. Over the same 40 seeds it fails in 24 on Build 19 and in 27 now, with the same two checks and misses of the same size (strength in the fight 2.46% off where 2% is allowed, an offer up to 3.8% above the one before it). The opponents of a seed are others now, because Guild Tech uses up random numbers at login.
