@@ -531,8 +531,9 @@ return function(Server, log)
             local order = mind.order
             local walk = order and order.kind == "move" and not order.there
             local turn = order and order.kind == "attack" and unit:GetCurTarget() ~= order.target and able(order.target) and not unit:GetForceUnit()
-            if state == "free" and own(unit) or state == "resting" and (walk or turn) then
-                local kind = unit:CurFsmType()
+            local kind = unit:CurFsmType()
+            -- a hero locked on an enemy keeps it, but where it walks to has to follow that enemy
+            if state == "free" and (own(unit) or kind == Fsm.EMoveFsm) or state == "resting" and (walk or turn) then
                 local standing = kind == Fsm.EAttackFsm
                 if mind.due <= steps or standing or walk or turn then
                     sides[mind.camp] = sides[mind.camp] or sideOf(mind.camp)

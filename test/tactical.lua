@@ -326,6 +326,24 @@ local alone = #casts
 play(25, function() return #castsOf(diver, alone) > 0 end)
 check("let go it fights on by itself", brain.mind[diver].order == nil and #castsOf(diver, alone) > 0, "")
 
+---------------------------------------------------------------- locked on an enemy (30016 while hidden) that walks off
+brain.give(diver, { kind = "move", x = box.MinPosX + 0.5, z = 18 })
+play(25, function() return away(diver, box.MinPosX + 0.5, 18) < 0.3 end)
+local prey = another(diver)
+brain.give(prey, { kind = "move", x = box.MinPosX + 2, z = 18 })
+play(25, function() return away(prey, box.MinPosX + 2, 18) < 1 end)
+brain.release(diver)
+diver.IsLockFind = function() return true end
+diver:SetCurTarget(prey)
+play(0.3)
+brain.give(prey, { kind = "move", x = box.MaxPosX - 0.5, z = 22 })
+play(25, function() return away(prey, box.MaxPosX - 0.5, 22) < 0.3 end)
+check("the enemy has walked off", away(prey, box.MaxPosX - 0.5, 22) < 3, what(prey))
+play(25, function() return away(diver, prey._basePos.x, prey._basePos.z) <= brain.reach(diver, prey) + 0.1 end)
+check("the locked hero goes after it", away(diver, prey._basePos.x, prey._basePos.z) <= brain.reach(diver, prey) + 0.1, what(diver) .. " / " .. what(prey))
+diver.IsLockFind = nil
+brain.release(prey)
+
 ---------------------------------------------------------------- stunned
 local Buff = require("Battle.Data.SkillsEnum").EUnitBuffState
 local isState, isAction = CUnitCIC.IsHaveBuffState, CUnitCIC.IsAction
