@@ -19,8 +19,16 @@ return function(api)
         local part = (from + (to - from) * (npc % 11) / 10 - LOWEST) / (HIGHEST - LOWEST)
         return math.max(math.min(math.floor(api.BOT_GAPS * (1 - part) + 0.5), api.BOT_GAPS), 0)
     end
-    -- an opponent's part of the player's strength, always the same for the same bot
-    local function shareOf(m, node, npc) return api.botShare(gapOf(m, node, npc), npc) end
+    -- An opponent's power and its part of the player's team it meets. Each team fights once in a stage: until one is
+    -- chosen the opponents show what they have against the next one.
+    local function matched(m, node, npc, team)
+        for _, kind in ipairs(TEAMS) do
+            local used = false
+            for _, id in ipairs(m.stages[node].teams) do used = used or id == kind end
+            if not team and not used then team = kind end
+        end
+        return api.matched({ team or TEAMS[1] }, api.botEdge(gapOf(m, node, npc), npc))
+    end
 
     -- three different bots
     local function pick(m, node, others)
@@ -72,7 +80,7 @@ return function(api)
 
     local function stageRecord(node)
         local m = data()
-        local stage, own = m.stages[node], (api.wholePower(TEAMS[1]))
+        local stage = m.stages[node]
         -- challengeTime 1: the button for new opponents is shown
         local r = { baseId = rowOf(m, node).id, roleId = api.ROLE_ID, star = 0, challengeTime = 1,
             useForamtionType = table.concat(stage.teams, "#") }
@@ -83,7 +91,7 @@ return function(api)
             r.star = r.star + stage.done[slot]
             r["status" .. slot], r["item" .. slot] = stage.done[slot], stage.items[slot]
             r[t .. "Id"], r[t .. "Name"], r[t .. "Guild"], r[t .. "SerId"] = id, api.robotName(npc), "", 0
-            r[t .. "Power"] = math.floor(own * shareOf(m, node, npc))
+            r[t .. "Power"] = (matched(m, node, npc))
             r[t .. "SkinId"], r["skinId" .. slot], r["partId" .. slot] = 1001 + npc % 5, 0, 0
             r["formationType" .. slot] = TEAMS[slot]
         end
@@ -95,7 +103,7 @@ return function(api)
         local m = data()
         local node = math.min(m.node + 1, NODES)
         local _, npc = api.botOf(roleId)
-        return (api.wholePower(TEAMS[1])) * shareOf(m, node, npc)
+        return (matched(m, node, npc))
     end })
 
     function H.ProtoID_ChampionRoleInfo()
@@ -211,8 +219,9 @@ return function(api)
         pending = { node = node, slot = slot, team = team }
         local _, effect = uses(stage.items[slot])
         local gap, npc = api.botOf(stage.targets[slot])
+        local _, share = matched(m, node, npc, team)
         api.startBattle(BattleType.ECampaian, api.split(string.split(rowOf(m, node).robotFormation, "|")[slot])[1], team,
-            { enemyLife = 10000 - effect, rivals = { api.botTeams(npc, gap, 3, TEAMS)[slot] }, share = shareOf(m, node, npc) })
+            { enemyLife = 10000 - effect, rivals = { api.botTeams(npc, gap, 3, TEAMS)[slot] }, share = share })
     end
 
     api.battles[BattleType.ECampaian] = function(_, isWin)

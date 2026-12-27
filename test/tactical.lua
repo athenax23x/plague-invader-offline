@@ -20,7 +20,7 @@ local api = package.loaded["Offline/Server"].Api
 local pace, brain, field, prepare, hands, S = api.pace, api.brain, api.field, api.prepare, api.hands, api.save()
 check("every part is there", brain and field and prepare and hands and api.series.controls ~= nil, "")
 if not hands then return report("tactical") end
-api.botShare = function() return 0.3 end
+api.matched = function() return 1, 0.3 end
 local MINE = brain.MINE
 local battle = Battlefield:Instance()
 local result, zone, wnd

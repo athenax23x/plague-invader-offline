@@ -57,7 +57,7 @@ local api = package.loaded["Offline/Server"].Api
 local pace, S = api.pace, api.save()
 check("the Arena clock is there", pace ~= nil, "no Pace module")
 if not pace then return report("pace") end
-api.botShare = function() return share end
+api.matched = function() return 1, share end
 PlayerPrefsModel.FirstBattleSpeed(1)
 local field = Battlefield:Instance()
 local result

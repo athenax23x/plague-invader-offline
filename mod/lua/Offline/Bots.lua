@@ -1,12 +1,12 @@
--- Computer opponents for every mode against other players. The owner set how strong they are: with 150 M of their
--- own, where their team tops out, they meet 151 M on easy and 155 to 157 M at the hardest, so every opponent stands
--- 1 to 5 % above the player's whole team (heroes, vehicle and Behemoth), however strong that is. Their heroes are really developed: rank SSS or SSS+,
+-- Computer opponents for every mode against other players. The owner set how strong they are: never weaker than the
+-- player's whole team (heroes, vehicle and Behemoth) and never more than 2 million above it. Their heroes are really developed: rank SSS or SSS+,
 -- awakened three times, fully ascended, highest level, potentials and gear raised as far as they go. Their line-up
 -- answers the player's factions, and they bring a Behemoth and one of the newest mecha.
 return function(api)
     local cfg, copy = api.cfg, api.copy
     local GAPS = 5
-    local OWN, EASY, HARD, MOST = 150, 151, 156, 157          -- the owner's numbers, in millions
+    local ABOVE = 2000000                                     -- the owner's number: the most an opponent has more
+    local PART = 7 / 150                                      -- but a small team meets no more than this part of its own
     local TOP_SET, TOP_WATCH, SIZE, AWAKE, ROLLS = 18, 501, 5, 3, 6
     local HERO_ID = 900000000          -- the player's own heroes count up from 100
     local MECHA, BEHEMOTHS = { 100008, 100007, 100006 }, { 2001, 2002 }
@@ -25,17 +25,23 @@ return function(api)
         if place <= 10 then return 0 end
         return math.min(math.floor(GAPS * math.log(place / 10) / math.log(places / 10) + 0.5), GAPS)
     end
-    -- an opponent's strength as a part of the player's whole team: gap 5 near 151 of 150, gap 0 near 156, every bot a
+    -- which part of what an opponent may have more this one has: gap 5 near a seventh, gap 0 most of it, every bot a
     -- little off in its own direction
-    function api.botShare(gap, botId)
-        local value = HARD - (HARD - EASY) * math.max(math.min(gap, GAPS), 0) / GAPS + (((botId or 0) * 7) % 11 - 5) * 0.18
-        return math.max(math.min(value, MOST), EASY) / OWN
+    function api.botEdge(gap, botId)
+        local value = 6 - math.max(math.min(gap, GAPS), 0) / GAPS * 5 + (((botId or 0) * 7) % 11 - 5) * 0.18
+        return math.max(math.min(value, 7), 1) / 7
+    end
+    -- the power of an opponent of a player with this much, both whole numbers
+    function api.rivalPower(own, edge)
+        own = math.floor(own)
+        return own + math.floor(math.min(ABOVE, own * PART) * math.max(math.min(edge, 1), 0))
     end
     api.BOT_GAPS = GAPS
 
     -- everything a team of the player brings, as the formation screen adds it up; then the heroes' part of it
     function api.wholePower(kind)
         local S = api.save()
+        if tostring(kind):find("^series") then kind = FORMATION_LOG_TYPE.Attack end          -- see api.seriesScout
         local f = S.formations[kind or 100]
         if not f or not tostring(f.heroListStr):find("%d") then kind, f = 100, S.formations[100] end
         local heroes = 0
@@ -46,6 +52,26 @@ return function(api)
         end
         local fine, vehicle = pcall(function() return api.carrierRecord().power end)
         return heroes + (fine and tonumber(vehicle) or 0) + (api.behemothPower and api.behemothPower(kind or 100) or 0), heroes
+    end
+
+    -- What the opponents of a mode are measured by: the most its teams (kinds) had together since the player last looked
+    -- for opponents or started the game, so that taking a hero out for a moment does not change them. Not in the save:
+    -- it is always worked out from what the player has. Then what the teams have now, together and each.
+    local highest = {}
+    function api.reference(kinds)
+        local key, sum, each = table.concat(kinds, "-"), 0, {}
+        for i, kind in ipairs(kinds) do
+            each[i] = math.floor((api.wholePower(kind)))
+            sum = sum + each[i]
+        end
+        highest[key] = math.max(highest[key] or 0, sum)
+        return highest[key], sum, each
+    end
+    -- the power of an opponent in a mode, and its strength as a part of the player's teams as they are now
+    function api.matched(kinds, edge)
+        local own, now, each = api.reference(kinds)
+        local power = api.rivalPower(own, edge)
+        return power, now > 0 and power / now or 1, each
     end
 
     ------------------------------------------------------------ what the opponents answer
@@ -98,6 +124,7 @@ return function(api)
     function api.rescout(kinds)
         local S = api.save()
         for _, kind in ipairs(S.scout and kinds or {}) do S.scout.teams[tostring(kind)] = nil end
+        highest[table.concat(kinds, "-")] = nil
     end
 
     -- the factions, the one that answers such a team best first
@@ -398,14 +425,13 @@ return function(api)
         return out
     end
 
-    -- What the game shows when an opponent's card is opened: formation, heroes, Behemoth and vehicle. ownPower: the
-    -- power of the player's team it is measured by, roleId: its number in modes that do not use the arena's.
-    function api.botFormation(botId, gap, formationType, team, ownPower, roleId, kinds, fightType)
+    -- What the game shows when an opponent's card is opened: formation, heroes, Behemoth and vehicle. power: of this
+    -- team, roleId: its number in modes that do not use the arena's.
+    function api.botFormation(botId, gap, formationType, team, power, roleId, kinds, fightType)
         team = team or 1
         local list, sum = api.botTeams(botId, gap, team, kinds)[team], 0
-        local whole, ofHeroes = api.wholePower(kinds and kinds[team] or 100)
-        local share = api.botShare(gap, botId)
-        local power = math.floor((ownPower or whole) * share + 0.5)
+        local whole, ofHeroes = api.wholePower(kinds and kinds[team] or formationType)
+        local share = whole > 0 and power / whole or 1
         for _, m in ipairs(list) do sum = sum + (tonumber(m.record.power) or 0) end
         local scale = sum > 0 and whole > 0 and power * ofHeroes / whole / sum or 1
         local heroList, places = {}, {}

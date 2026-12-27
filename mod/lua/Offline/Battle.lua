@@ -525,6 +525,8 @@ return function(api)
             end
             local ratio = opts.rivals and strength(list, 2, true) > 0
                 and strength(list, 1, true) * (opts.share or 1) / strength(list, 2, true)
+            -- not hidden: more than its own heroes and gear, fully raised, give an opponent is in the log
+            if ratio and ratio > 1.0005 then api.olog(string.format("opponent team raised by %.1f%% to match the player", (ratio - 1) * 100)) end
             for _, u in ipairs(ratio and list or {}) do
                 local fitted = u.side == 2 and u.objType == DefineEnum.EUnitType.Hero
                 for _, name in ipairs(fitted and { "hp", "maxHp", "atk", "def" } or {}) do

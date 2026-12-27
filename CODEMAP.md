@@ -44,6 +44,9 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Hero campaign | [Campaign.lua:87](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Campaign.lua#L87) | `ProtoID_HeroBattleAttack` | `campaign.lua` |
 | Hero story | [Campaign.lua:224](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Campaign.lua#L224) | `ProtoID_FightHeroMemoryPoint` | `story.lua` |
 | Expedition | [Expedition.lua:139](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Expedition.lua#L139) | `ProtoID_ExpeditionBattleBegin` | `expedition.lua`, `expedition_buffs.lua` |
+| How strong opponents are in every PvP mode: own power up to +2,000,000 | `Bots.lua`, `Arena.lua`, `Arena3.lua`, `March.lua`, `Championship.lua` | `api.reference`, `api.rivalPower`, `api.matched` | `rival_power.lua`, `bots.lua` |
+| Late or repeated end of an Arena round | `Arena.lua` (`outdated`), `Boot.lua` (`Server.ending`) | `api.battles[BattleType.ENArena]` | `series_late.lua` |
+| Light and Dark: both for the player, one for an opponent | `Progress.lua`, `Battle.lua` | `api.otherPath` | `one_path.lua`, `awaken_paths.lua` |
 | Arena opponents | [Arena.lua:52](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Arena.lua#L52) | `ProtoID_GetArenaInfo` | `arena.lua` |
 | Line-up in fights (roles, faction bonus) and how computer teams are built | `Battle.lua`, `Bots.lua` | `api.lineup`, `lineups`, `BUILDS` | `lineup.lua`, `bots.lua` |
 | Faction tile of a fight, also for teams whose bonus is skills | `ClientFixes.lua` | `factionTile` | `fetter_badge.lua` |

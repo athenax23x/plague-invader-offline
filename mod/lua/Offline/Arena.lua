@@ -24,7 +24,7 @@ return function(api)
 
     function api.robotName(id) return FIRST[id % #FIRST + 1] .. " " .. SECOND[id % #SECOND + 1] end
 
-    local function myPower() return (api.wholePower(FORMATION_LOG_TYPE.Attack)) end
+    local OWN = { FORMATION_LOG_TYPE.Attack }
 
     -- how far below the hardest a place stands: the offered ones by their order, the rest by the ladder
     local function gapAt(rank)
@@ -36,22 +36,26 @@ return function(api)
         end
         return api.botGap(rank, LAST)
     end
-    local function shareAt(rank, id)
-        return api.botShare(gapAt(rank), rank <= 10 and 11 - rank or id)
+    local function edgeAt(rank, id)
+        local run = data().series
+        if run and run.rank == rank and run.id == id then
+            return run.edge or (run.share - 1) * 150 / 7          -- one that began before Build 19.1 has a share
+        end
+        return api.botEdge(gapAt(rank), rank <= 10 and 11 - rank or id)
     end
 
-    local function robotRecord(id, rank)
+    local function robotRecord(id, rank, power)
         local row = cfg("BaseArenaNpc", id)
         if not row then return end
         local gap = gapAt(rank)
-        local power = math.floor(myPower() * shareAt(rank, id) + 0.5)
+        power = power or (api.matched(OWN, edgeAt(rank, id)))
         return { id = -id, roleId = -id, serId = 1, rank = rank, power = power, score = power,
             name = api.robotName(id), lv = math.max(api.save().roleLevel - gap, 1), vipLv = 0,
             icon = row.icon, headFrame = 0, curHead = 0, image = 0, designation = 0, guildName = "", guildId = 0 }
     end
 
     local function selfRecord()
-        local me, power = api.roleRecord(), myPower()
+        local me, power = api.roleRecord(), math.floor((api.wholePower(OWN[1])))
         return { id = me.id, roleId = me.id, serId = 1, rank = data().rank, power = power, score = power,
             name = me.name, lv = me.level, vipLv = me.vipLv, icon = me.icon, headFrame = me.headFrame, curHead = 0,
             image = me.image, designation = 0, guildName = "", guildId = 0 }
@@ -196,7 +200,7 @@ return function(api)
     ------------------------------------------------------------ best of three or five
     -- Every round is a fight of its own, so the team and its gear can change between two rounds but never during one. One
     -- ticket pays for the whole series and only its last round moves the ladder and pays rewards. In the save, a.series:
-    -- length, rank, id, gap, share = the opponent as it stood at the start; wins, losses, round; team = the opponent's
+    -- length, rank, id, gap, edge = the opponent as it stood at the start; wins, losses, round; team = the opponent's
     -- team for the next round, shown = the one the player has met; fight = the round being fought (see Battle.lua).
     local LENGTHS = { [1] = 3, [3] = 5, [5] = 1 }
     api.series = {}
@@ -216,13 +220,14 @@ return function(api)
     local function fightSeries(run)
         -- a round that was cut off is the same fight under another number
         local tries = pending and pending.series and run.fight and pending.tries or {}
-        pending = { rank = run.rank, id = run.id, series = true, tries = tries }
+        local power, share = api.matched(OWN, edgeAt(run.rank, run.id))
         if not (run.fight and run.fight[1]) then
-            run.fight = {}
+            run.fight, run.power = {}, power          -- it stays the same for the whole round
             api.seriesScout(run.team + 1)          -- all the opponent may know when it changes its team after this round
         end
+        pending = { rank = run.rank, id = run.id, series = true, tries = tries, power = run.power }
         H.ProtoID_GetArenaInfo()
-        begin({ share = run.share, locked = run.fight,
+        begin({ share = share, locked = run.fight,
             rivals = { api.botTeams(run.id, run.gap, run.team, kinds(run.team))[run.team] } })
         api.markDirty()
     end
@@ -259,16 +264,18 @@ return function(api)
             send("ProtoID_ArenaAttack", 0, { msg = "tiket arena habis" })
             return
         end
-        pending = { rank = rank, id = -robot.roleId, tries = {} }
+        local edge = edgeAt(rank, -robot.roleId)
+        local power, share = api.matched(OWN, edge)
+        pending = { rank = rank, id = -robot.roleId, tries = {}, power = power }
         if api.series.length() > 1 then
             data().series = { length = api.series.length(), rank = rank, id = pending.id, gap = gapAt(rank),
-                share = shareAt(rank, pending.id), wins = 0, losses = 0, round = 1, team = 1, shown = 1 }
+                edge = edge, wins = 0, losses = 0, round = 1, team = 1, shown = 1 }
             api.seriesScout(1)
             return fightSeries(data().series)
         end
         -- the arena info is the answer: the game trips over a successful ProtoID_ArenaAttack
         H.ProtoID_GetArenaInfo()
-        begin({ rivals = api.botTeams(pending.id, gapAt(rank)), share = shareAt(rank, pending.id) })
+        begin({ rivals = api.botTeams(pending.id, gapAt(rank)), share = share })
     end
 
     -- moves the ladder and pays, once for each fight or series
@@ -277,7 +284,7 @@ return function(api)
         a.series = nil
         local oldRank, upRank, climb, change = a.rank, 0, {}, 0
         a.points = a.points + (isWin and 2 or 1)
-        local target = robotRecord(fight.id, fight.rank)
+        local target = robotRecord(fight.id, fight.rank, fight.power)
         if isWin and fight.rank < a.rank then
             a.moved["r" .. a.rank] = fight.id
             a.moved["r" .. fight.rank] = nil
@@ -308,7 +315,7 @@ return function(api)
     local function settle(isWin)
         local fight, run = pending, pending.series and data().series
         pending = nil
-        api.fightReport(BattleType.ENArena, robotRecord(fight.id, fight.rank), isWin)
+        api.fightReport(BattleType.ENArena, robotRecord(fight.id, fight.rank, fight.power), isWin)
         local on = run and nextRound(run, isWin)
         local result = on and { isWin = isWin, rewardList = {}, upRank = 0, upRankRewardList = {} } or finish(fight, isWin)
         if on then sendTargets() end          -- the page draws the new score
@@ -375,7 +382,7 @@ return function(api)
         local run = data().series
         run = run and run.id == npc and run
         local formation, list, titan, carriers = api.botFormation(npc, gap, formationType, run and run.shown or 1,
-            record.power / api.botShare(gap, npc), nil, run and kinds(run.shown) or nil, BattleType.ENArena)
+            record.power, nil, run and kinds(run.shown) or nil, BattleType.ENArena)
         local info = api.roleRecord()
         for key, value in pairs(record) do info[key] = value end
         info.heroPower, info.maxPower = info.power, info.power
