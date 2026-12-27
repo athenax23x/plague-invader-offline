@@ -8,7 +8,7 @@ local function check(name, good, value) print((good and "ok   " or "FAIL ") .. n
 if not child then
     local looks, jobs = { "none", "default", "original", "small" }, {}
     os.execute("ln -sfn ../mod mod")
-    for seed = 1, 3 do
+    for _, seed in ipairs({ 1, 2, 3, 18 }) do          -- 18: somebody leaves the picture, which is rare
         for _, look in ipairs(looks) do
             local dir = "run" .. seed .. look
             os.execute("mkdir " .. dir .. " && cp *.* " .. dir)
