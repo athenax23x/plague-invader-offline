@@ -1,6 +1,6 @@
 # Working rules
 
-Start with the [active queue](TASKS.md#active-queue). Do not read every Markdown file on startup. Work on one bug at a time. These conventions grant no permission to publish, merge, share assets or launch another agent.
+For roadmap work (builds after 19) start with the [current handoff](docs/handoff/T3-CODE.md). For old bugs start with the [active queue](TASKS.md#active-queue). Do not read every Markdown file on startup. Work on one bug at a time. These conventions grant no permission to publish, merge, share assets or launch another agent.
 
 ## Select the next action
 

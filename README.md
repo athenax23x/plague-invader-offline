@@ -2,6 +2,8 @@
 
 Private Android project for personal offline play. A local server handles game requests on the device. This repository contains project code, Android support tools and simulator tests. Original game assets are stored separately.
 
+**New here?** Read [the current handoff](docs/handoff/T3-CODE.md): state, rules, workflow and setup.
+
 **Working on a bug?** Start with [AGENTS.md](AGENTS.md), then read the matching row in [TASKS.md](TASKS.md#active-queue). Look up its symbol and test in [CODEMAP.md](CODEMAP.md). You can skip setup and history when reviewing a small diff.
 
 | Need | Reference |
