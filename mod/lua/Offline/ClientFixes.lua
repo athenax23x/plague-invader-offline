@@ -288,6 +288,21 @@ return function(Server, log)
             fill(fight, "OnHide", { "_battleTimeSeq" }, false)
             fill(fight, "OnReload", { "_battleTimeSeq" }, false)
         end,
+        -- the faction tile of a fight stayed empty for a line-up whose bonus is a skill and not a number (Reconstructors
+        -- alone); the formation screen shows it
+        factionTile = function()
+            require "UI/Battle/ComFetter"
+            local show = ComFetter.InitFettersView
+            function ComFetter:InitFettersView(camp, ...)
+                show(self, camp, ...)
+                local active = self.tActiveFettersData[camp]
+                if not (active and active.baseCfg) or next(self.tActiveFettersValueList[camp] or {}) then return end
+                local tile = camp == require("Battle.DefineEnum").ECamp.EAttacker and self.btnJb1 or self.btnJb2
+                tile:GetChild("btnCamp").icon = active.baseCfg.pic
+                tile:GetController("Ctrl_Type"):SetSelectedIndex(#active.conditionList)
+                for i, need in ipairs(active.conditionList) do tile:GetChild("btnLevel" .. i).title = need.count end
+            end
+        end,
         -- screens that are gone kept listening to what changes
         toys = function()
             require "UI/Toy/ComToyUpStar"
