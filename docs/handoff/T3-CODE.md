@@ -29,6 +29,8 @@ A private mod for one person's offline play of an Android game. Plague Invader 1
 | 19.2 | `0f22094` | Guild Tech, Spin, Super Vampirism and Bloodthirst, Hero Combo, holiday costumes | [BUILD-19.2](../pvp-expansion/BUILD-19.2.md) |
 | 19.3 | `bba5160` | Reforging, specializations by role, 13 signature toys | [BUILD-19.3](../pvp-expansion/BUILD-19.3.md) |
 | 20 | `b1b196e` | 500 living Arena rivals, opponents that give orders and change plans, profiles and news | [BUILD-20](../pvp-expansion/BUILD-20.md) |
+| 21 / 21.1 | `96b417d` → `9acdf3b` | BvB 6v6 in the Arena (five in formation, one reserve per side), reserve chosen outside the core RNG, deep rows 1.4→1.8 | [PR 25](https://github.com/athenax23x/plague-invader-offline/pull/25) |
+| 21.2 | this branch | A fresh series round builds its reserves (an empty `locked` is not a built round), regression in `test/bvb.lua`; suite 144/144 | this report |
 
 Other open pull requests: 23 (`fix/behemoth-collectible` into `main`, has conflicts, leave it to the owner) and 21 (the design documents, which this branch now contains).
 

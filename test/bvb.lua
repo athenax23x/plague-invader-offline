@@ -48,6 +48,16 @@ local t = data:GetTargetList()[1]
 HandlerArena.SendArenaAttack(t:RoleId(), t:Rank(), data:GetSelfData():Rank())
 frames(40)
 
+-- a series round that is still to be created (an empty locked table, Arena's fightSeries) must build its reserves;
+-- a round that was already built keeps the sixth it was made with, without rolling again
+local again, fresh = { locked = { { list = {}, reserve = { side = 1 }, skills = {} } } }, { locked = {} }
+again.rivals, fresh.rivals = { { reserve = { hero = { id = 30019 } } } }, { { reserve = { hero = { id = 30019 } } } }
+api.bvb.sixth(again)
+api.bvb.sixth(fresh)
+check("a built round keeps its sixth as it was", again.reserveHero == nil and again.rivalReserve == nil, tostring(again.reserveHero))
+check("a fresh series round builds both sixths", fresh.reserveHero == 107 and fresh.rivalReserve ~= nil and
+    fresh.rivalReserve[1].hero.id == 30019, tostring(fresh.reserveHero))
+
 local mine, theirs, counts = 0, 0, {}
 for _, u in ipairs(battle and battle.battleHeros or {}) do
     if u.objType == Hero then

@@ -25,9 +25,10 @@ return function(api)
         return best
     end
 
-    -- the two entry points Battle.lua takes for a sixth hero; a locked round is the one it was built with
+    -- the two entry points Battle.lua takes for a sixth hero; only a round that was already built is kept as it
+    -- was (an empty locked table is a round that is still to be created, see Battle.lua and Arena's fightSeries)
     function bvb.sixth(opts)
-        if opts.locked then return opts end
+        if opts.locked and opts.locked[1] ~= nil then return opts end
         opts.reserveHero, opts.reservePos = bvb.reserveHero(), POS
         local team = opts.rivals and opts.rivals[1]
         opts.rivalReserve = team and team.reserve and { team.reserve } or nil
