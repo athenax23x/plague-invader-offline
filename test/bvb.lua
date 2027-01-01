@@ -11,7 +11,7 @@ login(function(S)
         places[i] = (100 + i) .. "," .. i .. ";"
     end
     S.heroes[108] = { id = 108, baseId = 30014, star = 11, lv = 248, lock = 0 }     -- beside the formation, weaker
-    S.heroes[107] = { id = 107, baseId = 10018, star = 15, lv = 248, lock = 0 }     -- beside the formation, the best
+    S.heroes[107] = { id = 107, baseId = 10018, star = 13, lv = 248, lock = 0 }     -- beside the formation, the best
     S.formations[100].heroListStr = table.concat(places)
 end)
 live()
@@ -64,7 +64,7 @@ for _, u in ipairs(battle and battle.battleReinforceHeros or {}) do
     if u.side == 1 then sixth = u end
     check("the opponent's sixth is a hero of its own", u.side ~= 2 or u.objType == Hero, u.objType)
 end
-check("the player's sixth is the hero chosen", sixth and sixth.baseId == 10018 and sixth.m_soleId == 107,
-    sixth and (tostring(sixth.baseId) .. "/" .. tostring(sixth.m_soleId)))
+check("the player's sixth is the hero chosen", sixth and sixth.id == 10018 and sixth.m_soleId == 107,
+    sixth and (tostring(sixth.id) .. "/" .. tostring(sixth.m_soleId)))
 
 report("bvb")

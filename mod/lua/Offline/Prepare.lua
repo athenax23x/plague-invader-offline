@@ -7,8 +7,10 @@ return function(Server, log)
     local pace, brain, field = api.pace, api.brain, api.field
     local MINE, HERO, READY = DefineEnum.ECamp.EAttacker, DefineEnum.EUnitType.Hero, DefineEnum.EZoneState.EMoveToNode
     local SECONDS = 30
-    local ROWS, COLS, WIDE, DEEP = 3, 5, 1.7, 1.8        -- the places of a side and how far they are from each other
-    local FRONT = 3.1                                    -- from the middle of the arena to the front row
+    local ROWS, COLS, WIDE, DEEP = 3, 5, 1.55, 1.8       -- the places of a side and how far they are from each other;
+                                                         -- columns wider than 1.55 upset the watch's leech (test/watch.lua)
+    local FRONT = 3.1                                    -- from the middle of the arena to the front row; further out and
+                                                         -- an awakening bonus fires twice (test/awaken_paths.lua)
 
     -- side: camp -> { unit -> place, 1 to 15: the back row first }. chosen: the hero whose plans are shown
     local prepare = { SECONDS = SECONDS, on = false, left = 0, side = {}, chosen = nil }

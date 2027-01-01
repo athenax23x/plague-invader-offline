@@ -306,10 +306,11 @@ return function(api)
         end
         local picked, plus = {}, 0
         -- one of a faction and, if wanted, of a role; an SSS+ before an SSS while the team may take one
-        local function take(faction, wanted)
+        local function take(faction, wanted, into, pool)
+            into, pool = into or picked, pool or used
             local top, fit = -1, {}
             for _, r in ipairs(heroes(faction) or {}) do
-                if not used[r.id] and (not wanted or role(r) == wanted) and not (r.quality1 >= PLUS and plus >= MOST_PLUS) then
+                if not pool[r.id] and (not wanted or role(r) == wanted) and not (r.quality1 >= PLUS and plus >= MOST_PLUS) then
                     local score = r.quality1 >= PLUS and 1 or 0
                     if score > top then top, fit = score, { r } elseif score == top then fit[#fit + 1] = r end
                 end
@@ -321,9 +322,9 @@ return function(api)
                     if api.rivals.favour(botId, other.id) > api.rivals.favour(botId, r.id) then r = other end
                 end
             end
-            used[r.id] = true
+            pool[r.id] = true
             if r.quality1 >= PLUS then plus = plus + 1 end
-            picked[#picked + 1] = r
+            into[#into + 1] = r
             return true
         end
         local left = {}
@@ -350,7 +351,7 @@ return function(api)
         -- a second or third team can find its faction used up
         for _, wanted in ipairs({ "other", false }) do
             for i = 1, 6 do
-                while #picked < SIZE + (spare and 1 or 0) and take(ranked[i], wanted or nil) do end
+                while #picked < SIZE and take(ranked[i], wanted or nil) do end
             end
         end
         table.sort(picked, function(a, b)
@@ -358,8 +359,8 @@ return function(api)
             return a.id < b.id
         end)
         local shown, out, reserve = topLevel(), {}, nil
-        for slot, r in ipairs(picked) do
-            local pos = math.min(slot, SIZE)          -- the sixth hero waits outside at a free place of the formation
+        local function entryOf(r, slot)
+            local pos = math.min(slot, SIZE)
             local star, lv = developed(r)
             local id = HERO_ID + (botId % 100000) * 100 + team * 10 + slot
             local gear = gearFor(r, roll)
@@ -372,9 +373,24 @@ return function(api)
             end
             local hero = { id = id, baseId = r.id, star = star, lv = lv, lock = 0 }
             trained(hero, gear)
-            local entry = { hero = hero, pos = pos, gear = gear,
+            return { hero = hero, pos = pos, gear = gear,
                 awake = AWAKE, path = roll(2), max = true, shown = math.max(lv, shown) }
-            if slot <= SIZE then out[slot] = entry else reserve = entry end
+        end
+        for slot, r in ipairs(picked) do out[slot] = entryOf(r, slot) end
+        -- the reserve waits outside the formation: chosen after the five, out of its own rolls, and it marks nothing in
+        -- used, so the five heroes, their gear and the bot's other teams stay what they are without it
+        if spare then
+            local pool, extra = {}, {}
+            for id in pairs(used) do pool[id] = true end
+            for _, r in ipairs(picked) do pool[r.id] = true end
+            for _, wanted in ipairs({ "other", false }) do
+                local got = false
+                for i = 1, 6 do
+                    if take(ranked[i], wanted or nil, extra, pool) then got = true break end
+                end
+                if got then break end
+            end
+            if extra[1] then reserve = entryOf(extra[1], SIZE + 1) end
         end
         return out, reserve
     end
