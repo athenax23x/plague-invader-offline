@@ -25,6 +25,22 @@ return function(api)
 
     -- state(heroId) may give the hero's left life (0-10000) and energy; 0 leaves the hero out
     -- reserve: heroes who wait outside, there may be none
+    local function heroUnit(h, pos, zoneType, list, pvp, life, energy)
+        local r = api.heroRecord(h)
+        if not r then return end
+        local skills = { r.skill1, r.skill2, r.skill3, r.skill4 }
+        for _, skillId in ipairs(api.extraSkills(h)) do skills[#skills + 1] = skillId end
+        skills[#skills + 1] = api.otherPath(h)       -- the player's heroes fight with both, Light and Dark
+        local u = builder():HeroCfgToHeroInfo(h.baseId, 1, pos,
+            { hp = math.max(math.floor(r.hp * life / 10000), 1), maxHp = r.hp, atk = r.atk, def = r.def }, false, skills)
+        addSpecials(u, api.heroTotal(h), pvp)
+        u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, h.star, r.level or h.lv
+        u.m_soleId, u.angry = h.id, energy
+        u.m_awakeningTimes, u.m_awakeningSkill = r.awakeningTimes, r.awakeningSkill
+        u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
+        list[#list + 1] = u
+    end
+
     local function teamUnits(teamType, zoneType, list, pvp, state, reserve)
         local S = api.save()
         local f = S.formations[teamType]
@@ -32,22 +48,9 @@ return function(api)
         if not reserve and not f or not reserve and not tostring(f.heroListStr):find("%d") then f = S.formations[100] end
         for id, pos in string.gmatch(tostring(f and f.heroListStr or ""), "(%d+),(%d+)") do
             local h = S.heroes[tonumber(id)]
-            local r = h and api.heroRecord(h)
             local life, energy = 10000, 0
             if state then life, energy = state(tonumber(id)) end
-            if r and life > 0 then
-                local skills = { r.skill1, r.skill2, r.skill3, r.skill4 }
-                for _, skillId in ipairs(api.extraSkills(h)) do skills[#skills + 1] = skillId end
-                skills[#skills + 1] = api.otherPath(h)       -- the player's heroes fight with both, Light and Dark
-                local u = builder():HeroCfgToHeroInfo(h.baseId, 1, tonumber(pos),
-                    { hp = math.max(math.floor(r.hp * life / 10000), 1), maxHp = r.hp, atk = r.atk, def = r.def }, false, skills)
-                addSpecials(u, api.heroTotal(h), pvp)
-                u.objType, u.star, u.level = DefineEnum.EUnitType.Hero, h.star, r.level or h.lv
-                u.m_soleId, u.angry = h.id, energy
-                u.m_awakeningTimes, u.m_awakeningSkill = r.awakeningTimes, r.awakeningSkill
-                u.objId, u.waveNum, u.realWaveNum, u.isPos, u.iType = #list + 1, 1, 1, 0, zoneType
-                list[#list + 1] = u
-            end
+            if h and life > 0 then heroUnit(h, tonumber(pos), zoneType, list, pvp, life, energy) end
         end
     end
 
@@ -538,8 +541,14 @@ return function(api)
             addBonuses(list)
             modeBonuses(fightType, list)
             local reserve = {}
-            if opts.reserve then
-                teamUnits(opts.reserve, zone.type, reserve, pvp, nil, true)
+            if opts.reserve then teamUnits(opts.reserve, zone.type, reserve, pvp, nil, true) end
+            -- BvB.lua: the player's sixth hero, beside the formation, and the opponent's own
+            if opts.reserveHero then
+                local h = api.save().heroes[opts.reserveHero]
+                if h then heroUnit(h, opts.reservePos or 5, zone.type, reserve, pvp, 10000, 0) end
+            end
+            if opts.rivalReserve then rivalUnits(opts.rivalReserve, zone.type, reserve, pvp) end
+            if #reserve > 0 then
                 for n, u in ipairs(reserve) do u.objId = #list + n end
                 addBonuses(reserve)
                 modeBonuses(fightType, reserve)
@@ -548,10 +557,12 @@ return function(api)
                 and strength(list, 1, true) * (opts.share or 1) / strength(list, 2, true)
             -- not hidden: more than its own heroes and gear, fully raised, give an opponent is in the log
             if ratio and ratio > 1.0005 then api.olog(string.format("opponent team raised by %.1f%% to match the player", (ratio - 1) * 100)) end
-            for _, u in ipairs(ratio and list or {}) do
-                local fitted = u.side == 2 and u.objType == DefineEnum.EUnitType.Hero
-                for _, name in ipairs(fitted and { "hp", "maxHp", "atk", "def" } or {}) do
-                    u.attrInfo[name] = math.max(math.floor((u.attrInfo[name] or 0) * ratio), 1)
+            for _, group in ipairs(ratio and { list, reserve } or {}) do
+                for _, u in ipairs(group) do
+                    local fitted = u.side == 2 and u.objType == DefineEnum.EUnitType.Hero
+                    for _, name in ipairs(fitted and { "hp", "maxHp", "atk", "def" } or {}) do
+                        u.attrInfo[name] = math.max(math.floor((u.attrInfo[name] or 0) * ratio), 1)
+                    end
                 end
             end
             if not opts.team then

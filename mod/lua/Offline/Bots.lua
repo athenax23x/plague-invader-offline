@@ -292,7 +292,7 @@ return function(api)
     -- Who the opponent brings: heroes with their gear, in the save's own form. used keeps heroes from coming twice,
     -- kind is the team of the player this one answers. own: somebody of the Arena's ladder (Rivals.lua), whose other heroes
     -- are of its own factions, but for one the player beats, and always its favourites.
-    local function lineup(botId, team, used, kind, own)
+    local function lineup(botId, team, used, kind, own, spare)
         local number = (botId + team - 1) % #BUILDS + 1
         local roll = dice((botId % 100000) * 10 + team)
         local ranked, score = answers(scout(kind), dice(botId * 31 + team))
@@ -350,17 +350,18 @@ return function(api)
         -- a second or third team can find its faction used up
         for _, wanted in ipairs({ "other", false }) do
             for i = 1, 6 do
-                while #picked < SIZE and take(ranked[i], wanted or nil) do end
+                while #picked < SIZE + (spare and 1 or 0) and take(ranked[i], wanted or nil) do end
             end
         end
         table.sort(picked, function(a, b)
             if a.firstPosition ~= b.firstPosition then return tostring(a.firstPosition) < tostring(b.firstPosition) end
             return a.id < b.id
         end)
-        local shown, out = topLevel(), {}
-        for pos, r in ipairs(picked) do
+        local shown, out, reserve = topLevel(), {}, nil
+        for slot, r in ipairs(picked) do
+            local pos = math.min(slot, SIZE)          -- the sixth hero waits outside at a free place of the formation
             local star, lv = developed(r)
-            local id = HERO_ID + (botId % 100000) * 100 + team * 10 + pos
+            local id = HERO_ID + (botId % 100000) * 100 + team * 10 + slot
             local gear = gearFor(r, roll)
             local at = 0
             for _, part in ipairs({ "rune", "equip", "toy" }) do
@@ -371,10 +372,11 @@ return function(api)
             end
             local hero = { id = id, baseId = r.id, star = star, lv = lv, lock = 0 }
             trained(hero, gear)
-            out[pos] = { hero = hero, pos = pos, gear = gear,
+            local entry = { hero = hero, pos = pos, gear = gear,
                 awake = AWAKE, path = roll(2), max = true, shown = math.max(lv, shown) }
+            if slot <= SIZE then out[slot] = entry else reserve = entry end
         end
-        return out
+        return out, reserve
     end
 
     -- Stats are worked out by the same code as the player's, which looks heroes and gear up in the save. The opponent's
@@ -424,12 +426,14 @@ return function(api)
 
     -- One team each; team i answers the player's team of kinds[i], or the main one. Battle.lua fits them to their
     -- strength. skin and titan: the mecha and the Behemoth the team brings.
-    function api.botTeams(botId, gap, count, kinds, own)
+    function api.botTeams(botId, gap, count, kinds, own, spare)
         local used, teams = {}, {}
         for team = 1, count or 1 do
-            local list = api.fighters(lineup(botId, team, used, kinds and kinds[team] or 100, own))
+            local picked, sixth = lineup(botId, team, used, kinds and kinds[team] or 100, own, spare)
+            local list = api.fighters(picked)
             list.skin = MECHA[(botId + team) % #MECHA + 1]
             list.titan = BEHEMOTHS[(botId + team) % #BEHEMOTHS + 1]
+            if spare and sixth then list.reserve = api.fighters({ sixth })[1] end
             teams[team] = list
         end
         return teams

@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="372" viewBox="0 0 980 372" font-family="DejaVu Sans, Arial, sans-serif">
+  <rect width="980" height="372" fill="#0f1720"/>
+  <text x="16" y="26" fill="#e8eef5" font-size="18" font-weight="bold">BvB 6v6 — grid penempatan Arena (skematik dari Prepare.lua)</text>
+  <text x="16" y="46" fill="#8fa3b8" font-size="11.5">Tampak atas; kiri = sisi pemain, kanan = sisi lawan. 5 hero di lantai + 1 cadangan per sisi (lingkaran putus-putus).</text>
+
+  <rect x="10" y="60" width="470" height="286" rx="10" fill="#16212d" stroke="#26384a"/>
+  <text x="22" y="84" fill="#e8eef5" font-size="14" font-weight="bold">Sebelum — WIDE 1.55 · DEEP 1.4 · FRONT 3.25</text>
+  <line x1="245" y1="96" x2="245" y2="334" stroke="#3d5a73" stroke-dasharray="6 6"/>
+  <g fill="none" stroke="#2f475e">
+    <rect x="148.5" y="107.4" width="24" height="24" rx="5"/><rect x="148.5" y="147.7" width="24" height="24" rx="5"/><rect x="148.5" y="188" width="24" height="24" rx="5"/><rect x="148.5" y="228.3" width="24" height="24" rx="5"/><rect x="148.5" y="268.6" width="24" height="24" rx="5"/>
+    <rect x="112.1" y="107.4" width="24" height="24" rx="5"/><rect x="112.1" y="147.7" width="24" height="24" rx="5"/><rect x="112.1" y="188" width="24" height="24" rx="5"/><rect x="112.1" y="228.3" width="24" height="24" rx="5"/><rect x="112.1" y="268.6" width="24" height="24" rx="5"/>
+    <rect x="75.7" y="107.4" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="75.7" y="147.7" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="75.7" y="188" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="75.7" y="228.3" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="75.7" y="268.6" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/>
+    <rect x="317.5" y="107.4" width="24" height="24" rx="5"/><rect x="317.5" y="147.7" width="24" height="24" rx="5"/><rect x="317.5" y="188" width="24" height="24" rx="5"/><rect x="317.5" y="228.3" width="24" height="24" rx="5"/><rect x="317.5" y="268.6" width="24" height="24" rx="5"/>
+    <rect x="353.9" y="107.4" width="24" height="24" rx="5"/><rect x="353.9" y="147.7" width="24" height="24" rx="5"/><rect x="353.9" y="188" width="24" height="24" rx="5"/><rect x="353.9" y="228.3" width="24" height="24" rx="5"/><rect x="353.9" y="268.6" width="24" height="24" rx="5"/>
+    <rect x="390.3" y="107.4" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="390.3" y="147.7" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="390.3" y="188" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="390.3" y="228.3" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="390.3" y="268.6" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/>
+  </g>
+  <g fill="#4fc3f7">
+    <circle cx="87.7" cy="119.4" r="9"/><circle cx="87.7" cy="159.7" r="9"/><circle cx="87.7" cy="200" r="9"/><circle cx="87.7" cy="240.3" r="9"/><circle cx="87.7" cy="280.6" r="9"/>
+  </g>
+  <g fill="#ff8a65">
+    <circle cx="402.3" cy="119.4" r="9"/><circle cx="402.3" cy="159.7" r="9"/><circle cx="402.3" cy="200" r="9"/><circle cx="402.3" cy="240.3" r="9"/><circle cx="402.3" cy="280.6" r="9"/>
+  </g>
+  <circle cx="54.1" cy="200" r="9" fill="#4fc3f7" stroke="#e8eef5" stroke-width="2" stroke-dasharray="4 3"/>
+  <circle cx="435.9" cy="200" r="9" fill="#ff8a65" stroke="#e8eef5" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="22" y="332" fill="#9fb6ca" font-size="11">cadangan pemain</text>
+  <text x="410" y="332" fill="#9fb6ca" font-size="11">cadangan lawan</text>
+
+  <rect x="500" y="60" width="470" height="286" rx="10" fill="#16212d" stroke="#26384a"/>
+  <text x="512" y="84" fill="#e8eef5" font-size="14" font-weight="bold">Sesudah (BvB 6v6) — WIDE 1.7 · DEEP 1.8 · FRONT 3.1</text>
+  <line x1="735" y1="96" x2="735" y2="334" stroke="#3d5a73" stroke-dasharray="6 6"/>
+  <g fill="none" stroke="#2f475e">
+    <rect x="642.4" y="111.6" width="24" height="24" rx="5"/><rect x="642.4" y="155.8" width="24" height="24" rx="5"/><rect x="642.4" y="200" width="24" height="24" rx="5"/><rect x="642.4" y="244.2" width="24" height="24" rx="5"/><rect x="642.4" y="288.4" width="24" height="24" rx="5"/>
+    <rect x="595.6" y="111.6" width="24" height="24" rx="5"/><rect x="595.6" y="155.8" width="24" height="24" rx="5"/><rect x="595.6" y="200" width="24" height="24" rx="5"/><rect x="595.6" y="244.2" width="24" height="24" rx="5"/><rect x="595.6" y="288.4" width="24" height="24" rx="5"/>
+    <rect x="548.8" y="111.6" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="548.8" y="155.8" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="548.8" y="200" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="548.8" y="244.2" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="548.8" y="288.4" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/>
+    <rect x="803.6" y="111.6" width="24" height="24" rx="5"/><rect x="803.6" y="155.8" width="24" height="24" rx="5"/><rect x="803.6" y="200" width="24" height="24" rx="5"/><rect x="803.6" y="244.2" width="24" height="24" rx="5"/><rect x="803.6" y="288.4" width="24" height="24" rx="5"/>
+    <rect x="850.4" y="111.6" width="24" height="24" rx="5"/><rect x="850.4" y="155.8" width="24" height="24" rx="5"/><rect x="850.4" y="200" width="24" height="24" rx="5"/><rect x="850.4" y="244.2" width="24" height="24" rx="5"/><rect x="850.4" y="288.4" width="24" height="24" rx="5"/>
+    <rect x="897.2" y="111.6" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="897.2" y="155.8" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="897.2" y="200" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="897.2" y="244.2" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/><rect x="897.2" y="288.4" width="24" height="24" rx="5" stroke="#3d5a73" stroke-dasharray="3 3"/>
+  </g>
+  <g fill="#4fc3f7">
+    <circle cx="560.8" cy="123.6" r="9"/><circle cx="560.8" cy="167.8" r="9"/><circle cx="560.8" cy="212" r="9"/><circle cx="560.8" cy="256.2" r="9"/><circle cx="560.8" cy="300.4" r="9"/>
+  </g>
+  <g fill="#ff8a65">
+    <circle cx="909.2" cy="123.6" r="9"/><circle cx="909.2" cy="167.8" r="9"/><circle cx="909.2" cy="212" r="9"/><circle cx="909.2" cy="256.2" r="9"/><circle cx="909.2" cy="300.4" r="9"/>
+  </g>
+  <circle cx="527" cy="212" r="9" fill="#4fc3f7" stroke="#e8eef5" stroke-width="2" stroke-dasharray="4 3"/>
+  <circle cx="943" cy="212" r="9" fill="#ff8a65" stroke="#e8eef5" stroke-width="2" stroke-dasharray="4 3"/>
+  <text x="512" y="332" fill="#9fb6ca" font-size="11">cadangan pemain (hero terkuat di luar formasi)</text>
+  <text x="880" y="332" fill="#9fb6ca" font-size="11">cadangan lawan</text>
+  <text x="16" y="364" fill="#7f96ab" font-size="10.5">Lingkaran biru/oranye = 5 hero di lantai (baris belakang). Lingkaran putus-putus = hero ke-6 yang menunggu lalu masuk lewat battleReinforceHeros.</text>
+</svg>

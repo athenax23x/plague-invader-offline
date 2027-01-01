@@ -208,6 +208,7 @@ return function(api)
     -- a fight begins without the result of the one before, also when that is still on its way to the game
     local function begin(opts)
         api.later(function() DataMgr.Get(ArenaData):ClearAttackResult() end)
+        api.bvb.sixth(opts)          -- BvB: one more hero beside the formation, for each side
         api.startBattle(BattleType.ENArena, PLAYER_ZONE, FORMATION_LOG_TYPE.Attack, opts)
         pending.tries[api.fightId(BattleType.ENArena) or 0] = true
     end
@@ -278,7 +279,7 @@ return function(api)
         pending = { rank = run.rank, id = run.id, series = true, tries = tries, power = run.power }
         H.ProtoID_GetArenaInfo()
         begin({ share = share, locked = run.fight,
-            rivals = { api.botTeams(run.id, run.gap, run.team, kinds(run.team), true)[run.team] } })
+            rivals = { api.botTeams(run.id, run.gap, run.team, kinds(run.team), true, true)[run.team] } })
         api.markDirty()
     end
 
@@ -325,7 +326,7 @@ return function(api)
         end
         -- the arena info is the answer: the game trips over a successful ProtoID_ArenaAttack
         H.ProtoID_GetArenaInfo()
-        begin({ rivals = api.botTeams(pending.id, gapAt(rank), 1, nil, true), share = share })
+        begin({ rivals = api.botTeams(pending.id, gapAt(rank), 1, nil, true, true), share = share })
     end
 
     -- moves the ladder and pays, once for each fight or series
