@@ -110,8 +110,8 @@ part("and back", function() press(c.mode) end)
 check("tactical again", api.pace.settings().on and c.sizes.visible, "")
 
 ---------------------------------------------------------------- the reserve the player pins (Build 21.3)
-S.heroes[105] = { id = 105, star = 5, lv = 10 }
-S.heroes[106] = { id = 106, star = 3, lv = 10 }
+S.heroes[105] = { id = 105, baseId = 10001, star = 5, lv = 10, lock = 0 }
+S.heroes[106] = { id = 106, baseId = 20001, star = 3, lv = 10, lock = 0 }
 part("the page is drawn again", function() press(c.mode) end)
 part("and back", function() press(c.mode) end)
 check("the reserve is automatic at first", c.pick.root.title == "Cadangan: otomatis", c.pick.root.title)
