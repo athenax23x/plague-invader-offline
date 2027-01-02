@@ -14,15 +14,77 @@ return function(api)
         return f
     end
 
-    function bvb.reserveHero()
-        local used, best, bestStar, bestLv = {}, nil, -1, -1
+    -- every hero not already on the field, strongest first: star, then level, then the lower id
+    function bvb.candidates()
+        local used, list = {}, {}
         for hero in string.gmatch(tostring(field() and field().heroListStr or ""), "(%d+),%d+") do used[tonumber(hero)] = true end
         for id, h in pairs(api.save().heroes) do
-            local star, lv = tonumber(h.star) or 0, tonumber(h.lv) or 0
-            local better = star > bestStar or star == bestStar and (lv > bestLv or lv == bestLv and (best == nil or id < best))
-            if not used[id] and better then best, bestStar, bestLv = id, star, lv end
+            if not used[id] then list[#list + 1] = { id = id, star = tonumber(h.star) or 0, lv = tonumber(h.lv) or 0 } end
         end
-        return best
+        table.sort(list, function(a, b)
+            if a.star ~= b.star then return a.star > b.star end
+            if a.lv ~= b.lv then return a.lv > b.lv end
+            return a.id < b.id
+        end)
+        return list
+    end
+
+    -- the strongest hero off the field, what automatic reserve takes
+    function bvb.recommended()
+        local first = bvb.candidates()[1]
+        return first and first.id
+    end
+
+    -- the hero the player pinned as the reserve (Build 21.3); it stands only while it is still off the field
+    function bvb.picked()
+        local want = tonumber(api.save().bvbReserve)
+        if not want then return nil end
+        for _, c in ipairs(bvb.candidates()) do
+            if c.id == want then return want end
+        end
+    end
+
+    function bvb.reserveHero() return bvb.picked() or bvb.recommended() end
+
+    -- nil puts the choice back on automatic; an id already on the field is refused
+    function bvb.setReserve(id)
+        local S = api.save()
+        if id == nil then
+            S.bvbReserve = nil
+        else
+            id = tonumber(id)
+            local ok = false
+            for _, c in ipairs(bvb.candidates()) do
+                if c.id == id then ok = true break end
+            end
+            if not ok then return false end
+            S.bvbReserve = id
+        end
+        if api.markDirty then api.markDirty() end
+        return true
+    end
+
+    -- the pick button's next choice: automatic, then every candidate in order, then automatic again
+    function bvb.nextReserve()
+        local list, cur = bvb.candidates(), bvb.picked()
+        if not cur then
+            local first = list[1]
+            return first and first.id or nil
+        end
+        for i, c in ipairs(list) do
+            if c.id == cur then return list[i + 1] and list[i + 1].id or nil end
+        end
+        return nil
+    end
+
+    -- the game's own name of a hero, its id when the table is absent
+    function bvb.name(id)
+        local good, name = pcall(function()
+            local c = ConfigMgr.Get(ConfigData.BaseHero):GetById(id)
+            return c and c.name
+        end)
+        if good and name and name ~= "" then return tostring(name) end
+        return tostring(id)
     end
 
     -- the two entry points Battle.lua takes for a sixth hero; only a round that was already built is kept as it

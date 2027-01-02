@@ -77,4 +77,15 @@ end
 check("the player's sixth is the hero chosen", sixth and sixth.id == 10018 and sixth.m_soleId == 107,
     sixth and (tostring(sixth.id) .. "/" .. tostring(sixth.m_soleId)))
 
+-- Build 21.3: the reserve the player pins, and the pick button's order
+local Save = api.save()
+local best = api.bvb.candidates()[1]
+check("the recommendation leads the candidates", best ~= nil and best.id == api.bvb.reserveHero(), best and best.id)
+local onFieldId = tonumber(string.match(tostring(used.heroListStr or ""), "(%d+),"))
+check("a hero already on the field cannot be pinned", onFieldId and not api.bvb.setReserve(onFieldId) and Save.bvbReserve == nil, onFieldId)
+local second = api.bvb.candidates()[2]
+check("a pinned hero off the field is the reserve", second and api.bvb.setReserve(second.id) and api.bvb.reserveHero() == second.id and Save.bvbReserve == second.id, second and second.id)
+check("the pick moves on and not back to the same", second and api.bvb.nextReserve() ~= second.id, second and api.bvb.nextReserve())
+check("automatic takes the strongest again", api.bvb.setReserve(nil) and api.bvb.reserveHero() == best.id and Save.bvbReserve == nil)
+
 report("bvb")
