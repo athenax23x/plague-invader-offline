@@ -88,4 +88,116 @@ check("a pinned hero off the field is the reserve", second and api.bvb.setReserv
 check("the pick moves on and not back to the same", second and api.bvb.nextReserve() ~= second.id, second and api.bvb.nextReserve())
 check("automatic takes the strongest again", api.bvb.setReserve(nil) and api.bvb.reserveHero() == best.id and Save.bvbReserve == nil)
 
+---------------------------------------------------------------- Build 21.4: names, the strategic pick, persistence, speed and the rival's sixth
+local KNOWN = "Martial Maiden"
+check("a hero's name is the game's own name of its baseId, not of its instance id",
+    api.bvb.name(107) == KNOWN and api.cfg("BaseHero", 10018).name == KNOWN and api.cfg("BaseHero", 107) == nil, api.bvb.name(107))
+check("an id that is no hero falls back to the id itself", api.bvb.name(999999) == "999999", api.bvb.name(999999))
+Save.heroes[109] = { id = 109, baseId = 10018, star = 5, lv = 100, lock = 0 }
+check("two copies of one hero carry the same name and stay two heroes", api.bvb.name(109) == KNOWN and api.bvb.name(107) == KNOWN and
+    api.bvb.setReserve(109) and api.bvb.picked() == 109 and api.bvb.setReserve(nil), api.bvb.name(109))
+Save.heroes[109] = nil
+
+local snapA, snapB = api.bvb.snapshot(), api.bvb.snapshot()
+check("the same roster and formation always recommend the same hero, with a reason",
+    snapA.rec ~= nil and snapA.rec == snapB.rec and snapA.why ~= nil and snapA.why == snapB.why and api.bvb.why(snapA.rec) == snapA.why,
+    tostring(snapA.rec) .. "/" .. tostring(snapA.why))
+check("the snapshot is the candidate list and the recommendation", #snapA.list == #api.bvb.candidates() and snapA.rec == api.bvb.recommended() and snapA.picked == nil, #snapA.list)
+
+-- a formation with no healer: the healer off the field is worth more than a stronger fighter
+local before = used.heroListStr
+Save.heroes[110] = { id = 110, baseId = 10017, star = 13, lv = 248, lock = 0 }
+used.heroListStr = string.gsub(before, "105,%d+;", "110,5;")
+local healSnap = api.bvb.snapshot()
+check("a healer the formation lacks is recommended", healSnap.rec == 105 and healSnap.why == "penyembuh yang belum ada", tostring(healSnap.rec) .. "/" .. tostring(healSnap.why))
+used.heroListStr = before
+Save.heroes[110] = nil
+
+-- persistence: pin, save and reload; the hero moves into the formation, is removed, or the id is no good
+local SaveMod = require("Offline/Save")
+check("the pinned hero is written to the save", api.bvb.setReserve(108) and SaveMod.Write(Save) == true and Save.bvbReserve == 108, Save.bvbReserve)
+local reloaded = SaveMod.Load()
+check("and comes back after a reload", reloaded and reloaded.bvbReserve == 108, reloaded and reloaded.bvbReserve)
+for _, suffix in ipairs({ "", ".tmp", ".bak", ".bad" }) do os.remove(SaveMod.path .. suffix) end    -- leaves no save for the next run
+used.heroListStr = before .. "108,1;"
+check("a pinned hero moved into the formation is no longer the reserve", api.bvb.picked() == nil and api.bvb.reserveHero() == snapA.rec and Save.bvbReserve == 108,
+    tostring(api.bvb.picked()))
+used.heroListStr = before
+Save.heroes[108] = nil
+check("a pinned hero removed from the roster is no longer the reserve", api.bvb.picked() == nil and not api.bvb.setReserve(108), tostring(api.bvb.picked()))
+Save.heroes[108] = { id = 108, baseId = 30014, star = 11, lv = 248, lock = 0 }
+Save.bvbReserve = 424242
+check("an invalid saved id is ignored and not pinned", api.bvb.picked() == nil and api.bvb.reserveHero() == snapA.rec and not api.bvb.setReserve(424242), tostring(api.bvb.picked()))
+Save.bvbReserve = nil
+check("a save from before the reserve existed stays automatic", api.bvb.picked() == nil and api.bvb.reserveHero() == snapA.rec, tostring(api.bvb.picked()))
+local allIds = {}
+for id in pairs(Save.heroes) do allIds[#allIds + 1] = id end
+local full = {}
+for i, id in ipairs(allIds) do full[i] = id .. "," .. ((i - 1) % 5 + 1) .. ";" end
+used.heroListStr = table.concat(full)
+local none = api.bvb.snapshot()
+check("an empty candidate list recommends nobody and does not fail", #none.list == 0 and none.rec == nil and api.bvb.reserveHero() == nil and api.bvb.setReserve(107) == false, none.rec)
+used.heroListStr = before
+
+-- speed: one snapshot for the whole list, not a scan and a sort for every row
+local added = {}
+for i = 1, 300 do
+    local id = 2000 + i
+    Save.heroes[id] = { id = id, baseId = 10018, star = 5 + (i % 8), lv = 100 + (i % 100), lock = 0 }
+    added[#added + 1] = id
+end
+local t0 = os.clock()
+local big = api.bvb.snapshot()
+local ms = (os.clock() - t0) * 1000
+check("one snapshot of a 300-hero roster stays quick", ms < 500 and #big.list > 300 and big.rec ~= nil and big.why ~= nil, string.format("%.0f ms", ms))
+check("the big snapshot agrees with the candidates and the recommendation", #big.list == #api.bvb.candidates() and big.rec == api.bvb.recommended(), #big.list)
+for _, id in ipairs(added) do Save.heroes[id] = nil end
+
+-- Build 21.4: the rival's sixth hero is a strategic pick: legal, deterministic, by temper and by what the player did
+local rival1, rival2 = api.botTeams(1234, 0, 1, nil, true, true)[1], api.botTeams(1234, 0, 1, nil, true, true)[1]
+check("the same rival gets the same sixth every time", rival1.reserve and rival2.reserve and rival1.reserve.hero.baseId == rival2.reserve.hero.baseId and
+    rival1.reserve.hero.id == rival2.reserve.hero.id, rival1.reserve and rival1.reserve.hero.baseId)
+local inFive, pluses = false, 0
+for _, m in ipairs(rival1) do
+    inFive = inFive or m.hero.id == rival1.reserve.hero.id
+    if api.cfg("BaseHero", m.hero.baseId).quality1 >= 5 then pluses = pluses + 1 end
+end
+local rq = api.cfg("BaseHero", rival1.reserve.hero.baseId).quality1
+check("the rival's sixth is not one of its five and is an SSS hero", not inFive and rq >= 4, rq)
+check("with at most two SSS+ in the whole team", pluses + (rq >= 5 and 1 or 0) <= 2, pluses)
+
+local function mk(id, prof) return { id = id, profession = prof, quality1 = 4, atk = 100, hp = 5000, def = 0 } end
+local other, healer, tank = mk(1, 2), mk(2, 4), mk(3, 1)
+local same = { tank = true, healer = true, others = 2 }
+check("a role the five lack is worth more", api.reserveScore(healer, { tank = true, healer = false, others = 2 }) > api.reserveScore(other, { tank = true, healer = false, others = 2 }) and
+    api.reserveScore(tank, { tank = false, healer = true, others = 2 }) > api.reserveScore(other, { tank = false, healer = true, others = 2 }), "")
+check("a guarding rival takes a tank over a fighter, a pushing rival the reverse",
+    api.reserveScore(tank, { tank = true, healer = true, others = 2, guard = true }) > api.reserveScore(other, { tank = true, healer = true, others = 2, guard = true }) and
+    api.reserveScore(other, { tank = true, healer = true, others = 2, push = true }) > api.reserveScore(tank, { tank = true, healer = true, others = 2, push = true }), "")
+check("the same candidate and team always give the same score", api.reserveScore(tank, same) == api.reserveScore(tank, same), "")
+
+local fresh = {}
+for id = 9501, 9900 do
+    if api.rivals.nature(id).temper.plan == 1 then fresh[#fresh + 1] = id; if #fresh == 2 then break end end
+end
+local function lifeRow(id, f)
+    local F = { "w", "l", "streak", "form", "grow", "best", "extra", "foe", "fw", "fl", "p1", "p2", "p3", "p4", "mw", "ml", "met", "again", "dive" }
+    local n = {}
+    for i, k in ipairs(F) do n[i] = tostring(f[k] or 0) end
+    Save.rivals = Save.rivals or { list = {}, news = {}, tops = {} }
+    Save.rivals.list = Save.rivals.list or {}
+    Save.rivals.list["r" .. id] = table.concat(n, ",") .. "|"
+end
+lifeRow(fresh[1], { mw = 4 })
+lifeRow(fresh[2], { ml = 4 })
+local function reserveRole(id)
+    local t = api.botTeams(id, 0, 1, nil, true, true)[1]
+    local c = t.reserve and api.cfg("BaseHero", t.reserve.hero.baseId)
+    return c and c.profession, t
+end
+local wonRole = reserveRole(fresh[1])
+local lostRole = reserveRole(fresh[2])
+check("a rival that has been winning keeps an attacking sixth", wonRole ~= nil and wonRole ~= 1 and wonRole ~= 4, wonRole)
+check("a rival that has been losing takes a tank or a healer", lostRole == 1 or lostRole == 4, lostRole)
+
 report("bvb")

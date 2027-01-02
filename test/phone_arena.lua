@@ -115,15 +115,27 @@ S.heroes[106] = { id = 106, baseId = 20001, star = 3, lv = 10, lock = 0 }
 part("the page is drawn again", function() press(c.mode) end)
 part("and back", function() press(c.mode) end)
 check("the reserve is automatic at first", c.pick.root.title == "Cadangan: otomatis", c.pick.root.title)
+local PICKER = "WndPotentialSkillSelectNew"
+local function picker() return UIWindManage.IsShowWind(PICKER) and UIWindManage.GetWind(PICKER) or nil end
 part("Cadangan is pressed", function() press(c.pick) end)
-check("which pins the strongest hero off the field", api.bvb.picked() ~= nil and api.bvb.picked() == api.bvb.recommended() and
-    c.pick.root.title == "Cadangan: " .. api.bvb.name(api.bvb.picked()), c.pick.root.title)
-part("pressed again", function() press(c.pick) end)
-check("then the next candidate", api.bvb.picked() ~= nil and api.bvb.picked() ~= api.bvb.recommended(), tostring(api.bvb.picked()))
-api.bvb.setReserve(nil)
-part("and back to automatic", function() press(c.mode) end)
-part("the other mode returns", function() press(c.mode) end)
-check("automatic again", api.bvb.picked() == nil and c.pick.root.title == "Cadangan: otomatis", c.pick.root.title)
+local list = picker()
+local options = list and list.data.choice or {}
+check("the game's own list opens with automatic and every candidate", list ~= nil and #options == 1 + #api.bvb.candidates() and options[1].name == "Otomatis",
+    list and #options)
+check("the strongest off the field is first and marked as the recommendation", options[2] and options[2].name == api.bvb.name(api.bvb.recommended()) and
+    options[2].text:find("Rekomendasi") ~= nil, options[2] and options[2].text)
+check("each with the sign of its role and its stars", options[2] and options[2].icon:find("^tex://") and options[2].text:find("^Bintang %d+"), options[2] and options[2].icon)
+part("the recommended one is chosen", function() list:OnItemClick({ data = { data = 2 } }) frames(3) end)
+check("which pins the strongest hero off the field", api.bvb.picked() == api.bvb.recommended() and c.pick.root.title == "Cadangan: " .. api.bvb.name(api.bvb.picked()),
+    c.pick.root.title)
+check("and the list marks it as in use", list.curSelectSkill == 2, list.curSelectSkill)
+part("another candidate is chosen", function() list:OnItemClick({ data = { data = 3 } }) frames(3) end)
+check("then the next candidate", options[3] and #api.bvb.candidates() > 1 and api.bvb.picked() == api.bvb.candidates()[2].id and
+    c.pick.root.title == "Cadangan: " .. options[3].name, c.pick.root.title)
+part("automatic is chosen", function() list:OnItemClick({ data = { data = 1 } }) frames(3) end)
+check("back to automatic", api.bvb.picked() == nil and c.pick.root.title == "Cadangan: otomatis" and list.curSelectSkill == 1, c.pick.root.title)
+part("the list is closed", function() UIWindManage.HideWind(PICKER) end)
+check("and gone", picker() == nil, "")
 
 ---------------------------------------------------------------- the sizes of the large models, in the game's settings
 local sight = api.sight

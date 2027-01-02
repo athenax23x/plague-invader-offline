@@ -327,12 +327,17 @@ return function(api)
         scale(teamOf(list, 1), factor)
         scale(teamOf(reserve, 1), factor)
         local theirs = api.lineup(heroesOf(list, 2))
-        scale(heroesOf(list, 2), (1 + theirs.faction) * (1 - MISSING * #theirs.lack))
+        local theirsFactor = (1 + theirs.faction) * (1 - MISSING * #theirs.lack)
+        scale(heroesOf(list, 2), theirsFactor)
+        -- Build 21.4: the rival's sixth hero gets the same team factor its five get, as the player's does
+        scale(heroesOf(reserve, 2), theirsFactor)
+        local rivalTeam = heroesOf(list, 2)
+        for _, u in ipairs(heroesOf(reserve, 2)) do rivalTeam[#rivalTeam + 1] = u end
         -- the game plays the faction's skills for the player only: what they add to damage is put on the opponents
         for _, skillId in ipairs(theirs.skills) do
             for buffId in tostring((cfg("BaseSkills", skillId) or {}).buffs or ""):gmatch("%d+") do
                 local row = cfg("BaseSkillBuff", tonumber(buffId))
-                for _, u in ipairs(row and STAT[tonumber(row.tParam2)] and heroesOf(list, 2) or {}) do
+                for _, u in ipairs(row and STAT[tonumber(row.tParam2)] and rivalTeam or {}) do
                     strengthen(u.attrInfo, row, 1)
                 end
             end

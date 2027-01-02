@@ -31,7 +31,9 @@ A private mod for one person's offline play of an Android game. Plague Invader 1
 | 20 | `b1b196e` | 500 living Arena rivals, opponents that give orders and change plans, profiles and news | [BUILD-20](../pvp-expansion/BUILD-20.md) |
 | 21 / 21.1 | `96b417d` → `9acdf3b` | BvB 6v6 in the Arena (five in formation, one reserve per side), reserve chosen outside the core RNG, deep rows 1.4→1.8 | [PR 25](https://github.com/athenax23x/plague-invader-offline/pull/25) |
 | 21.2 | this branch | A fresh series round builds its reserves (an empty `locked` is not a built round), regression in `test/bvb.lua`; suite 144/144 | this report |
-| 21.3 | this branch | Strategic Reserve: the player pins the reserve on the Arena page ("Cadangan: otomatis" / hero name, `api.bvb.setReserve`, save field `bvbReserve`, default automatic), `api.bvb.candidates`/`recommended`/`picked`/`nextReserve`/`name`, button overlap test in `phone_arena.lua`, unit checks in `bvb.lua`; suite 144/144 | this report |
+| 21.3 | `15c822c` (PR 25) | Strategic Reserve: the player pins the reserve on the Arena page ("Cadangan: otomatis" / hero name, `api.bvb.setReserve`, save field `bvbReserve`, default automatic), `api.bvb.candidates`/`recommended`/`picked`/`nextReserve`/`name`, button overlap test in `phone_arena.lua`, unit checks in `bvb.lua`; suite 144/144 | this report |
+| 21.3b | `pvp/bvb-21.3b` | The reserve is chosen from the game's own list (`api.choose` / `WndPotentialSkillSelectNew`): automatic first, then every hero off the field with role sign, stars, level and the recommendation marked; a pick updates "Cadangan" at once and the list marks it in use; `Series.lua` (`c.pick`), list checks in `phone_arena.lua` (188 ok) and `bvb.lua` (20 ok); suite 144 cases, 142 passed, `tough` passed standalone (77 ok), `bots` RNG-flaky before this change | this report |
+| 21.4 | `pvp/bvb-21.3b` | Strategic reserve and stabilization: hero name from the saved hero's `baseId` (wrong name before), one roster snapshot for the picker (no scan per row), deterministic recommendation `worth`/`why` (healer/tank/damage gap, faction), rival reserve by temper plan, record and `api.reserveScore` (outside the core-five RNG), rival reserve scaled and buffed like the player's in `Battle.lua`. **The reserve never fights:** the Arena zone (BaseInstanceZone 10) is type 1, a plain BFZone — the engine deploys reinforcements only in a type-5 zone, and only for side 1. Payload tests PASS, actual reinforcement combat BLOCKED, evidence in [BUILD-21.4](../pvp-expansion/BUILD-21.4.md) | [BUILD-21.4](../pvp-expansion/BUILD-21.4.md) |
 
 Other open pull requests: 23 (`fix/behemoth-collectible` into `main`, has conflicts, leave it to the owner) and 21 (the design documents, which this branch now contains).
 
@@ -39,9 +41,10 @@ Other open pull requests: 23 (`fix/behemoth-collectible` into `main`, has confli
 
 Ask the owner which of these comes first. Nothing here is approved yet.
 
-1. **The owner's phone test** of the APK with 19.1 to 20. The notes "needs a look on the phone" in the four reports are the list. Fix what the owner reports first.
-2. **Build 21, Pick and Ban and Fearless Draft.** Then 22 World League, 23 King of the Hill, 24 Offline Guild War. Never start one before the owner says so, and never two at once.
-3. Lower priority: Tactical Arena in the old 3v3, Pinnacle or Polar March.
+1. **The owner's decision on the reinforcement finding** (Build 21.4): the reserve never enters an Arena fight because the Arena zone is not a reinforcement zone, and the engine parses only side 1. The owner chooses: a mod-side zone/patch to bring type-5 reinforcement into the Arena (needs its own verification), a mod-side deployment hook, or keeping the sixth as a page-level fact only. No code before that choice.
+2. **The owner's phone test** of the APK with 19.1 to 20. The notes "needs a look on the phone" in the four reports are the list. Fix what the owner reports first.
+3. **Build 21.3 strategic reserve integration and then Pick and Ban and Fearless Draft.** Then 22 World League, 23 King of the Hill, 24 Offline Guild War. Never start one before the owner says so, and never two at once.
+4. Lower priority: Tactical Arena in the old 3v3, Pinnacle or Polar March.
 
 Known and left open: `bots` and `tough` fail on some start seeds and did before Build 19. See the reports before you call either a new fault.
 
