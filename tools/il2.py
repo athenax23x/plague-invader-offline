@@ -118,12 +118,19 @@ def mname(k):
 a2m={}
 for k,a in addr.items(): a2m.setdefault(a,[]).append(k)
 starts=sorted(a2m)
+# Il2CppMetadataUsage kinds; a token is (kind << 29) | (index << 1) | 1
+USAGE_TYPE_INFO=1; USAGE_IL2CPP_TYPE=2; USAGE_METHOD_DEF=3
+USAGE_FIELD_INFO=4; USAGE_STRING_LITERAL=5; USAGE_METHOD_REF=6
+def _lit_usage(i):
+    return 'STR '+repr(lit(i)) if i<NLIT else None
+def _method_usage(i):
+    return 'METHODREF '+mname(i) if i<len(methods) else None
+USAGE_HANDLERS={USAGE_STRING_LITERAL:_lit_usage,USAGE_METHOD_DEF:_method_usage}
 def usage(v):
     if v is None or v>=2**32 or not v&1: return None
-    t=v>>29; i=(v&0x1fffffff)>>1
-    if t==5 and i<NLIT: return 'STR '+repr(lit(i))
-    if t==3 and i<len(methods): return 'METHODREF '+mname(i)
-    return None
+    kind=v>>29; i=(v&0x1fffffff)>>1
+    h=USAGE_HANDLERS.get(kind)
+    return h(i) if h else None
 import capstone
 md_=capstone.Cs(capstone.CS_ARCH_ARM64,capstone.CS_MODE_ARM); md_.detail=False
 def disasm(a, maxlen=20000):
