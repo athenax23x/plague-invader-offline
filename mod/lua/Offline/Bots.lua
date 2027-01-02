@@ -159,6 +159,22 @@ return function(api)
     local SSS, PLUS, MOST_PLUS = 4, 5, 2          -- quality1 of the tables; the owner allows two SSS+ in a team
     local function role(r) return r.profession == 1 and "tank" or r.profession == 4 and "healer" or "other" end
 
+    -- Build 21.4: what a reserve candidate is worth to a rival's five: its stats (attack twice, health a fifth,
+    -- defence twice), a little more for an SSS+ hero, more again for the role the five lack and for the side its
+    -- temper or its record against the player asks for; a favourite hero breaks a near tie. Deterministic.
+    function api.reserveScore(r, ctx)
+        local q = tonumber(r.quality1) or 0
+        local base = (q >= PLUS and 1.25 or 1) * ((tonumber(r.atk) or 0) * 2 + (tonumber(r.hp) or 0) / 5 + (tonumber(r.def) or 0) * 2 + 1)
+        local kind, bonus = role(r), 0
+        if kind == "healer" and not ctx.healer then bonus = bonus + 0.45 end
+        if kind == "tank" and not ctx.tank then bonus = bonus + 0.25 end
+        if kind == "other" and (ctx.others or 0) < 2 then bonus = bonus + 0.30 end
+        if ctx.guard and (kind == "healer" or kind == "tank") then bonus = bonus + 0.15 end
+        if ctx.push and kind == "other" then bonus = bonus + 0.35 end
+        if ctx.favour and ctx.favour > 0 then bonus = bonus + ctx.favour / 100000 end
+        return base * (1 + bonus)
+    end
+
     -- heroes of a faction
     local pool
     local function heroes(faction)
@@ -379,18 +395,38 @@ return function(api)
         for slot, r in ipairs(picked) do out[slot] = entryOf(r, slot) end
         -- the reserve waits outside the formation: chosen after the five, out of its own rolls, and it marks nothing in
         -- used, so the five heroes, their gear and the bot's other teams stay what they are without it
+        -- Build 21.4: the sixth hero is a choice of its own: a legal hero of its factions not already brought, by what
+        -- the five lack (healer, tank, a third attacker), more on the side its temper likes and on what the player
+        -- did to it: Jaga, and a rival the player has beaten or that saw the player dive its back row, go for a
+        -- healer or a tank; Kepung, Terobos and a rival that has been winning for one more attacker. Its favourite
+        -- heroes break a tie. No dice of its own: the same rival always gets the same sixth, and the five above stay
+        -- what they were.
         if spare then
-            local pool, extra = {}, {}
-            for id in pairs(used) do pool[id] = true end
-            for _, r in ipairs(picked) do pool[r.id] = true end
-            for _, wanted in ipairs({ "other", false }) do
-                local got = false
-                for i = 1, 6 do
-                    if take(ranked[i], wanted or nil, extra, pool) then got = true break end
-                end
-                if got then break end
+            local taken = {}
+            for id in pairs(used) do taken[id] = true end
+            for _, r in ipairs(picked) do taken[r.id] = true end
+            local ctx = { tank = false, healer = false, others = 0, guard = false, push = false }
+            for _, r in ipairs(picked) do
+                if role(r) == "tank" then ctx.tank = true elseif role(r) == "healer" then ctx.healer = true else ctx.others = ctx.others + 1 end
             end
-            if extra[1] then reserve = entryOf(extra[1], SIZE + 1) end
+            local plan = own and api.rivals.nature(botId).temper.plan or nil
+            local life = own and api.rivals.life(botId) or nil
+            ctx.guard, ctx.push = plan == 3, plan == 1 or plan == 2
+            if life then
+                if life.ml > life.mw or life.dive > 35 then ctx.guard, ctx.push = true, false
+                elseif life.mw > life.ml then ctx.guard, ctx.push = false, true end
+            end
+            local best, bestScore
+            for _, faction in ipairs(ranked) do
+                for _, r in ipairs(heroes(faction) or {}) do
+                    if not taken[r.id] and not (r.quality1 >= PLUS and plus >= MOST_PLUS) then
+                        ctx.favour = own and api.rivals.favour(botId, r.id) or 0
+                        local score = api.reserveScore(r, ctx)
+                        if not bestScore or score > bestScore then best, bestScore = r, score end
+                    end
+                end
+            end
+            if best then reserve = entryOf(best, SIZE + 1) end
         end
         return out, reserve
     end

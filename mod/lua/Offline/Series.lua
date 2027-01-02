@@ -64,20 +64,22 @@ return function(Server, log)
                 GlobalFunc.ShowTipWin(pace.settings().on and "Arena taktis: susun posisi dan arahkan hero" or "Arena asli: seperti game aslinya")
                 draw(page)
             end)
-            -- Build 21.3: the reserve hero, automatic (the strongest off the field) or pinned by the player.
-            -- Build 21.3b: he is picked from the game's own list (api.choose, Mastery.lua), the one of specializations
+            -- Build 21.3: the reserve hero, automatic (the best off the field) or pinned by the player.
+            -- Build 21.3b: he is picked from the game's own list (api.choose, Mastery.lua), the one of specializations.
+            -- Build 21.4: one snapshot of the roster for the whole list, the pinned hero taken from it (no scan per row)
             c.pick = button(page, 296, y - 90, function()
-                local list, rec = api.bvb.candidates(), api.bvb.recommended()
-                local options = { { name = "Otomatis", text = rec and "Hero terkuat di luar formasi: " .. api.bvb.name(rec) or "Belum ada hero cadangan",
+                local snap = api.bvb.snapshot()
+                local list, rec, why = snap.list, snap.rec, snap.why
+                local options = { { name = "Otomatis",
+                    text = rec and "Rekomendasi: " .. api.bvb.name(rec) .. (why and " (" .. why .. ")" or "") or "Belum ada hero cadangan",
                     icon = "" } }
-                local now = 1
+                local now = snap.picked and (snap.index + 1) or 1
                 for i, cand in ipairs(list) do
                     local h = api.save().heroes[cand.id]
                     local base = h and api.cfg("BaseHero", h.baseId)
                     local good, icon = pcall(HeroModel.GetHeroProfessionImage, base and base.profession or 1)
                     options[i + 1] = { name = api.bvb.name(cand.id), icon = good and icon or "",
                         text = "Bintang " .. cand.star .. "   Lv " .. cand.lv .. (cand.id == rec and "   Rekomendasi" or "") }
-                    if cand.id == api.bvb.picked() then now = i + 1 end
                 end
                 api.choose(options, now, "Cadangan masuk saat hero di lapangan gugur", function(place)
                     local want = place > 1 and list[place - 1] and list[place - 1].id or nil
