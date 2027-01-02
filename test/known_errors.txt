@@ -3,3 +3,5 @@
 # case|error as logged, without the time
 # awaken_paths stops fights half way; the client's own healing listener then finds no battle left. Whole fights end clean.
 awaken_paths|lua error: lua/lua/battle/buffsystem/buffentity_500.lua.txt:73: attempt to index local 'skillLogic' (a nil value)
+# sight.lua breaks a model on purpose: only that part goes away, and the log says so.
+sight|arena sight size failed: no model

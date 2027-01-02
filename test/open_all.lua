@@ -31,6 +31,7 @@ for i = 1, SYSTEMS:GetCount() do
     end
     local open = RoleSystemOpenModel.CheckSystemOpen(row.id, false, false)
     if row.id == 13500 or OWN[row.id] then unfinished = nil end
+    if row.id == 8600 or row.id == 8700 then unfinished = false end      -- Spin and Senior Spin: opened on the owner's decision
     if Server.LOCKED[row.id] or unfinished then
         if open then wrong[#wrong + 1] = row.id end
     elseif unfinished == false then

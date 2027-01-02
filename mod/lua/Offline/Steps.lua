@@ -77,6 +77,11 @@ return function(api)
                 return confirmOf(self), function() return S.factionSkill(self.element, self.skillSort) end
             end)
         end,
+        stepGuildTech = function()
+            follow("guildTech", uiTable.WndGuildTechMain.script, { "RefreshCostAndBtn", "RefreshSkillList" }, function(self)
+                return self.btnUpgrade, function() return self.m_curSelectedProfession ~= PROFESSION.All and S.guildTech() or nil end
+            end)
+        end,
         stepResonance = function()
             require("UI/Resonance/ComResonanceCenter")      -- this one only sets a global
             follow("resonance", "UI/Resonance/ComResonanceCenter", { "RefreshLv" }, function(self)

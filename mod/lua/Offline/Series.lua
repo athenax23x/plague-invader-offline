@@ -1,4 +1,6 @@
 -- The series of the ordinary Arena on the screen: how many rounds a challenge has, the score, the next round, giving up,
+-- the news of the ladder (RivalPages.lua),
+-- whether fights are tactical (Pace.lua) or the game's own,
 -- and what the result window says after a round that was not the last. The rules are in Arena.lua.
 return function(Server, log)
     local api = Server.Api
@@ -21,34 +23,78 @@ return function(Server, log)
             callBack = function() HandlerArena.SendArenaAttack(roleId, run.rank, DataMgr.Get(ArenaData):GetSelfData():Rank()) end },
             function(view) view:InitMonsterByArena(roleId, name) end)
     end
+    -- the button of the game's own pages at 0.58 of its 400 x 140; it shrinks around its middle
+    local function button(page, x, y, press)
+        local b = { root = UIPackage.CreateObject("公共ICON", "BtnCommon") }
+        b.root:SetScale(0.58, 0.58)
+        b.root:SetXY(x - 84, y - 29)
+        b.root.onClick:Set(press, b)
+        page:AddChild(b.root)
+        function b.set(text, on)
+            b.root.title = text
+            b.root:GetController("Ctrl_Color"):SetSelectedIndex(on and 0 or 1)
+        end
+        return b
+    end
     local function draw(page)
         local c = controls[page]
         if not c then
             c = {}
-            local y = page.txtCD.y - 102          -- above the line with the time that is left
-            c.length = pace.plate(page, 104, y, 250, 88, 32, function()
+            local y = page.txtCD.y - 98          -- above the line with the time that is left
+            c.length = button(page, 40, y, function()
                 if series.state() then return end
                 series.nextLength()
                 draw(page)
             end)
-            c.go = pace.plate(page, 362, y, 330, 88, 32, go)
-            c.quit = pace.plate(page, 700, y, 200, 88, 32, function()
+            c.go = button(page, 296, y, go)
+            -- in its place while no series is going
+            c.news = button(page, 296, y, function()
+                api.rivals.gazetteOpen()
+                draw(page)
+            end)
+            c.quit = button(page, 552, y, function()
                 if c.sure then
                     c.sure = false
                     if not series.giveUp() then GlobalFunc.ShowTipWin("Ronde masih berjalan") end
                 else c.sure = true end
                 draw(page)
             end)
+            c.mode = button(page, 808, y, function()
+                pace.set("on", not pace.settings().on)
+                GlobalFunc.ShowTipWin(pace.settings().on and "Arena taktis: susun posisi dan arahkan hero" or "Arena asli: seperti game aslinya")
+                draw(page)
+            end)
+            -- Build 21.3: the reserve hero, automatic (the strongest off the field) or pinned by the player
+            c.pick = button(page, 296, y - 90, function()
+                api.bvb.setReserve(api.bvb.nextReserve())
+                local picked = api.bvb.picked()
+                GlobalFunc.ShowTipWin(picked and "Cadangan: " .. api.bvb.name(picked) or "Cadangan: otomatis")
+                draw(page)
+            end)
+            -- the game's settings, where the sizes of Sight.lua are: its own gear under its own rule button
+            c.sizes = UIPackage.CreateObject("公共ICON", "BtnIcon")
+            c.sizes:SetSize(page.btnRule.width, page.btnRule.height)
+            c.sizes:SetXY(page.btnRule.x, page.btnRule.y + page.btnRule.height + 24)
+            c.sizes:GetController("Ctrl_Type"):SetSelectedIndex(3)
+            c.sizes.onClick:Set(function() UIWindManage.ShowWind("WndSettingUI", { arena = true }) end, c)
+            page:AddChild(c.sizes)
             controls[page] = c
         end
         local run = series.state()
         c.sure = run and c.sure
-        c.length.set(run and "BO" .. run.length .. "  " .. series.score(run) or "Seri: BO" .. series.length(), run ~= nil)
-        c.go.root.visible, c.quit.root.visible = run ~= nil, run ~= nil
+        c.length.set(run and "BO" .. run.length .. "  " .. series.score(run) or "Seri: BO" .. series.length(), false)
+        c.go.root.visible, c.quit.root.visible, c.news.root.visible = run ~= nil, run ~= nil, run == nil
+        local unread = api.rivals.unread()
+        c.news.set(unread > 0 and "Kabar (" .. math.min(unread, 40) .. ")" or "Kabar", unread > 0)
         if run then
             c.go.set(run.fight and "Kembali ke ronde " .. run.round or "Lanjut ronde " .. run.round, true)
             c.quit.set(c.sure and "Yakin?" or "Menyerah", c.sure)
         end
+        local on = pace.settings().on
+        c.mode.set(on and "Mode: taktis" or "Mode: asli", on)
+        c.sizes.visible = on
+        local picked = api.bvb.picked()
+        c.pick.set(picked and "Cadangan: " .. api.bvb.name(picked) or "Cadangan: otomatis", picked ~= nil)
     end
     local refresh = ComArena.Refresh
     function ComArena:Refresh(...)

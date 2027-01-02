@@ -45,7 +45,7 @@ return function(api)
     end
     api.onEvent[#api.onEvent + 1] = function(_, count) played(math.min(count, 10)) end
     api.onRequest[#api.onRequest + 1] = function(name, p)
-        if name == "ProtoID_BattleEnd" and tonumber(p.pause) ~= 1 and (p.isWin == true or tonumber(p.isWin) == 1) then played(5) end
+        if name == "ProtoID_BattleEnd" and not p.outdated and tonumber(p.pause) ~= 1 and (p.isWin == true or tonumber(p.isWin) == 1) then played(5) end
     end
 
     ------------------------------------------------------------ activities

@@ -83,7 +83,7 @@ end
 ---------------------------------------------------------------- feature unlocks
 -- Features that need other players, real money or a third party SDK stay locked.
 local LOCKED = {}
-for _, t in ipairs({ 20, 51, 60, 61, 62, 63, 64, 65, 72, 73, 77, 100,
+for _, t in ipairs({ 20, 51, 60, 61, 62, 63, 64, 65, 73, 77, 100,
     133, 171, 182, 184,                                   -- other players
     125, 142, 147, 166, 176, 177 }) do                               -- money / SDK
     LOCKED[t * 100] = true
@@ -132,8 +132,9 @@ local function conditionsMet(list)
     return true
 end
 
--- Subscribe Perks waits for a condition only the shop servers could meet: it opens together with Super Perks
-local OPENS_WITH = { [13500] = 7600 }
+-- Subscribe Perks waits for a condition only the shop servers could meet: it opens together with Super Perks. Spin and
+-- Senior Spin wait for a chapter that was never made: they open with the Talent Center.
+local OPENS_WITH = { [13500] = 7600, [8600] = 1500, [8700] = 1500 }
 
 -- the AFK chest and Fast Rewards pay by the last stage won, so there has to be one
 local NEEDS_A_WIN = { [3300] = true, [7000] = true }
@@ -579,10 +580,12 @@ local function teamPower(teamType)
 end
 
 -- the main team's strength; several features open at a certain best strength
+local toldPower          -- what the top bar has: a record made for another page works the power out as well, but tells nobody
+local function powerKey() return S.power .. " " .. S.heroPower .. " " .. S.maxPower end
 local function updatePower()
     local heroes, total = teamPower(100)
-    if total == S.power and heroes == S.heroPower then return end
     S.power, S.heroPower, S.maxPower = total, heroes, math.max(S.maxPower or 0, total)
+    if toldPower == powerKey() then return end
     return { power = S.power, heroPower = S.heroPower, maxPower = S.maxPower }
 end
 
@@ -784,6 +787,7 @@ function H.ProtoID_PushHangUpInfo() ok("ProtoID_PushHangUpInfo", { roleHang = ha
 
 function H.ProtoID_EnterGame()
     ok("ProtoID_EnterGame", { role = roleRecord() })
+    toldPower = powerKey()
     entered = true
     -- never requested: without it the main menu stays in its empty tutorial scene
     H.ProtoID_GetGuideInfo()
@@ -1106,6 +1110,7 @@ local battles = {}
 function H.ProtoID_BattleEnd(p)
     -- the player walked out of the fight: nothing is won or lost and the game expects no result
     if tonumber(p.pause) == 1 then return end
+    p.bfId = p.bfId or Server.ending          -- see Boot.lua
     local handler = battles[tonumber(p.fightType) or -1]
     if handler then
         handler(p, p.isWin == true or tonumber(p.isWin) == 1)
@@ -1174,7 +1179,7 @@ battles[BattleType.EBoss] = function(_, isWin)
     H.ProtoID_ChallengeBossResult({ checkPointId = pendingBoss, isWin = isWin })
     pendingBoss = nil
 end
-for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Premium", "Offline/Activities", "Offline/FirstOffers", "Offline/Funds", "Offline/Packs", "Offline/Passes", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Bots", "Offline/Arena", "Offline/Arena3", "Offline/Championship", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/Behemoth", "Offline/WorldBoss", "Offline/MiniGame", "Offline/Events", "Offline/Weekly", "Offline/Steps" }) do
+for _, name in ipairs({ "Offline/Carrier", "Offline/Tasks", "Offline/Shop", "Offline/EventShop", "Offline/Welfare", "Offline/Buffs", "Offline/Perks", "Offline/Premium", "Offline/Activities", "Offline/FirstOffers", "Offline/Funds", "Offline/Packs", "Offline/Passes", "Offline/Battle", "Offline/Gear", "Offline/Progress", "Offline/Tower", "Offline/Misc", "Offline/Campaign", "Offline/Expedition", "Offline/Bots", "Offline/Rivals", "Offline/Arena", "Offline/Bvb", "Offline/Arena3", "Offline/Championship", "Offline/March", "Offline/City", "Offline/Bag", "Offline/Profile", "Offline/Rank", "Offline/WishRecruit", "Offline/Buildings", "Offline/Turnable", "Offline/Giant", "Offline/GodGun", "Offline/DigitalStorm", "Offline/MapEvent", "Offline/CarrierNuclear", "Offline/Behemoth", "Offline/WorldBoss", "Offline/MiniGame", "Offline/Events", "Offline/Weekly", "Offline/GuildTech", "Offline/HeroCombo", "Offline/Costume", "Offline/Mastery", "Offline/RivalPages", "Offline/Steps" }) do
     local good, err = pcall(function() require(name)(api) end)
     if not good then olog("module " .. name .. " failed: " .. tostring(err)) end
 end
@@ -1303,6 +1308,7 @@ function Server.Pump()
                 if not good then olog("power: " .. tostring(change)) end
                 if good and change then
                     ok("ProtoID_PushRoleAttr", change)
+                    toldPower = powerKey()
                     if Server.Api.pushVehicle then Server.Api.pushVehicle() end
                 end
             end

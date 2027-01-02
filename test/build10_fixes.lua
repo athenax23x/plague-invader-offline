@@ -57,12 +57,14 @@ window.Btn_Nuclear = { GetChild = function() return label end }
 step("page", function() window:CheckActivted() end)
 check("the page writes their strength when it opens", label.text == StringUtils.ConvertNum(sum), label.text)
 
----------------------------------------------------------------- opponents: 151 to 157 of the owner's 150 million, for any strength
+---------------------------------------------------------------- opponents: above the player, by no more than 7 of 150 and never by more than 2 million
 for gap = 0, api.BOT_GAPS do
     for id = 1, 50 do
-        local share = api.botShare(gap, id)
-        if share < 151 / 150 - 0.0001 or share > 157 / 150 + 0.0001 then
-            check("opponent " .. gap .. "/" .. id .. " between 151 and 157", false, share)
+        for _, own in ipairs({ 1000000, 30000000, 150000000, 180000000, 185000000 }) do
+            local above = api.rivalPower(own, api.botEdge(gap, id)) - own
+            if above < 0 or above > 2000000 or above > own * 7 / 150 then
+                check("opponent " .. gap .. "/" .. id .. " of " .. own, false, above)
+            end
         end
     end
 end

@@ -101,6 +101,10 @@ walk({ name = "factionSkill", window = "ElementSkillInfo", data = { element = 1,
     get = function() return S.progress.league[1].skill[1] or 0 end,
     set = function(top) S.progress.league[1].skill[1] = top H.ProtoID_RoleLeagueList() frames(5) end,
     marks = { 1, 2 }, after = 3, top = 8 })
+walk({ name = "guildTech", window = "WndGuildTechMain",
+    get = function() return DataMgr.Get(GuildTechData):GetGuildTechMap()[PROFESSION.All]:Lv() end,
+    set = function(top) for c = 1, 5 do S.guildTech.lv[c] = top end H.ProtoID_GuildTechInfo() frames(5) end,
+    marks = { 50, 100 }, after = 150, top = 400 })
 -- the test screen keeps only a few rows of a long list, so the core page cannot scroll to its own level there
 local clickRow = UIModel.ClickListItem
 UIModel.ClickListItem = function(list, index) if index < list.numChildren then return clickRow(list, index) end end

@@ -1,5 +1,4 @@
--- Opponents grow with the player, always a little above: from 1 million over the owner's 150 up to 7 over, measured on
--- the whole team (heroes, vehicle, Behemoth). Their heroes are awakened, fully ascended, at the highest level and in
+-- Opponents grow with the player, always a little above and never by more than 2 million, measured on the whole team (heroes, vehicle, Behemoth). Their heroes are awakened, fully ascended, at the highest level and in
 -- raised armour and watches; their line-up answers the player's factions. tough.lua covers the fight itself.
 dofile("crawl.lua")
 login(function(S)
@@ -24,18 +23,32 @@ api.roleRecord()
 local mine, heroPart = api.wholePower(100)
 local LOW, HIGH = 151 / 150, 157 / 150
 local function within(share) return share >= LOW - 0.0001 and share <= HIGH + 0.0001 end
-check("the last place is near 151 of 150", within(api.botShare(api.botGap(5000, 5000), 7)) and api.botShare(api.botGap(5000, 5000), 7) < 152 / 150,
-    api.botShare(api.botGap(5000, 5000), 7))
+local edge = api.botEdge
+check("the last place is near a seventh of what they may have more", edge(api.botGap(5000, 5000), 7) >= 1 / 7 and edge(api.botGap(5000, 5000), 7) < 2 / 7,
+    edge(api.botGap(5000, 5000), 7))
 check("the top ten are the strongest", api.botGap(10, 5000) == 0 and api.botGap(1, 5000) == 0, "")
 local least, most, all = 2, 0, true
-for gap = 0, 5 do for id = 1, 50 do all = all and within(api.botShare(gap, id)) end end
-for id = 1, 50 do least, most = math.min(least, api.botShare(0, id)), math.max(most, api.botShare(0, id)) end
-check("every level and every bot stays between 151 and 157", all, "")
-check("the strongest are 5 to 7 million over 150", least >= 155 / 150 and most <= HIGH + 0.0001 and most > least,
-    (least - 1) * 150 .. " " .. (most - 1) * 150)
+for gap = 0, 5 do for id = 1, 50 do all = all and edge(gap, id) >= 1 / 7 and edge(gap, id) <= 1 end end
+for id = 1, 50 do least, most = math.min(least, edge(0, id)), math.max(most, edge(0, id)) end
+check("every level and every bot stays between a seventh and all of it", all, "")
+check("the strongest have five sevenths or more", least >= 5 / 7 and most > least, least .. " " .. most)
+-- the owner's bound, on whole numbers: P up to P + 2,000,000, both included
+for _, own in ipairs({ 0, 1, 999, 1000000, 42857142, 42857143, 150000000, 180000000, 185000000, 185000000.7, 1000000000 }) do
+    local P, low, high, whole = math.floor(own), math.huge, 0, true
+    for gap = 0, 5 do
+        for id = 1, 60 do
+            local power = api.rivalPower(own, edge(gap, id))
+            low, high, whole = math.min(low, power), math.max(high, power), whole and power == math.floor(power)
+        end
+    end
+    check(string.format("a player with %.1f meets %.0f to %.0f", own, low, high), whole and low >= P and high <= P + 2000000, high - P)
+    check("the top of it is reached, not passed", P < 42857143 or api.rivalPower(own, 1) == P + 2000000, api.rivalPower(own, 1) - P)
+end
+check("180 million meet 180 to 182", api.rivalPower(180000000, 0) == 180000000 and api.rivalPower(180000000, 1) == 182000000, "")
+check("a wrong edge changes nothing of that", api.rivalPower(180000000, 9) == 182000000 and api.rivalPower(180000000, -9) == 180000000, "")
 local falling, last = true, 2
 for place = 1, 5000 do
-    local share = api.botShare(api.botGap(place, 5000))
+    local share = edge(api.botGap(place, 5000))
     if share > last then falling = false end
     last = share
 end

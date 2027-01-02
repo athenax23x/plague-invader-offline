@@ -34,14 +34,16 @@ return function(api)
 
     local function maxStars() return ConfigMgr.Get(ConfigData.BasePeakArenaDivision):GetCount() - 1 end
 
-    -- the power of the player's teams of a mode, each with its vehicle and Behemoth
-    local function teamPowers(mode)
-        local list, sum = {}, 0
-        for i, kind in ipairs(mode.teams) do
-            list[i] = api.wholePower(kind)
-            sum = sum + list[i]
+    -- the power of an opponent split over its teams as the player's is, without losing a point to rounding
+    local function split(power, each)
+        local out, sum, own, given = {}, 0, 0, 0
+        for _, one in ipairs(each) do sum = sum + one end
+        for i, one in ipairs(each) do
+            own = own + one
+            out[i] = math.floor(power * own / math.max(sum, 1)) - given
+            given = given + out[i]
         end
-        return list, sum
+        return out
     end
 
     ------------------------------------------------------------ bots
@@ -53,11 +55,12 @@ return function(api)
         return gap, npc
     end
 
-    local function botRecord(roleId, score, sum)
+    -- own: what the player's teams are measured by, or power: what this opponent had in a fight
+    local function botRecord(roleId, score, own, power)
         local gap, npc = botOf(roleId)
         return { id = roleId, roleId = roleId, serId = 1, name = api.robotName(npc), icon = (cfg("BaseArenaNpc", npc) or {}).icon or 0,
             headFrame = 0, curHead = 0, designation = 0, lv = math.max(api.save().roleLevel - gap, 1), vipLv = 0, viplv = 0,
-            power = math.floor(sum * api.botShare(gap, npc)), score = score, rank = 0, evolveRank = npc % 5 + 1,
+            power = power or api.rivalPower(own, api.botEdge(gap, npc)), score = score, rank = 0, evolveRank = npc % 5 + 1,
             carrierSkin = 0, carrierPartId = 0, image = 0, guildId = 0, guildName = "", worshipNum = 0,
             heroId = 0, heroLv = 0, heroStar = 0 }
     end
@@ -80,13 +83,13 @@ return function(api)
     end
 
     local function board(mode, score, rank, seed)
-        local _, sum = teamPowers(mode)
+        local reference, sum = api.reference(mode.teams)
         local own, list = selfRecord(mode, score, rank, sum), {}
         for i = 1, BOARD do
             local points = math.floor(mode.top - (mode.top - mode.low) * (i - 1) / (BOARD - 1))
             if i == rank then list[#list + 1] = own end
             if #list < BOARD then
-                local r = botRecord(botRole(mode.gap(points), (i * 37 + seed * 101) % ROBOTS + 1), points, sum)
+                local r = botRecord(botRole(mode.gap(points), (i * 37 + seed * 101) % ROBOTS + 1), points, reference)
                 list[#list + 1] = r
                 r.rank = #list
             end
@@ -95,7 +98,7 @@ return function(api)
     end
 
     -- the Championship brings one team by the same rules
-    api.botRole, api.botRecord, api.selfRecord, api.teamPowers = botRole, botRecord, selfRecord, teamPowers
+    api.botRole, api.botRecord, api.selfRecord = botRole, botRecord, selfRecord
     api.botOf, api.ROBOTS = botOf, ROBOTS
     api.cardModes = { SKY, PEAK }
 
@@ -177,12 +180,13 @@ return function(api)
         for _, mode in ipairs(api.cardModes) do
             for team, kind in ipairs(mode.teams) do
                 if kind == formationType then
-                    local powers, sum = teamPowers(mode)
-                    local own = mode.power and mode.power(roleId) / api.botShare(gap, npc) or powers[team]
-                    local formation, list, titan, carriers = api.botFormation(npc, gap, kind, team, own, roleId, mode.teams,
-                        mode.fight)
+                    local power, _, each = api.matched(mode.teams, api.botEdge(gap, npc))
+                    -- a mode of single teams says itself how strong its opponent is
+                    if mode.power then power = mode.power(roleId) end
+                    local formation, list, titan, carriers = api.botFormation(npc, gap, kind, team,
+                        mode.power and power or split(power, each)[team], roleId, mode.teams, mode.fight)
                     local info = api.roleRecord()
-                    for key, value in pairs(botRecord(roleId, 0, sum)) do info[key] = value end
+                    for key, value in pairs(botRecord(roleId, 0, nil, power)) do info[key] = value end
                     info.heroPower, info.maxPower = info.power, info.power
                     return { formation = formation, heroList = list, titan = titan, carrierList = carriers, roleInfo = info,
                         power = formation.power }
@@ -203,9 +207,10 @@ return function(api)
 
     local function begin(mode, roleId)
         local gap, npc = botOf(roleId)
-        pending = { mode = mode, id = roleId }
+        local power, share = api.matched(mode.teams, api.botEdge(gap, npc))
+        pending = { mode = mode, id = roleId, power = power }
         return api.startBattle(mode.fight, { PLAYER_ZONE, PLAYER_ZONE, PLAYER_ZONE }, mode.teams,
-            { rivals = api.botTeams(npc, gap, 3, mode.teams), share = api.botShare(gap, npc) })
+            { rivals = api.botTeams(npc, gap, 3, mode.teams), share = share })
     end
 
     local function record(a, mode, r, isWin, change)
@@ -221,8 +226,7 @@ return function(api)
         local fight = pending
         pending = nil
         local a = data(mode)
-        local _, sum = teamPowers(mode)
-        local target = botRecord(fight.id, 0, sum)
+        local target = botRecord(fight.id, 0, nil, fight.power)
         local rounds, wins = api.fightReport(mode.fight, target, isWin), 0
         for _, round in ipairs(rounds) do if round.result == 1 then wins = wins + 1 end end
         isWin = wins * 2 > #rounds
@@ -304,11 +308,11 @@ return function(api)
             return send("ProtoID_newMatchCrossArena", 0, { msg = "jatah tanding hari ini habis" })
         end
         api.rescout(PEAK.teams)
-        local _, sum = teamPowers(PEAK)
+        local own = api.reference(PEAK.teams)
         offered = pickBot(PEAK)
         -- the window runs through a few faces before it stops at the opponent
-        local list = { botRecord(offered, math.max(a.score + math.random(-2, 2), 0), sum) }
-        for i = 2, 5 do list[i] = botRecord(pickBot(PEAK), a.score, sum) end
+        local list = { botRecord(offered, math.max(a.score + math.random(-2, 2), 0), own) }
+        for i = 2, 5 do list[i] = botRecord(pickBot(PEAK), a.score, own) end
         for _, r in ipairs(list) do r.score = math.min(r.score, maxStars()) end
         ok("ProtoID_newMatchCrossArena", { targetId = offered, randomList = list })
     end
@@ -402,10 +406,10 @@ return function(api)
         end
         local a = data(SKY)
         api.rescout(SKY.teams)
-        local powers, sum = teamPowers(SKY)
         offered = pickBot(SKY)
         local gap, npc = botOf(offered)
-        local target = botRecord(offered, math.max(a.score + math.random(-20, 20), 0), sum)
+        local power, _, each = api.matched(SKY.teams, api.botEdge(gap, npc))
+        local target, powers = botRecord(offered, math.max(a.score + math.random(-20, 20), 0), nil, power), split(power, each)
         target.integral = target.score
         target.carrierSkinList, target.skinPartList = {}, {}
         local formations, heroes, titans = {}, {}, {}

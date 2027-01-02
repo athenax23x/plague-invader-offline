@@ -1,12 +1,12 @@
--- Computer opponents for every mode against other players. The owner set how strong they are: with 150 M of their
--- own, where their team tops out, they meet 151 M on easy and 155 to 157 M at the hardest, so every opponent stands
--- 1 to 5 % above the player's whole team (heroes, vehicle and Behemoth), however strong that is. Their heroes are really developed: rank SSS or SSS+,
+-- Computer opponents for every mode against other players. The owner set how strong they are: never weaker than the
+-- player's whole team (heroes, vehicle and Behemoth) and never more than 2 million above it. Their heroes are really developed: rank SSS or SSS+,
 -- awakened three times, fully ascended, highest level, potentials and gear raised as far as they go. Their line-up
 -- answers the player's factions, and they bring a Behemoth and one of the newest mecha.
 return function(api)
     local cfg, copy = api.cfg, api.copy
     local GAPS = 5
-    local OWN, EASY, HARD, MOST = 150, 151, 156, 157          -- the owner's numbers, in millions
+    local ABOVE = 2000000                                     -- the owner's number: the most an opponent has more
+    local PART = 7 / 150                                      -- but a small team meets no more than this part of its own
     local TOP_SET, TOP_WATCH, SIZE, AWAKE, ROLLS = 18, 501, 5, 3, 6
     local HERO_ID = 900000000          -- the player's own heroes count up from 100
     local MECHA, BEHEMOTHS = { 100008, 100007, 100006 }, { 2001, 2002 }
@@ -20,22 +20,30 @@ return function(api)
         end
     end
 
+    api.dice = dice
+
     -- place 1-10 of a ladder: the strongest; from there down to its last place five steps weaker
     function api.botGap(place, places)
         if place <= 10 then return 0 end
         return math.min(math.floor(GAPS * math.log(place / 10) / math.log(places / 10) + 0.5), GAPS)
     end
-    -- an opponent's strength as a part of the player's whole team: gap 5 near 151 of 150, gap 0 near 156, every bot a
+    -- which part of what an opponent may have more this one has: gap 5 near a seventh, gap 0 most of it, every bot a
     -- little off in its own direction
-    function api.botShare(gap, botId)
-        local value = HARD - (HARD - EASY) * math.max(math.min(gap, GAPS), 0) / GAPS + (((botId or 0) * 7) % 11 - 5) * 0.18
-        return math.max(math.min(value, MOST), EASY) / OWN
+    function api.botEdge(gap, botId)
+        local value = 6 - math.max(math.min(gap, GAPS), 0) / GAPS * 5 + (((botId or 0) * 7) % 11 - 5) * 0.18
+        return math.max(math.min(value, 7), 1) / 7
+    end
+    -- the power of an opponent of a player with this much, both whole numbers
+    function api.rivalPower(own, edge)
+        own = math.floor(own)
+        return own + math.floor(math.min(ABOVE, own * PART) * math.max(math.min(edge, 1), 0))
     end
     api.BOT_GAPS = GAPS
 
     -- everything a team of the player brings, as the formation screen adds it up; then the heroes' part of it
     function api.wholePower(kind)
         local S = api.save()
+        if tostring(kind):find("^series") then kind = FORMATION_LOG_TYPE.Attack end          -- see api.seriesScout
         local f = S.formations[kind or 100]
         if not f or not tostring(f.heroListStr):find("%d") then kind, f = 100, S.formations[100] end
         local heroes = 0
@@ -46,6 +54,26 @@ return function(api)
         end
         local fine, vehicle = pcall(function() return api.carrierRecord().power end)
         return heroes + (fine and tonumber(vehicle) or 0) + (api.behemothPower and api.behemothPower(kind or 100) or 0), heroes
+    end
+
+    -- What the opponents of a mode are measured by: the most its teams (kinds) had together since the player last looked
+    -- for opponents or started the game, so that taking a hero out for a moment does not change them. Not in the save:
+    -- it is always worked out from what the player has. Then what the teams have now, together and each.
+    local highest = {}
+    function api.reference(kinds)
+        local key, sum, each = table.concat(kinds, "-"), 0, {}
+        for i, kind in ipairs(kinds) do
+            each[i] = math.floor((api.wholePower(kind)))
+            sum = sum + each[i]
+        end
+        highest[key] = math.max(highest[key] or 0, sum)
+        return highest[key], sum, each
+    end
+    -- the power of an opponent in a mode, and its strength as a part of the player's teams as they are now
+    function api.matched(kinds, edge)
+        local own, now, each = api.reference(kinds)
+        local power = api.rivalPower(own, edge)
+        return power, now > 0 and power / now or 1, each
     end
 
     ------------------------------------------------------------ what the opponents answer
@@ -98,6 +126,7 @@ return function(api)
     function api.rescout(kinds)
         local S = api.save()
         for _, kind in ipairs(S.scout and kinds or {}) do S.scout.teams[tostring(kind)] = nil end
+        highest[table.concat(kinds, "-")] = nil
     end
 
     -- the factions, the one that answers such a team best first
@@ -116,9 +145,9 @@ return function(api)
             if a.score ~= b.score then return a.score > b.score end
             return a.tie < b.tie
         end)
-        local out = {}
-        for i, one in ipairs(list) do out[i] = one.camp end
-        return out
+        local out, score = {}, {}
+        for i, one in ipairs(list) do out[i], score[one.camp] = one.camp, one.score end
+        return out, score
     end
 
     -- How many heroes of the best, second and third answering faction; the number of the bot picks one of the ways.
@@ -227,6 +256,20 @@ return function(api)
         return gear
     end
 
+    -- What else the player may do with a hero: a specialization, or none, and the armour in the form of another role for
+    -- one hero in three. With dice of its own, so the teams stay those they were.
+    local function trained(hero, gear)
+        local roll = dice(hero.id)
+        roll()                                       -- the first throw of a dice follows its seed
+        hero.spec = roll(3) - 1
+        if roll(3) > 1 then return end
+        for _, g in ipairs(gear.rune) do
+            local forms = api.reforms(g.setId)
+            local form = forms[roll(#forms)]
+            g.reforge = form and form.id ~= g.setId and form.id or nil
+        end
+    end
+
     -- last ascension and the highest level of it
     local function developed(r)
         local star = r.star
@@ -247,26 +290,41 @@ return function(api)
     end
 
     -- Who the opponent brings: heroes with their gear, in the save's own form. used keeps heroes from coming twice,
-    -- kind is the team of the player this one answers.
-    local function lineup(botId, team, used, kind)
+    -- kind is the team of the player this one answers. own: somebody of the Arena's ladder (Rivals.lua), whose other heroes
+    -- are of its own factions, but for one the player beats, and always its favourites.
+    local function lineup(botId, team, used, kind, own, spare)
         local number = (botId + team - 1) % #BUILDS + 1
         local roll = dice((botId % 100000) * 10 + team)
-        local ranked = answers(scout(kind), dice(botId * 31 + team))
+        local ranked, score = answers(scout(kind), dice(botId * 31 + team))
+        if own then
+            local home, rest, theirs = {}, {}, {}
+            for _, camp in ipairs(api.rivals.homes(botId)) do theirs[camp] = score[camp] >= 0 end
+            if score[ranked[1]] > 0 then theirs[ranked[1]] = true end          -- what beats the player leads, whoever it is
+            for _, camp in ipairs(ranked) do table.insert(theirs[camp] and home or rest, camp) end
+            ranked = {}
+            for _, list in ipairs({ home, rest }) do for _, camp in ipairs(list) do ranked[#ranked + 1] = camp end end
+        end
         local picked, plus = {}, 0
         -- one of a faction and, if wanted, of a role; an SSS+ before an SSS while the team may take one
-        local function take(faction, wanted)
+        local function take(faction, wanted, into, pool)
+            into, pool = into or picked, pool or used
             local top, fit = -1, {}
             for _, r in ipairs(heroes(faction) or {}) do
-                if not used[r.id] and (not wanted or role(r) == wanted) and not (r.quality1 >= PLUS and plus >= MOST_PLUS) then
+                if not pool[r.id] and (not wanted or role(r) == wanted) and not (r.quality1 >= PLUS and plus >= MOST_PLUS) then
                     local score = r.quality1 >= PLUS and 1 or 0
                     if score > top then top, fit = score, { r } elseif score == top then fit[#fit + 1] = r end
                 end
             end
             if #fit == 0 then return false end
             local r = fit[roll(#fit)]
-            used[r.id] = true
+            if own then
+                for _, other in ipairs(fit) do
+                    if api.rivals.favour(botId, other.id) > api.rivals.favour(botId, r.id) then r = other end
+                end
+            end
+            pool[r.id] = true
             if r.quality1 >= PLUS then plus = plus + 1 end
-            picked[#picked + 1] = r
+            into[#into + 1] = r
             return true
         end
         local left = {}
@@ -300,10 +358,11 @@ return function(api)
             if a.firstPosition ~= b.firstPosition then return tostring(a.firstPosition) < tostring(b.firstPosition) end
             return a.id < b.id
         end)
-        local shown, out = topLevel(), {}
-        for pos, r in ipairs(picked) do
+        local shown, out, reserve = topLevel(), {}, nil
+        local function entryOf(r, slot)
+            local pos = math.min(slot, SIZE)
             local star, lv = developed(r)
-            local id = HERO_ID + (botId % 100000) * 100 + team * 10 + pos
+            local id = HERO_ID + (botId % 100000) * 100 + team * 10 + slot
             local gear = gearFor(r, roll)
             local at = 0
             for _, part in ipairs({ "rune", "equip", "toy" }) do
@@ -312,10 +371,28 @@ return function(api)
                     g.id, g.heroId, g.count = id * 10 + at, id, 1
                 end
             end
-            out[pos] = { hero = { id = id, baseId = r.id, star = star, lv = lv, lock = 0 }, pos = pos, gear = gear,
+            local hero = { id = id, baseId = r.id, star = star, lv = lv, lock = 0 }
+            trained(hero, gear)
+            return { hero = hero, pos = pos, gear = gear,
                 awake = AWAKE, path = roll(2), max = true, shown = math.max(lv, shown) }
         end
-        return out
+        for slot, r in ipairs(picked) do out[slot] = entryOf(r, slot) end
+        -- the reserve waits outside the formation: chosen after the five, out of its own rolls, and it marks nothing in
+        -- used, so the five heroes, their gear and the bot's other teams stay what they are without it
+        if spare then
+            local pool, extra = {}, {}
+            for id in pairs(used) do pool[id] = true end
+            for _, r in ipairs(picked) do pool[r.id] = true end
+            for _, wanted in ipairs({ "other", false }) do
+                local got = false
+                for i = 1, 6 do
+                    if take(ranked[i], wanted or nil, extra, pool) then got = true break end
+                end
+                if got then break end
+            end
+            if extra[1] then reserve = entryOf(extra[1], SIZE + 1) end
+        end
+        return out, reserve
     end
 
     -- Stats are worked out by the same code as the player's, which looks heroes and gear up in the save. The opponent's
@@ -365,12 +442,14 @@ return function(api)
 
     -- One team each; team i answers the player's team of kinds[i], or the main one. Battle.lua fits them to their
     -- strength. skin and titan: the mecha and the Behemoth the team brings.
-    function api.botTeams(botId, gap, count, kinds)
+    function api.botTeams(botId, gap, count, kinds, own, spare)
         local used, teams = {}, {}
         for team = 1, count or 1 do
-            local list = api.fighters(lineup(botId, team, used, kinds and kinds[team] or 100))
+            local picked, sixth = lineup(botId, team, used, kinds and kinds[team] or 100, own, spare)
+            local list = api.fighters(picked)
             list.skin = MECHA[(botId + team) % #MECHA + 1]
             list.titan = BEHEMOTHS[(botId + team) % #BEHEMOTHS + 1]
+            if spare and sixth then list.reserve = api.fighters({ sixth })[1] end
             teams[team] = list
         end
         return teams
@@ -398,14 +477,13 @@ return function(api)
         return out
     end
 
-    -- What the game shows when an opponent's card is opened: formation, heroes, Behemoth and vehicle. ownPower: the
-    -- power of the player's team it is measured by, roleId: its number in modes that do not use the arena's.
-    function api.botFormation(botId, gap, formationType, team, ownPower, roleId, kinds, fightType)
+    -- What the game shows when an opponent's card is opened: formation, heroes, Behemoth and vehicle. power: of this
+    -- team, roleId: its number in modes that do not use the arena's.
+    function api.botFormation(botId, gap, formationType, team, power, roleId, kinds, fightType)
         team = team or 1
-        local list, sum = api.botTeams(botId, gap, team, kinds)[team], 0
-        local whole, ofHeroes = api.wholePower(kinds and kinds[team] or 100)
-        local share = api.botShare(gap, botId)
-        local power = math.floor((ownPower or whole) * share + 0.5)
+        local list, sum = api.botTeams(botId, gap, team, kinds, fightType == BattleType.ENArena)[team], 0
+        local whole, ofHeroes = api.wholePower(kinds and kinds[team] or formationType)
+        local share = whole > 0 and power / whole or 1
         for _, m in ipairs(list) do sum = sum + (tonumber(m.record.power) or 0) end
         local scale = sum > 0 and whole > 0 and power * ofHeroes / whole / sum or 1
         local heroList, places = {}, {}

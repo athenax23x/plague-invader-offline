@@ -68,10 +68,10 @@ close()
 -- a fight the strengths clearly give to the player: the skip button answers at once, as before
 field_team(110)
 local easiest = #data:GetTargetList()
-local share = api.botShare
-api.botShare = function() return 0.5 end          -- opponents are always above the player; this one is made weak
+local matched = api.matched
+api.matched = function() return 1, 0.5 end          -- opponents are always above the player; this one is made weak
 challenge(easiest)
-api.botShare = share
+api.matched = matched
 step("skip the easiest", function() shown.WndBattleFighting:OnPassClick({ sender = shown.WndBattleFighting.btnPass }) end, 5)
 check("a skip that is surely won ends the fight at once", result and result.isWin == true, result and result.isWin)
 close()

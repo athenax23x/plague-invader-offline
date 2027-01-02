@@ -211,7 +211,7 @@ for name in string.gmatch([[ChatMain WndChatOption WndChatFace
     WndMonthFundShop WndBuyDailyGift WndCommunity WndSVIPQRCode WndInvite WndUseInviteCode
     WndGiftCode WndFriendMain WndFriendManage WndRankActivity
     WndPeopleRankActivity WndMergeActivityRank
-    WndGuildBattleMain WndGuildTechMain WndGuildDnf]], "%S+") do
+    WndGuildBattleMain WndGuildDnf]], "%S+") do
     ONLINE_ONLY[name] = true
 end
 OfflineRedirect = { WndVipMain = "WndVipPrivileges" }   -- the top-up page: V gifts instead
@@ -314,6 +314,15 @@ function GameMain:CreateAndEnterBattle(bfid, battleType, index, callBack)
     end
     return enterBattle(self, bfid, battleType, index, done)
 end
+-- The end of a fight says its kind but not its number, which the game knows here: Arena.lua needs it to tell a late end
+-- of the round before from the end of this one.
+local finish = HandlerBattle.SendBattleEndResult
+HandlerBattle.SendBattleEndResult = function(isWin, battleType, bfId, ...)
+    Server.ending = bfId
+    local good, err = pcall(finish, isWin, battleType, bfId, ...)
+    Server.ending = nil
+    if not good then error(err, 0) end
+end
 -- the 3v3 window waited for a recorded fight from the server; here it asks for a real one
 local found, versus = pcall(function() return require(uiTable.WndArena33LoadingEnd.script) end)
 if found and type(versus) == "table" then
@@ -382,7 +391,7 @@ if loaded and type(fighting) == "table" and type(fighting.OnPassClick) == "funct
 end
 
 -- each builds on the one before
-for _, part in ipairs({ "Pace", "Orders", "Command", "Lens", "Tactics", "Series" }) do
+for _, part in ipairs({ "Pace", "Brain", "Commander", "Field", "Prepare", "Hands", "Series", "Sight" }) do
     local good, problem = pcall(function() require("Offline/" .. part)(Server, OfflineLog) end)
     if not good then OfflineLog(part .. " setup failed: " .. tostring(problem)) break end
 end

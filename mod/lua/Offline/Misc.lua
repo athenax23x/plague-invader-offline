@@ -69,7 +69,6 @@ return function(api)
         ok("ProtoID_HeroRollBack", resetReply(h, rewards))
     end
 
-    function H.ProtoID_HeroComboList() ok("ProtoID_HeroComboList", { heroComboList = {} }) end
     function H.ProtoID_AutoHeroBreak() ok("ProtoID_AutoHeroBreak", {}) end
 
     ---------------------------------------------------------------- commander

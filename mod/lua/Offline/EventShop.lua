@@ -40,7 +40,8 @@ return function(api)
             { 2006010, 2006040, 10 }, { 2004010, 2004040, 10 }, 2012090, 45509, { 251, 255 }, 52307, { 52301, 52304 }, { 37111, 37115 } } },
         { type = 403, name = "Event Toys", goods = {
             { 3111140, 3111190, 10 }, { 3112140, 3112190, 10 }, { 3113140, 3113190, 10 }, { 3114010, 3114060, 10 },
-            { 3115010, 3115060, 10 }, { 3116010, 3116040, 10 }, { 3010060, 3010100, 10 }, { 401006, 401010 }, { 52321, 52323 }, 37131, 37132, 37134, 53037 } },
+            { 3115010, 3115060, 10 }, { 3116010, 3116040, 10 }, { 3010060, 3010100, 10 }, { 401006, 401010 }, { 52321, 52323 }, 37131, 37132, 37134, 53037,
+            { 3111100, 3111130, 10 }, { 3112100, 3112130, 10 }, { 3113100, 3113130, 10 } } },        -- these and 3116030: Mastery.lua
         { type = 404, name = "Divine Gear", goods = {
             { 1116001, 1116006 }, { 1216001, 1216006 }, { 1316001, 1316006 }, { 1416001, 1416006 },
             1516000, 1508000, 1506000, 1504000, 1502000, { 306, 310 }, { 246, 250 }, 61, { 51, 55 },
@@ -52,7 +53,14 @@ return function(api)
             37161, 37171, 735, 736, 737, 37136, 54031, 54032, { 54021, 54023 }, 54035, 54036, 53038, 52166, 52167, 52168,
             { 52169, 52172 }, 40001, 40105, 40113, 53011, 53012, { 53006, 53010 }, 53020, 53021, 53022, 57025, 37107, 37106 } },
         { type = 407, name = "Avatars", goods = looks },
+        -- a whole class takes 111,760 badges, 180 books and 90 books I, so they come in bundles
+        { type = 410, name = "Guild Tech", bundle = 10, bundles = { [82] = 10000 }, goods = { 82, { 241, 245 }, { 281, 285 } } },
     }
+
+    -- Bought here only, so "how to get" leads to the tab.
+    local SOURCE = 9000                   -- + tab: row of BaseItemSource
+    local LED_HERE = { [82] = 410, [241] = 410, [242] = 410, [243] = 410, [244] = 410, [245] = 410,
+        [281] = 410, [282] = 410, [283] = 410, [284] = 410, [285] = 410 }
 
     local shops, order = {}, {}
     api.eventShops = shops
@@ -86,7 +94,8 @@ return function(api)
             local item = cfg("BaseItem", id)
             if item and item.name ~= "" then      -- some were never finished and have no name
                 local n = #rows + 1
-                rows[n] = add("BaseShop", tab.type * 1000 + n, { shopType = tab.type, sort = n, itemID = id, itemNum = 1,
+                rows[n] = add("BaseShop", tab.type * 1000 + n, { shopType = tab.type, sort = n, itemID = id,
+                    itemNum = tab.bundles and tab.bundles[id] or tab.bundle or 1,
                     cointype = DIAMOND, coinNum = PRICE[item.qualityLv] or 1000, weight = 1, restricType = 1, restricCount = STOCK })
             end
         end
@@ -98,7 +107,13 @@ return function(api)
 
     -- at every login: a change of language loads the tables again
     function api.openEventShops()
+        if api.signatureToys then api.signatureToys() end
         local systems = DataMgr.Get(ShopData).shopTabOpenMap
+        for id, tab in pairs(LED_HERE) do
+            add("BaseItemSource", SOURCE + tab, { systemId = 1700, name = "Shop", jump = "All#WndShopMain#" .. tab })
+            rawset(cfg("BaseItem", id), "source", tostring(SOURCE + tab))        -- a row refuses to be written the usual way
+            ItemResourceModel.resourceMap[id] = nil
+        end
         for place, tab in ipairs(TABS) do
             fill(tab, place)
             systems[tab.type] = RoleSystemOpenModel.BaseSystemType.NormalShop

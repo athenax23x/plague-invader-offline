@@ -14,11 +14,12 @@ return function(api)
     local function gapOf(i) return math.floor((i - 1) * (api.BOT_GAPS + 1) / (PLAYERS - 1)) end
     local function npcOf(i, season) return (i * 37 + season * 101) % api.ROBOTS + 1 end
     local function idOf(i, season) return i == 0 and api.ROLE_ID or api.botRole(gapOf(i), npcOf(i, season)) end
-    local function shareOf(i, season) return i == 0 and 1 or api.botShare(gapOf(i), npcOf(i, season)) end
+    -- how strong a player is for the odds of a fight nobody sees
+    local function shareOf(i, season) return i == 0 and 0 or api.botEdge(gapOf(i), npcOf(i, season)) * 7 / 150 end
 
     local function rowOf(i, season, score, rank)
-        local _, sum = api.teamPowers(CUP)
-        local r = i == 0 and api.selfRecord(CUP, score or 0, rank or 0, sum) or api.botRecord(idOf(i, season), score or 0, sum)
+        local own, sum = api.reference(CUP.teams)
+        local r = i == 0 and api.selfRecord(CUP, score or 0, rank or 0, sum) or api.botRecord(idOf(i, season), score or 0, own)
         r.rank, r.groupID = rank or 0, season
         return r
     end
@@ -293,7 +294,8 @@ return function(api)
         if c.phase == OVER then return push() end
         pending = { season = c.season, phase = c.phase, round = c.round }
         local gap, npc = gapOf(c.rival), npcOf(c.rival, c.season)
-        return api.startBattle(CUP.fight, ZONE, CUP.teams[1], { rivals = api.botTeams(npc, gap, 1, CUP.teams), share = api.botShare(gap, npc) })
+        local _, share = api.matched(CUP.teams, api.botEdge(gap, npc))
+        return api.startBattle(CUP.fight, ZONE, CUP.teams[1], { rivals = api.botTeams(npc, gap, 1, CUP.teams), share = share })
     end
 
     local function settle(isWin)

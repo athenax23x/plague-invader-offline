@@ -44,16 +44,23 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Hero campaign | [Campaign.lua:87](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Campaign.lua#L87) | `ProtoID_HeroBattleAttack` | `campaign.lua` |
 | Hero story | [Campaign.lua:224](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Campaign.lua#L224) | `ProtoID_FightHeroMemoryPoint` | `story.lua` |
 | Expedition | [Expedition.lua:139](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Expedition.lua#L139) | `ProtoID_ExpeditionBattleBegin` | `expedition.lua`, `expedition_buffs.lua` |
+| How strong opponents are in every PvP mode: own power up to +2,000,000 | `Bots.lua`, `Arena.lua`, `Arena3.lua`, `March.lua`, `Championship.lua` | `api.reference`, `api.rivalPower`, `api.matched` | `rival_power.lua`, `bots.lua` |
+| Late or repeated end of an Arena round | `Arena.lua` (`outdated`), `Boot.lua` (`Server.ending`) | `api.battles[BattleType.ENArena]` | `series_late.lua` |
+| Light and Dark: both for the player, one for an opponent | `Progress.lua`, `Battle.lua` | `api.otherPath` | `one_path.lua`, `awaken_paths.lua` |
 | Arena opponents | [Arena.lua:52](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Arena.lua#L52) | `ProtoID_GetArenaInfo` | `arena.lua` |
 | Line-up in fights (roles, faction bonus) and how computer teams are built | `Battle.lua`, `Bots.lua` | `api.lineup`, `lineups`, `BUILDS` | `lineup.lua`, `bots.lua` |
+| Faction tile of a fight, also for teams whose bonus is skills | `ClientFixes.lua` | `factionTile` | `fetter_badge.lua` |
 | Watch effects in a fight (the engine never runs skill type 100) | `Battle.lua` | `addWatchStats` | `watch.lua` (needs `bench.lua`, which runs the client's engine) |
+| Triggered part of Super Vampirism (4883) and Super Bloodthirst (4913), both sides | `Battle.lua` | `TRIGGERED`, `addSkillStats` | `watch.lua` |
 | Skip button: a fight the strengths do not give the player plays itself out fast | `Boot.lua`, `Battle.lua` | `rush`, `api.skipUnsure` | `skip.lua` |
-| Speed, pause and slow motion of an ordinary Arena fight (fixed step, one rate) | `Pace.lua` | `api.pace` | `pace.lua` |
-| Orders to one hero in the Arena: attack, walk, guard, hold the ultimate, call the Behemoth | `Orders.lua` | `api.orders.check`, `carryOut` | `orders.lua` |
-| Team commands, Command Points and the commanding opponent | `Command.lua` | `api.command.give`, `decide` | `orders.lua` |
-| Choosing a hero by touch, the command panel and what is known about a hero | `Tactics.lua` | `api.tactics.tapUnit`, `t.about` | `tactics.lua` |
+| Speed and Auto or Manual ultimates of an ordinary Arena fight (fixed step, one rate, the game's own buttons) | `Pace.lua` | `api.pace` | `pace.lua`, `phone_arena.lua` |
+| How Arena heroes think: roles, targets, reserved places, walking round others, orders that last | `Brain.lua` | `api.brain.give`, `price`, `rent`, `heading` | `tactical.lua` |
+| The 30 seconds before an Arena fight: places on the floor, swap, "Siap" | `Prepare.lua` | `api.prepare`, `run.hold` | `tactical.lua`, `phone_arena.lua` |
+| Tiles, arrows and touches on the Arena floor | `Field.lua` | `api.field.map`, `field.hand` | `tactical.lua`, `phone_arena.lua` |
+| Choosing a hero in the Arena and sending, aiming or releasing it | `Hands.lua` | `api.hands.hand` | `tactical.lua` |
+| Behemoth and Mecha in a tactical Arena fight: size, see-through in front of heroes, frame of a covered hero, camera; the rows in the game's settings and the gear on the Arena page that opens them | `Sight.lua`, `Series.lua` (gear) | `api.sight`, `field.over`, `pace.onLate`, `S.sight` | `sight.lua`, `phone_arena.lua` |
 | Best of three or five in the ordinary Arena: rounds, one ticket and reward, a cut-off round fought again | `Arena.lua`, `Series.lua` (screen), `Battle.lua` (`opts.locked`), `Bots.lua` (`api.seriesScout`) | `api.series` | `series.lua`, `phone_arena.lua` |
-| Arena camera: zoom, pan, follow, close-up, moments of slow motion | `Lens.lua` | `api.lens` | `tactics.lua` |
+| BvB 6v6 in the ordinary Arena and its series: a sixth hero per side, the reserves enter once, a built round keeps its roster; the reserve the player pins (Build 21.3) | `Bvb.lua`, `Arena.lua` (`begin`), `Battle.lua` (`battleReinforceHeros`), `Bots.lua` (reserve outside the core RNG), `Series.lua` (Cadangan button) | `api.bvb.sixth`, `api.bvb.reserveHero`, `api.bvb.setReserve`, `api.bvb.candidates` | `bvb.lua`, `phone_arena.lua` |
 | Arena screens that show an opponent before the fight | `Arena.lua`, `ClientFixes.lua` | `api.robotCard`, `rivals` patch | `rivals.lua` |
 | Polar March | [March.lua:64](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/March.lua#L64) | `ProtoID_ChampionRoleInfo` | `march.lua` |
 | City events | [City.lua:224](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/City.lua#L224) | `ProtoID_BranchInfo` | `city.lua` |
@@ -63,7 +70,8 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Equipment list | [Gear.lua:341](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Gear.lua#L341) | `ProtoID_GetAllEquip` | `gear.lua` |
 | Toy list | [Gear.lua:345](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Gear.lua#L345) | `ProtoID_GetRoleToyList` | `gear.lua` |
 | Resonance and scaling | [Progress.lua:80](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Progress.lua#L80) | `ProtoID_GetResonanceInfo` | `progress.lua`, `resonance.lua`, `stats.lua` |
-| Hero stats | [Server.lua:195](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Server.lua#L195) | `heroTotal` | `stats.lua`, `starup.lua` |
+| Hero stats | [Server.lua:195](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Server.lua#L195) | `heroTotal` | `stats.lua`, `starup.lua`, `power_audit.lua` |
+| Power on the top bar and of the vehicle | `Server.lua`, `Carrier.lua` | `updatePower`, `toldPower`, `api.pushVehicle` | `power_actions.lua`, `upgrades_power.lua` |
 | Recruitment and faction cards | [Server.lua:651](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Server.lua#L651) | `drawInfo` | `phone_bugs.lua` |
 | Hero lock, reset, return | [Misc.lua:54](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Misc.lua#L54) | `ProtoID_HeroRollBack` | `misc.lua`, `hero_return.lua` |
 | Inventory and gifts | [Bag.lua:116](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Bag.lua#L116) | `ProtoID_UseItemGift` | `bag.lua`, `gifts.lua` |
@@ -73,7 +81,16 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Store or wrong tab | [Shop.lua:104](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Shop.lua#L104) | `ProtoID_PushShopInfo` | `shop.lua`, `shop_tabs.lua` |
 | Super Perks | `Perks.lua`, not in the baseline | `ProtoID_ActivityPrivilegeList`, `api.hasPerk`, `api.perkRewards` | `premium.lua` |
 | Subscribe Perks, Monthly Cards, V levels | `Premium.lua`, not in the baseline | `ProtoID_GetOrderId`, `orders` | `premium.lua`, `profile.lua` |
-| Extra city shop tabs (401 to 408) | `EventShop.lua`, not in the baseline | `TABS`, `api.openEventShops` | `event_shop.lua`, `shop_tabs.lua` |
+| Extra city shop tabs (401 to 410) | `EventShop.lua`, not in the baseline | `TABS`, `api.openEventShops` | `event_shop.lua`, `shop_tabs.lua` |
+| Guild Tech without a guild (system 72), opened from the city Guild building; materials in shop tab 410 | `GuildTech.lua`, `Buildings.lua`, `EventShop.lua`, `Steps.lua` | `ProtoID_GuildTechUp`, `ProtoID_GuildSkillUp`, `api.isTechTeamSkill`, `api.building` | `guild_tech.lua`, `milestones.lua` |
+| Hero Combo ("Bond" button on a hero's page of the gallery, city Collection building): 36 pairs, both sides of a fight | `HeroCombo.lua` | `ProtoID_HeroCombo`, `AttrModel.GetAttrByBaseId`, save field `heroCombo` | `hero_combo.lua` |
+| Christmas and Lunar New Year costumes of the city, map and battle page, by date or chosen in the settings | `Costume.lua` | `api.costume`, `ActivityData.CheckDayHaveActivity`, save field `costume` | `costume.lua` |
+| Specializations of a hero (role sign on its page) and the 13 signature toys the game lacks | `Mastery.lua`, `Brain.lua`, `EventShop.lua` | `api.SPECS`, `api.chooseSpec`, `api.signatureToys`, save fields `spec` of a hero, `signature` | `mastery.lua` |
+| Reforging of set armour ("Reforge" beside refining) | `Gear.lua`; its list is `api.choose` in `Mastery.lua` | `api.reforge`, `api.reforms`, save field `reforge` of a piece | `mastery.lua` |
+| The people of the ordinary Arena's ladder: who they are, what they do while the player is away, what they remember of the player | `Rivals.lua`; places in `Arena.lua` (`api.ladder`), teams in `Bots.lua` (`own`) | `rivals.nature`, `rivals.catchUp`, `rivals.met`, `rivals.plan`, save field `rivals` | `rival_life.lua` |
+| An Arena opponent that changes its plan and gives orders during a fight | `Commander.lua` | `api.commander`, `ideas`, `review` | `commander.lua` |
+| Rival profile, last fights, Arena news ("Kabar"), "Rematch" in the list | `RivalPages.lua`, `Series.lua` (`c.news`) | `rivals.show`, `rivals.profile`, `rivals.gazette` | `rival_life.lua` |
+| City buildings that open another page than the game's own | `Buildings.lua` | `api.building` | `guild_tech.lua`, `turnable.lua` |
 | First Top-Up offers | `FirstOffers.lua`, not in the baseline | `ProtoID_RoleFirstRecharge`, `api.orders.BaseFirstRecharge` | `premium_phase2.lua` |
 | Monthly Funds, Growth Fund | `Funds.lua`, not in the baseline | `ProtoID_SignFundInfo`, `ProtoID_RoleFundList` | `premium_phase2.lua` |
 | Packs, Super Weekly Card, Piggy Bank, Campaign Packs | `Packs.lua`, not in the baseline | `ProtoID_DrechargePackage`, `ProtoID_ActivityRolePiggyBankPack`, `ProtoID_ConditionPackageItemBuy` | `premium_phase2.lua`, `daily_box.lua` |
@@ -84,7 +101,7 @@ The path prefix is `mod/lua/Offline/`. The last column names related tests under
 | Mail | [Welfare.lua:100](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Welfare.lua#L100) | `ProtoID_GetMailList` | `mail.lua` |
 | Sign-in | [Welfare.lua:34](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Welfare.lua#L34) | `ProtoID_GetSignInRewardInfo` | `mail.lua` |
 | Wish Recruit | [WishRecruit.lua:82](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/WishRecruit.lua#L82) | `ProtoID_WishSummonInfo` | `wish_recruit.lua` |
-| Wheel | [Turnable.lua:101](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Turnable.lua#L101) | `ProtoID_TurntableInfo` | `turnable.lua` |
+| Wheel (Spin and Senior Spin, opened from the city Airship building) | [Turnable.lua:101](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Turnable.lua#L101) | `ProtoID_TurntableInfo` | `turnable.lua` |
 | Invading Titan | [Giant.lua:88](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/Giant.lua#L88) | `ProtoID_RoleKyojinInfo` | `giant.lua` |
 | Super Shot | [GodGun.lua:75](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/GodGun.lua#L75) | `ProtoID_RoleSuperShot` | `godgun.lua` |
 | Digital Storm | [DigitalStorm.lua:78](https://github.com/athenax23x/plague-invader-offline/blob/8d679e5ebd1d5b32a037c8b0493c76158ea8c460/mod/lua/Offline/DigitalStorm.lua#L78) | `ProtoID_PlayerDigitalStormLevelData` | `digital_storm.lua` |

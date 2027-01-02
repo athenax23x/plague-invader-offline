@@ -243,7 +243,7 @@ G.SetScale = function(o, x, y) o.scaleX, o.scaleY = x, y end
 G.SetPivot, G.InvalidateBatchingState, G.Center, G.MakeFullScreen = function() end, function() end, function() end, function() end
 G.RemoveFromParent = function(o) if CS[o].parent then CS[o].parent:RemoveChild(o) end end
 for _, name in ipairs({ "LocalToGlobal", "GlobalToLocal", "LocalToRoot", "RootToLocal", "WorldToLocal", "TransformPoint" }) do
-    G[name] = function() return Vector2.New(0, 0) end
+    G[name] = function(_, p) return p and Vector2.New(p.x, p.y) or Vector2.New(0, 0) end
 end
 G.Dispose = function(o)
     local s = CS[o]
@@ -514,6 +514,9 @@ for id, pkg in pairs(PACKAGES) do byName[pkg.name] = id end
 PHONE_LOADED = {}       -- packages the game asked for
 local function url(pkg, item) return "ui://" .. tostring(pkg) .. "/" .. tostring(item) end
 
+-- the table holds components only: pictures the mod draws by itself, with their size in the package of the client
+PHONE_IMAGES = { ["资源_公共资源2/pz_xuanzhong_01"] = { 220, 220 }, ["资源_公共资源2/img_battle_arrow_01"] = { 280, 180 } }
+
 local depth = 0
 local function build(pid, iid)
     local pkg = PACKAGES[pid]
@@ -563,6 +566,12 @@ local function create(pkgName, itemName)
     if found then
         local o = build(byName[pkgName], found)
         CS[o].props.name = itemName
+        return o
+    end
+    local size = PHONE_IMAGES[tostring(pkgName) .. "/" .. tostring(itemName)]
+    if size then
+        local o = PhoneNew("GImage", itemName)
+        CS[o].w, CS[o].h = size[1], size[2]
         return o
     end
     PHONE_LOG[#PHONE_LOG + 1] = "no component " .. tostring(itemName) .. " in " .. tostring(pkgName)

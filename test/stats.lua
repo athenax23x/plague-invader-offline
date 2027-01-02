@@ -87,7 +87,7 @@ for id, h in pairs(S.heroes) do
   local base = ConfigMgr.Get(ConfigData.BaseHero):GetById(h.baseId)
   if base.quality >= 8 and awake < 8 then awake = awake + 1 A.awaken(h, 3, awake % 2 + 1) end
 end
-step("awakening", function() A.refreshHeroes() end)
+step("awakening", function() A.markDirty() A.refreshHeroes() end)       -- as the page does it
 frames(240)
 step("potentials again", function() HandlerServer.SendClientCall(netEventIDs.ProtoID_GetPotentialListInfo, "heroIdStr", table.concat(ids, ",")) end)
 compare("stats with " .. awake .. " awakened heroes")

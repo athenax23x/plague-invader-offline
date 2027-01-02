@@ -1,13 +1,13 @@
--- The Arena clock: the same start gives the same fight at every speed and frame rate, a pause stands still, slow motion
--- replaces the speed instead of multiplying it, Skip and the end of a fight clear both, and other modes keep the clock of
--- the game. The simulator has no Unity navigation or animation: this proves the scripts, not the phone.
+-- The Arena clock: the same start gives the same fight at every speed and frame rate, the game's own pause stands still,
+-- one speed at a time is chosen on the game's own button, Skip and the end of a fight clear it, and other modes keep the
+-- clock of the game. The simulator has no Unity navigation or animation: this proves the scripts, not the phone.
 -- pace.lua child FPS RATE SEED SHARE OUT runs one fight and writes what happened; without arguments: the whole test.
 arg = arg or {}
 local child = arg[1] == "child"
 local function check(name, good, value) print((good and "ok   " or "FAIL ") .. name .. (good and "" or " (" .. tostring(value) .. ")")) end
 if not child then
     -- every fight in a process and a folder of its own, all at once
-    local runs, jobs = { { 30, 1 }, { 60, 0.75 }, { 60, 0.25 }, { 45, 1.5 }, { 20, 2 } }, {}
+    local runs, jobs = { { 30, 1 }, { 60, 0.75 }, { 60, 0.5 }, { 45, 1.5 }, { 20, 2 } }, {}
     os.execute("ln -sfn ../mod mod")
     for seed, share in ipairs({ 0.2, 0.1 }) do
         for i, r in ipairs(runs) do
@@ -38,7 +38,6 @@ local clock = os.time
 os.time = function(t) if t then return clock(t) end return 1790000000 + math.floor(WORLD and WORLD.time or 0) end
 dofile("crawl.lua")
 dofile("world.lua")
-dofile("plates.lua")
 local seed, share = tonumber(arg[4]) or 1, tonumber(arg[5]) or 0.2
 math.randomseed(seed)
 local heroes = { 10019, 20019, 30019, 40006, 50006, 30014, 30015, 30016, 30017, 30018, 40002, 50004, 40003 }
@@ -58,7 +57,7 @@ local api = package.loaded["Offline/Server"].Api
 local pace, S = api.pace, api.save()
 check("the Arena clock is there", pace ~= nil, "no Pace module")
 if not pace then return report("pace") end
-api.botShare = function() return share end
+api.matched = function() return 1, share end
 PlayerPrefsModel.FirstBattleSpeed(1)
 local field = Battlefield:Instance()
 local result
@@ -81,9 +80,10 @@ local function start(dt)
     HandlerArena.SendArenaAttack(data:GetTargetList()[1]:RoleId(), data:GetTargetList()[1]:Rank(), data:GetSelfData():Rank())
     play(20, function()
         zone = field:GetBFZone(field:GetBattlefiledID(BattleType.ENArena))
+        -- the preparation has a test of its own (tactical.lua)
+        if api.prepare.on then math.randomseed(seed) api.prepare.finish() end
         return zone and zone._bfZoneState == 5
     end)
-    math.randomseed(seed)
     zone.hpAtEnd = ""
 end
 local function state()
@@ -96,13 +96,14 @@ local function state()
 end
 if child then
     pace.set("rate", tonumber(arg[3]))
-    start()
     local last, steps = "", 0
     pace.onStep[#pace.onStep + 1] = function()
+        if not zone or not zone._battleMgr then return end
         steps = steps + 1
-        if zone._battleMgr then last = state() end
+        last = state()
         if steps % 30 == 0 then trace[#trace + 1] = last end
     end
+    start()
     local took = play(2000, function() return zone._bfZoneState ~= 5 end, 1 / tonumber(arg[2]))
     play(20, function() return result ~= nil end)
     print("TOOK " .. took)
@@ -121,43 +122,29 @@ local run = pace.run
 check("the Arena runs on it", run ~= nil and run.zone == zone, run)
 check("at the chosen speed", field:GetTimeScale() == 0.75, field:GetTimeScale())
 play(1)
-local before, at, unity = state(), zone._curBattleTime, nil
-step("pause", function() pace.pause(true) end, 0)
+step("the game's own pause window", function() wnd:OnBtnPauseClick() end, 0)
+local before, at = state(), zone._curBattleTime
 play(30)
 check("a pause moves nothing", state() == before and zone._curBattleTime == at, zone._curBattleTime - at)
 check("a pause holds the animations", UnityEngine.Time.timeScale == 0, UnityEngine.Time.timeScale)
-step("resume", function() pace.pause(false) end, 0)
+if shown.WndBattlePause then step("continue", function() shown.WndBattlePause:OnBtnContinueClick() end, 0) end
 play(0.5)
 check("time goes on without catching up", zone._curBattleTime > at and zone._curBattleTime - at <= 0.5, zone._curBattleTime - at)
-step("slow", function() pace.slow(true) end, 0)
-play(4, function() return not field:IsPause() end)      -- an ultimate that holds the fight keeps its own speed
-at = zone._curBattleTime
-play(2)
-check("slow motion replaces the speed", pace.rate() == 0.1 and zone._curBattleTime - at < 0.24, zone._curBattleTime - at)
-step("the game's own pause window", function() wnd:OnBtnPauseClick() end, 0)
-at = zone._curBattleTime
-play(3)
-check("it stands still too", zone._curBattleTime == at, "")
-if shown.WndBattlePause then step("continue", function() shown.WndBattlePause:OnBtnContinueClick() end, 0) end
-step("normal again", function() pace.slow(false) end, 0)
-step("speed button", function() wnd:OnBtnSpeedClick({ sender = wnd.btnSpeed }) end, 0)
-check("the speed button takes the next rate", pace.settings().rate == 1 and S.pace.rate == 1, S.pace.rate)
-check("the panel is closed at first", not PLATES.find("0,25x"), "")
-check("the speed panel opens", PLATES.press("1x") and PLATES.find("0,25x"), "")
-step("quarter speed", function() PLATES.press("0,25x") end, 0)
-check("a rate can be chosen on it", pace.rate() == 0.25 and field:GetTimeScale() == 0.25, pace.rate())
-step("what choosing a hero does", function() PLATES.press("Pilih hero: pelan 0,1x") end, 0)
-check("slowing down for orders can be changed", pace.settings().pick == "pause" and PLATES.find("Pilih hero: jeda penuh"), pace.settings().pick)
-step("pause button", function() PLATES.press("Jeda") end, 0)
-check("the button pauses and offers to go on", run.paused and PLATES.find("Lanjut"), run.paused)
-step("go on", function() PLATES.press("Lanjut") end, 0)
-check("and goes on", not run.paused, run.paused)
+local seen = {}
+for i = 1, #pace.RATES do
+    step("speed button", function() wnd:OnBtnSpeedClick({ sender = wnd.btnSpeed }) end, 0)
+    seen[i] = tostring(pace.settings().rate)
+    check("its choice counts at once", pace.rate() == S.pace.rate and field:GetTimeScale() == S.pace.rate, field:GetTimeScale())
+end
+check("the speed button goes round all speeds", table.concat(seen, " ") == "1 1.5 2 0.5 0.75", table.concat(seen, " "))
 S.pace.rate = "broken"
 check("a damaged choice falls back", pace.settings().rate == 0.75, S.pace.rate)
--- Skip in the middle of a pause
-step("pause", function() pace.pause(true) end, 0)
+check("ultimates are automatic at first", pace.settings().auto and GameMain:Instance():SkillTag() == 2, GameMain:Instance():SkillTag())
+step("the game's Auto button", function() wnd:OnBtnAutoClick({ sender = wnd.btnAuto }) end, 0)
+check("it hands them to the player", not S.pace.auto and GameMain:Instance():SkillTag() == 0, GameMain:Instance():SkillTag())
 step("skip", function() wnd:OnPassClick({ sender = wnd.btnPass }) end, 0)
-check("Skip ends the pause", not run.paused, run.paused)
+-- either the result is certain and comes at once, or the fight runs to its end
+check("Skip does not wait for a hand to cast", not run.rush or GameMain:Instance():SkillTag() == 2, GameMain:Instance():SkillTag())
 play(120, function() return result ~= nil end)
 check("Skip brings a result", result ~= nil, "")
 play(5, function() return shown.WndBattleSettlement ~= nil end)
@@ -165,11 +152,9 @@ step("close the result", function() shown.WndBattleSettlement:OnCloseClick() end
 play(3)
 check("the clock is given back", pace.run == nil and field:GetTimeScale() == 1, field:GetTimeScale())
 start()
-check("the next fight has the chosen speed again", pace.rate() == 0.75 and not pace.run.paused and not pace.run.rush, pace.rate())
+check("the next fight has the chosen speed again", pace.rate() == 0.75 and not pace.run.rush and not S.pace.auto, pace.rate())
 -- switched off in this fight: this one goes on, the next is the game's own
-PLATES.press("0,75x")
-if not PLATES.find("Tempo Arena: aktif") then PLATES.press("0,75x") end
-check("it can be switched off", PLATES.press("Tempo Arena: aktif") and not pace.settings().on, pace.settings().on)
+pace.set("on", false)
 step("leave", function() shown.WndBattleFighting:OnPassClick({ sender = shown.WndBattleFighting.btnPass }) end, 0)
 play(120, function() return result ~= nil end)
 play(5, function() return shown.WndBattleSettlement ~= nil end)
