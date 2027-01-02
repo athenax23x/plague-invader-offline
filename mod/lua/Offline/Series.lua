@@ -64,6 +64,13 @@ return function(Server, log)
                 GlobalFunc.ShowTipWin(pace.settings().on and "Arena taktis: susun posisi dan arahkan hero" or "Arena asli: seperti game aslinya")
                 draw(page)
             end)
+            -- Build 21.3: the reserve hero, automatic (the strongest off the field) or pinned by the player
+            c.pick = button(page, 296, y - 90, function()
+                api.bvb.setReserve(api.bvb.nextReserve())
+                local picked = api.bvb.picked()
+                GlobalFunc.ShowTipWin(picked and "Cadangan: " .. api.bvb.name(picked) or "Cadangan: otomatis")
+                draw(page)
+            end)
             -- the game's settings, where the sizes of Sight.lua are: its own gear under its own rule button
             c.sizes = UIPackage.CreateObject("公共ICON", "BtnIcon")
             c.sizes:SetSize(page.btnRule.width, page.btnRule.height)
@@ -86,6 +93,8 @@ return function(Server, log)
         local on = pace.settings().on
         c.mode.set(on and "Mode: taktis" or "Mode: asli", on)
         c.sizes.visible = on
+        local picked = api.bvb.picked()
+        c.pick.set(picked and "Cadangan: " .. api.bvb.name(picked) or "Cadangan: otomatis", picked ~= nil)
     end
     local refresh = ComArena.Refresh
     function ComArena:Refresh(...)

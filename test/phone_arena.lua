@@ -91,9 +91,9 @@ local function small(o)                 -- the game's button is drawn smaller, a
     local w, h = o.width * o.scaleX, o.height * o.scaleY
     return { o.x + (o.width - w) / 2, o.y + (o.height - h) / 2, o.x + (o.width + w) / 2, o.y + (o.height + h) / 2, o.title }
 end
-local boxes = { small(c.length.root), small(c.go.root), small(c.quit.root), small(c.mode.root), box(c.sizes) }
+local boxes = { small(c.length.root), small(c.go.root), small(c.quit.root), small(c.mode.root), box(c.sizes), small(c.pick.root) }
 for _, name in ipairs({ "txtCD", "btnRule", "listMenu", "btnReward", "btnRank", "btnShop", "comRankList", "btnTimesRemain", "btnRfresh" }) do boxes[#boxes + 1] = box(page[name]) end
-for i = 1, 5 do
+for i = 1, 6 do
     check("button " .. i .. " is on the page", boxes[i][1] >= 0 and boxes[i][3] <= 1080, boxes[i][1] .. " " .. boxes[i][3])
     for k = i + 1, #boxes do
         local a, b = boxes[i], boxes[k]
@@ -108,6 +108,22 @@ check("the Arena of the game itself", not api.pace.settings().on and c.mode.root
 check("which has no sizes to choose", not c.sizes.visible, "")
 part("and back", function() press(c.mode) end)
 check("tactical again", api.pace.settings().on and c.sizes.visible, "")
+
+---------------------------------------------------------------- the reserve the player pins (Build 21.3)
+S.heroes[105] = { id = 105, baseId = 10001, star = 3, lv = 10, lock = 0 }
+S.heroes[106] = { id = 106, baseId = 20001, star = 3, lv = 10, lock = 0 }
+part("the page is drawn again", function() press(c.mode) end)
+part("and back", function() press(c.mode) end)
+check("the reserve is automatic at first", c.pick.root.title == "Cadangan: otomatis", c.pick.root.title)
+part("Cadangan is pressed", function() press(c.pick) end)
+check("which pins the strongest hero off the field", api.bvb.picked() ~= nil and api.bvb.picked() == api.bvb.recommended() and
+    c.pick.root.title == "Cadangan: " .. api.bvb.name(api.bvb.picked()), c.pick.root.title)
+part("pressed again", function() press(c.pick) end)
+check("then the next candidate", api.bvb.picked() ~= nil and api.bvb.picked() ~= api.bvb.recommended(), tostring(api.bvb.picked()))
+api.bvb.setReserve(nil)
+part("and back to automatic", function() press(c.mode) end)
+part("the other mode returns", function() press(c.mode) end)
+check("automatic again", api.bvb.picked() == nil and c.pick.root.title == "Cadangan: otomatis", c.pick.root.title)
 
 ---------------------------------------------------------------- the sizes of the large models, in the game's settings
 local sight = api.sight
